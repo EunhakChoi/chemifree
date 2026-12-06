@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P82 S4 PR4: 웹 TypeScript `Command` 타입 대조 (T2, S4 마지막)
+
+`scripts/command-schema-web-check.mjs`(`npm run test:command-schema-web`, `test:command-schema` 바로 뒤)가 corpus 사례마다 `export const c<k>: Command = <값>`을 임시 디렉터리에 쓰고 웹이 쓰는 TypeScript(6.0.3)로 `apps/web/tsconfig.app.json` 옵션 그대로 컴파일한다. 값은 새 객체 리터럴이라 초과 속성 검사가 적용되고, 사례는 자기 변수 이름이나 값에서 시작하는 진단으로만 거절로 센다(그 밖의 진단은 따로 문제). raw 사례 10개는 명시 규칙으로 빼고 센다. 웹과 serde가 다른 사례 14개에 `web` 재정의를 붙였다(문서에 없는 serde 형태 6, 숫자 표기 2, 웹이 serde 기본값을 요구 6). 웹 버그로 본 것은 없다. 웹 타입이 받아들이는 사례가 없던 명령 5개의 '전체 웹 형태' 사례, 질의 원자·결합 사례 3개, 목록 일부만 준 `transform_selection` 사례를 더해 corpus는 166개다. 단위 시험 27개, 변이 6개(lead 재확인 3개). 이로써 S4(스키마 생성·serde corpus·ajv·MCP·웹 타입)가 끝났다. 남은 것: 웹 응답 guard(D8)는 후속. 한계: 공유 빌드 캐시가 파일 시각으로 최신 여부를 정해서, 편집 중에 빌드된 시험 바이너리가 재사용될 수 있다(lead는 게이트 전에 바뀐 파일을 touch한다). 기록: `docs/verification/p82-s4-command-schema.md`의 PR4 절. 다음: S3(MCP 리소스), S6(완료 기록).
+
 ## P82 S4 PR3: MCP `commands`에 생성 스키마 (T2)
 
 `chemifree_document_transaction`의 `commands`는 이제 배열이고 그 `items`는 생성 명령 스키마다(54개 명령의 `oneOf`). `apps/mcp`는 검증된 `commands.schema.json`을 `include_str!`로 넣는다(애플리케이션의 `schema` 기능에 의존하면 MCP 바이너리를 포함하는 빌드에서 그 기능이 합쳐져 D1에 어긋난다). 스키마의 `$defs` 33개는 schemars 생성기에 넣어 도구 입력 스키마의 루트 `$defs`로 가고, 모든 `$ref`가 그 안에서 풀린다. 1–500 개수와 의미 제한은 설명에 남고(D2), 서버가 모든 명령을 검증한다는 문장도 그대로다. `tools/list` 결과는 26,196바이트에서 57,615바이트가 됐고, 한도 64 KiB(플래너가 정한 증가 경보선이며 client 한도가 아니다)를 시험(`apps/mcp/tests/transaction_commands_schema.rs`)이 지킨다. D4의 대체 경로(열린 스키마와 스키마 도구)는 만들지 않았다. 한도를 넘으면 시험이 실패하고 그때 정한다. 실제 MCP client 검사(`npm run test:mcp`)가 받은 입력 스키마를 strict ajv로 컴파일하고 첫 트랜잭션 인자는 받고 없는 op의 명령은 거절하는지 검사한다. 한계: 인자를 스키마로 먼저 검사하는 client나 JSON Schema 일부만 받는 모델 도구 모드는 잘못된 명령을 서버에 보내기 전에 거절한다(시험하지 않음). 기록: `docs/verification/p82-s4-command-schema.md`의 PR3 절. 다음: PR4(TS 검증기 대조), S3(MCP 리소스), S6(완료 기록).

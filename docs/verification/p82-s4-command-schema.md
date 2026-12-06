@@ -69,3 +69,25 @@ P82 stays `in_progress`. S4 is four PRs; this record grows with each.
 - Clients that check arguments against `inputSchema` before calling (or model providers whose strict tool modes support only a subset of JSON Schema, for example without `oneOf` or `$defs`) now refuse malformed commands and the undocumented serde forms (D2) themselves, so those calls never reach the server's `invalid_request`. None of those client modes was tested.
 - Every session that loads the full tool list now carries about 57.6 KB of tool definitions.
 - `apps/mcp` reads a file from the application crate's test data at compile time; moving that file is a later choice.
+
+## PR4: the corpus through the web's TypeScript Command type
+
+- `scripts/command-schema-web-check.mjs` (`npm run test:command-schema-web`, run by `npm run check` right after `test:command-schema`) writes each corpus case as `export const c<k>: Command = <JSON.stringify(value)>` into a temporary directory (removed afterwards), imports the web's exported `Command` (`apps/web/src/lib/document-contract/editing.ts`), and compiles it with the TypeScript compiler the web app uses (6.0.3, resolved from `apps/web`) under the options of `apps/web/tsconfig.app.json`, unchanged. Each value is a fresh object literal, so the excess-property check applies. The expected web verdict is the case's `web` override when it has one, else its serde verdict.
+- A case counts as refused only by a diagnostic that starts in its own variable name or value (TypeScript reports a missing property at the name, an excess one inside the value). Any other diagnostic (the import, a type annotation, another file, no file) is a problem of its own, so an unrelated error cannot pass for a refusal and fails a run whose verdicts all agree. No `@ts-expect-error` is used.
+- Raw cases (10) are excluded by an explicit rule and counted: their subject is a text form serde sees (a repeated key, 5e0, -0, 2^64) that a value the web builds and sends with `JSON.stringify` cannot carry. A raw case with a `web` override is a problem.
+- 14 `web` overrides, each naming the web type's rule: six undocumented serde forms the web types do not describe (marks, a point, a command and hydrogens as arrays, a bond order as a map); two number forms (TypeScript `number` admits 1.5 for a stereo group number; `5.0` is the number 5 once `JSON.parse` reads it); six where the web type requires what serde defaults (an `add_atom` placement, caption `alignment` and run `weight`/`style`, all three selection lists for `move_selection` and `transform_selection`, `delete_objects` mode). None is a web bug: the web always sends those fields, never needs those forms, or the service refuses the form anyway.
+- Nine cases were added so the web types are exercised where the corpus had nothing for them: five "full web form" accept cases (`delete_objects`, `add_caption`, `update_caption`, `move_selection`, `reorder`) whose only accept case was overridden or raw; an any-atom and an element-list query atom and a query bond (no case carried a `query` before); and a `transform_selection` with atoms only (serde accepts, the web refuses, with an override). The corpus has 166 cases.
+- Unit tests: `scripts/command-schema-web-check.test.mjs` (27 tests, in `npm run test:checks`).
+
+### Checks run
+
+- In the sandbox: the Rust corpus test (4 pass; the new cases and the 14 overrides pass `check_override`), `node scripts/command-schema-check.mjs` (166 cases, 54 commands, 16 schema overrides), `node scripts/command-schema-web-check.mjs` (156 cases checked, 10 raw cases excluded, 14 web overrides), the unit tests of both checkers (58 pass), and `npm run check` and `npm run test:mcp -- --profile debug` before the PR (results in the PR).
+- Mutations: the test author caught six (an unrelated diagnostic counted as a refusal, unattributed diagnostics dropped, a spread instead of a fresh literal, `strict: false`, the excluded count dropped, the temporary directory kept); the lead re-ran three (unattributed diagnostics dropped, a spread literal, every diagnostic attributed to the first case), all caught.
+
+### Limits
+
+- Verdicts are compared, not the reasons behind them: some web rejects agree with serde for another reason (for example an `add_atom` case without a placement), so those cases do not exercise the web rule their name suggests.
+- The program contains only the generated file and what it imports; a global type augmentation in the web app (a `.d.ts` or `declare global`, none today) would be missed.
+- TypeScript has no integer type, so integer and range rules stay with the server (as for the schema, D2).
+- The web's reply guards (D8) are not checked; they remain a follow-up.
+- The checks share the sandbox's build cache, which decides freshness by file time: a test binary built while a file was being edited can be reused after the edit. The lead touches the changed files before the gates.
