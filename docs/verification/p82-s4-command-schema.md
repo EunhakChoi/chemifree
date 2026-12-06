@@ -49,3 +49,23 @@ P82 stays `in_progress`. S4 is four PRs; this record grows with each.
 - The check establishes that the schema and the corpus agree; it does not establish that a case's serde verdict is right (the Rust test does) or that the schema is the generated one (the golden test does).
 - Integer ranges, id forms and the 1 to 500 command limit are not in the schema (D2); the 2^64 case records the range gap for one field, not for every integer field.
 - The browser smoke was not run for this PR: it changes no browser code or server contract.
+
+## PR3: the generated schema in the MCP transaction tool
+
+- `chemifree_document_transaction` describes `commands` as an array whose `items` are the generated command schema without its `$schema`, `title` and `$defs` (so the root description and the 54-variant `oneOf` stay). `commands_schema` in `apps/mcp/src/tools.rs` puts the 33 definitions into the schemars generator, which rmcp's 2020-12 settings write under the input schema's root `$defs`, where every unchanged `"#/$defs/<Name>"` reference resolves. This is the wrapping the PR1 note asked for: the tool's input schema keeps its `"type": "object"` root.
+- Source: `apps/mcp` embeds the checked-in `commands.schema.json` with `include_str!`. A dependency on `chemifree-application` with the `schema` feature would unify that feature into the application for any build that includes the MCP binary (for example `cargo build -p chemifree-api -p chemifree-mcp`), against D1, and would add a direct dependency that the ARCHITECTURE row does not list. The file is the generated schema: the application's golden test keeps it equal to the generator, and the new MCP test keeps the tool equal to the file.
+- No `minItems`/`maxItems`: the 1–500 count stays in the description (D2), which is unchanged byte for byte, including the sentence that the server validates every command. The adapter validates nothing itself.
+- Budget (D4): the compact `{"tools": [...]}` result went from 26,196 bytes to 57,615 bytes (18 tools). The budget is 65,536 bytes (64 KiB), about 7,900 bytes of headroom, enforced by `apps/mcp/tests/tool_list_budget.rs`. The schema keeps its descriptions, since D2 and D9 put the semantic limits there. The D4 fallback (an open schema plus a schema tool) is not built; a list over the budget fails the test, and its message says the fallback must then be decided.
+- Real client: `scripts/mcp-client-check.mjs` compiles the transaction tool's input schema, as the SDK client received it, with the strict ajv setup of `scripts/command-schema-check.mjs` (`compileSchema`), and checks that it accepts the first transaction the check sends.
+
+### Checks run
+
+- `apps/mcp/tests/transaction_commands_schema.rs` (3 tests): `commands.items` equals the golden schema without `$schema`, `title` and `$defs`; the input schema's `$defs` equal the golden `$defs` exactly (so no definition clashes with one schemars made); every `$ref` in the input schema resolves inside it; the input schema is a 2020-12 object requiring the three arguments, and `commands` is an array with exactly `type`, `description` and `items`. The test author caught nine mutations of `commands_schema` in a sandbox copy; the lead re-ran four, all caught: definitions not moved to the generator, `$schema` left in `items`, `maxItems` added, and the budget lowered to 50,000 bytes.
+- `apps/mcp/tests/tool_list_budget.rs` (1 test).
+- `npm run check` and `npm run test:mcp -- --profile debug` in the sandbox before the PR (results in the PR).
+
+### Limits
+
+- Clients that check arguments against `inputSchema` before calling (or model providers whose strict tool modes support only a subset of JSON Schema, for example without `oneOf` or `$defs`) now refuse malformed commands and the undocumented serde forms (D2) themselves, so those calls never reach the server's `invalid_request`. None of those client modes was tested.
+- Every session that loads the full tool list now carries about 57.6 KB of tool definitions.
+- `apps/mcp` reads a file from the application crate's test data at compile time; moving that file is a later choice.

@@ -68,7 +68,7 @@ pub struct TransactionArgs {
     /// The document's current revision, as `chemifree_document_snapshot` reports it. A transaction at any
     /// other revision is refused with `revision_conflict`, and the reply names the current revision.
     pub expected_revision: u64,
-    // The commands. `commands_schema` gives this field's schema, which describes each command.
+    // The commands. `commands_schema` gives this field's schema: the generated command schema of each command.
     #[schemars(schema_with = "commands_schema")]
     pub commands: Vec<Value>,
     /// An optional request id: 1 to 64 ASCII letters, digits, `_` or `-`. A new one is made when it is
@@ -105,17 +105,38 @@ pub struct CloseArgs {
     pub request_id: Option<String>,
 }
 
-/// The schema of `commands`: an array of objects, each tagged by `op`. The server checks each command, so the
-/// schema names no operation.
-fn commands_schema(_generator: &mut SchemaGenerator) -> Schema {
+/// The command schema that `chemifree-application` generates (P82 S4). The file is the checked-in golden copy, which
+/// the application's golden test keeps equal to `contract::command_schema_text()`. The adapter embeds it instead of
+/// depending on the application's `schema` feature, so no non-test build includes that feature and the adapter's
+/// dependencies stay as they are.
+const COMMAND_SCHEMA: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../crates/application/tests/data/command-schema/commands.schema.json"
+));
+
+/// The schema of `commands`: an array whose items are the generated command schema without its `$schema`, `title`
+/// and `$defs`. Its definitions go to `generator`, which puts them under the tool schema's root `$defs`, where each
+/// `"#/$defs/<Name>"` reference of the command schema resolves. The server still validates every command; the
+/// adapter checks none.
+///
+/// # Panics
+///
+/// Panics if the embedded command schema is not a JSON object with a `$defs` object, which the generated schema
+/// always is.
+fn commands_schema(generator: &mut SchemaGenerator) -> Schema {
+    let Ok(Value::Object(mut command)) = serde_json::from_str::<Value>(COMMAND_SCHEMA) else {
+        panic!("the embedded command schema is not a JSON object");
+    };
+    let Some(Value::Object(definitions)) = command.remove("$defs") else {
+        panic!("the embedded command schema has no $defs object");
+    };
+    generator.definitions_mut().extend(definitions);
+    command.remove("$schema");
+    command.remove("title");
     schemars::json_schema!({
         "type": "array",
         "description": "Transaction commands, 1–500, applied all or nothing. Each is an object tagged by \"op\"; the op names and what they do are the parts of document.transaction in chemifree_capabilities; fields as in docs/CONTRACT.md \"Edits\". The server validates them: a malformed command is outcome error with diagnostic invalid_request, and a refused one is invalid_command with details.command_index naming it when there is one and details.reason when the refusal gives one.",
-        "items": {
-            "type": "object",
-            "required": ["op"],
-            "properties": {"op": {"type": "string"}}
-        }
+        "items": Value::Object(command)
     })
 }
 
@@ -636,19 +657,6 @@ mod tests {
                 .to_string()
                 .contains("unknown field `discard_unsaved`"),
             "{error}"
-        );
-    }
-
-    #[test]
-    fn the_transaction_commands_are_an_array_of_objects_tagged_by_op() {
-        let tool = wire_tool("chemifree_document_transaction");
-        let commands = &tool["inputSchema"]["properties"]["commands"];
-        assert_eq!(commands["type"], "array", "{commands}");
-        assert_eq!(commands["items"]["type"], "object", "{commands}");
-        assert_eq!(commands["items"]["required"], json!(["op"]), "{commands}");
-        assert_eq!(
-            commands["items"]["properties"]["op"]["type"], "string",
-            "{commands}"
         );
     }
 
