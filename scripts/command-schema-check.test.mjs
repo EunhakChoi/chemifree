@@ -58,7 +58,8 @@ test('real corpus and schema: no problems, and counts match the files', () => {
   assert.deepEqual(problems, [])
   assert.equal(counts.cases, cases.length)
   assert.equal(counts.commands, schema.oneOf.length)
-  assert.equal(counts.overrides, cases.filter((item) => item.schema !== undefined).length)
+  // The checker counts a null schema as no override, as the Rust corpus test does.
+  assert.equal(counts.overrides, cases.filter((item) => item.schema !== undefined && item.schema !== null).length)
 })
 
 test('fixture with an accept and a reject per command: no problems and exact counts', () => {
@@ -75,6 +76,22 @@ const MISMATCHES = [
     kind: 'reject expected, schema accepts',
     item: { name: 'bad pick', command: { op: 'pick', index: 1 }, serde: 'reject' },
     message: /^case "bad pick": the schema says accept, expected reject$/,
+  },
+  {
+    // ajv also reports the move variant's errors; the one shown is from the pick variant.
+    kind: 'accept expected for the second command, schema rejects',
+    item: { name: 'bad pick index', command: { op: 'pick', index: -1 }, serde: 'accept' },
+    message: /^case "bad pick index": the schema says reject, expected accept; first error: \/index must be >= 0 \(#\/oneOf\/1\//,
+  },
+  {
+    kind: 'a serde verdict that is neither accept nor reject',
+    item: { name: 'odd verdict', command: { op: 'move', dx: 1 }, serde: 'accepted' },
+    message: /^case "odd verdict": serde is "accepted", not "accept" or "reject"$/,
+  },
+  {
+    kind: 'an override without a verdict',
+    item: { name: 'odd override', command: { op: 'move', dx: 1 }, serde: 'accept', schema: { why: 'x' } },
+    message: /^case "odd override": schema.verdict is undefined, not "accept" or "reject"$/,
   },
 ]
 
@@ -229,4 +246,19 @@ test('coverage: commands come from the root oneOf, and an array value covers no 
     'command drop: no accept case without a schema override',
     'command drop: no reject case without a schema override',
   ])
+})
+
+// A broken schema shape is reported first; the cases are still validated against it, so their
+// mismatches follow it.
+test('schema shape: a schema without a root oneOf has no commands and says so', () => {
+  const { problems, counts } = checkCorpus({ schema: { type: 'object' }, cases: COVERING })
+  assert.equal(counts.commands, 0)
+  assert.equal(problems[0], 'the schema has no root oneOf array')
+})
+
+test('schema shape: a variant without a string op const is a problem and adds no command', () => {
+  const schema = { ...FIXTURE_SCHEMA, oneOf: [...FIXTURE_SCHEMA.oneOf, { type: 'object', properties: { op: { type: 'string' } } }] }
+  const { problems, counts } = checkCorpus({ schema, cases: COVERING })
+  assert.equal(counts.commands, 2)
+  assert.equal(problems[0], 'schema oneOf variant 2: no string properties.op.const')
 })

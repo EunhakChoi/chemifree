@@ -11,6 +11,10 @@
 // golden test in contract::corpus_tests), semantic limits such as id forms or integer ranges
 // (the formats double, uint, uint64 and int64 are annotations only: "int64 is a format only"),
 // the web types (S4 PR4) or MCP (S4 PR3).
+//
+// Problems are reported by stage: a schema that does not compile, or a corpus that is not a
+// non-empty array, ends the check before the cases are read, so case problems and coverage gaps
+// appear only once those are fixed.
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -75,9 +79,14 @@ export function checkCorpus({ schema, cases }) {
     const { label, value } = parsed
     const overridden = has(item, 'schema')
     const expected = overridden ? item.schema.verdict : item.serde
+    if (expected !== 'accept' && expected !== 'reject') {
+      const field = overridden ? 'schema.verdict' : 'serde'
+      problems.push(`${label}: ${field} is ${JSON.stringify(expected)}, not "accept" or "reject"`)
+      continue
+    }
     const actual = validate(value) ? 'accept' : 'reject'
     if (actual !== expected) {
-      problems.push(mismatchMessage(label, actual, expected, validate.errors))
+      problems.push(mismatchMessage(label, actual, expected, firstError(schema, value, validate.errors)))
     }
     if (!overridden) {
       markCovered(covered, value, expected)
@@ -151,23 +160,35 @@ function parseCase(item, index, problems) {
   }
 }
 
+/**
+ * The ajv error to show for a refused value. ajv keeps the errors of every oneOf branch, so the
+ * first one usually comes from variant 0 whatever the command is; an error of the variant whose op
+ * const is the value's op is preferred. Null when ajv reported none.
+ */
+function firstError(schema, value, errors) {
+  if (!Array.isArray(errors) || errors.length === 0) {
+    return null
+  }
+  const variant = isPlainObject(value) && Array.isArray(schema?.oneOf)
+    ? schema.oneOf.findIndex((candidate) => candidate?.properties?.op?.const === value.op)
+    : -1
+  const prefix = `#/oneOf/${variant}/`
+  return (variant >= 0 && errors.find((error) => error.schemaPath.startsWith(prefix))) || errors[0]
+}
+
 /** The message for a case whose schema verdict differs from its expected verdict. */
-function mismatchMessage(label, actual, expected, errors) {
+function mismatchMessage(label, actual, expected, error) {
   const message = `${label}: the schema says ${actual}, expected ${expected}`
-  if (actual !== 'reject') {
+  if (actual !== 'reject' || error === null) {
     return message
   }
-  const first = errors[0]
-  const where = first.instancePath || '(root)'
-  return `${message}; first error: ${where} ${first.message} (${first.schemaPath})`
+  const where = error.instancePath || '(root)'
+  return `${message}; first error: ${where} ${error.message} (${error.schemaPath})`
 }
 
 /** Records the command of an unoverridden case as covered for its expected verdict. */
 function markCovered(covered, value, expected) {
-  if (!isPlainObject(value) || !covered.has(value.op)) {
-    return
-  }
-  if (expected === 'accept' || expected === 'reject') {
+  if (isPlainObject(value) && covered.has(value.op)) {
     covered.get(value.op)[expected] = true
   }
 }
