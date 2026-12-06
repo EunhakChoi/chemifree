@@ -1,5 +1,11 @@
 # Chemifree 새 세션 인계
 
+## P82 S4 PR2: ajv로 명령 corpus 실행 (T2)
+
+`scripts/command-schema-check.mjs`(`npm run test:command-schema`, `npm run check`에서 `test:client` 바로 뒤)가 공유 corpus의 모든 사례를 ajv 8.20.0(JSON Schema 2020-12, strict)으로 `commands.schema.json`에 대조한다. ajv는 정확한 버전의 루트 devDependency가 됐다(MCP SDK로 이미 설치돼 있었다). 기대 판정은 사례의 `schema` 재정의가 있으면 그것, 없으면 serde 판정이다. 스키마가 쓰는 형식 네 개(`double`·`uint`·`uint64`·`int64`)는 값을 검사하지 않는 주석으로 등록하고, 그 밖의 형식은 strict 모드가 거절한다. 명령 목록은 스키마의 루트 `oneOf`에서 읽고(54개), 명령마다 재정의 없는 수락 사례와 거절 사례가 하나씩 있어야 한다. 그래서 사례 72개를 더했고, `reorder` 색인 2^64(스키마는 받고 serde는 거절)를 이유와 함께 하나 더 기록했다(157개, 재정의 16개). 새 사례 가운데 DTO와 스키마가 어긋난 것은 없었다. 단위 시험 `scripts/command-schema-check.test.mjs`(26개, `test:checks`)와 변이 5개. 기록: `docs/verification/p82-s4-command-schema.md`의 PR2 절. 다음: PR3(MCP `commands`에 생성 스키마), PR4(TS 검증기 대조), S3(MCP 리소스), S6(완료 기록).
+
+사용자 결정(2026-12-06): P82 범위 문구 '요약/상세 결과'는 요약 줄과 전체 `structuredContent`로 충족한 것으로 본다(S5의 확인 요청). P41은 문서화한 한계로 닫는다(S1에서 보류한 결정). 둘 다 S6 완료 기록에서 로드맵에 반영한다.
+
 ## P82 S4 PR1: 명령 스키마 생성과 serde corpus (T2)
 
 Opus 계획대로 S4를 네 PR로 나눴다. PR1은 `chemifree-application`의 선택 기능 `schema`(schemars derive, API·CLI 빌드에는 없음)로 명령 DTO의 JSON Schema를 만들고 `crates/application/tests/data/command-schema/commands.schema.json`에 고정한다(`CHEMIFREE_BLESS_COMMAND_SCHEMA=1`로 갱신). 공유 corpus(84개)는 serde가 받는지를 진실로 삼아 두 읽기 경로에서 확인한다. 스키마는 serde가 받는 것만 말하고 의미 제한(id 형식, 1–500개 등)은 서버가 `invalid_command`로 알린다. 스키마는 문서화된 객체·문자열 형태만 설명한다. serde가 받지만 문서에 없는 배열·맵 형태(6개)는 서버가 계속 받고, corpus에 "undocumented serde form:" 이유로 표시하며 테스트가 그 외의 '스키마 거절·serde 수락'을 막는다. JSON Schema가 표현 못 하는 정수(5.0, 5e0, -0)와 중복 키도 이유와 함께 표시했다. 기록: `docs/verification/p82-s4-command-schema.md`. 다음: PR2(ajv로 corpus 실행), PR3(MCP), PR4(TS).

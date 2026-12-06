@@ -27,6 +27,25 @@ P82 stays `in_progress`. S4 is four PRs; this record grows with each.
 
 ### Limits
 
-- Schema verdicts are not machine-checked until PR2 adds the validator. The corpus covers the custom deserializers and 20 of the 54 commands; PR2 adds an accept and a reject case for every command.
+- Schema verdicts were not machine-checked until PR2 added the validator. The corpus covered the custom deserializers and 20 of the 54 commands; PR2 added an accept and a reject case for every command (below).
 - Numbers: JSON Schema `integer` admits `5.0`, `5e0` and `-0`, which serde refuses for integer fields, and values outside the Rust integer ranges; the corpus records such cases with a reason.
 - `int64` is a format only, so serde's integer bounds are not in the schema; a stereo group number of 3000000000 passes serde and is refused by the domain.
+
+## PR2: the corpus through a JSON Schema validator
+
+- `scripts/command-schema-check.mjs` (`npm run test:command-schema`, run by `npm run check` right after `test:client`) validates every corpus case with ajv 8.20.0 (`ajv/dist/2020.js`, `strict: true`) against `commands.schema.json`. ajv is now an exact root devDependency (it was already installed through the MCP SDK). A case's text is `JSON.stringify(command)` or its `raw` text, read with `JSON.parse`, which keeps the last of repeated keys as the repeated-key overrides assume. The expected verdict is the case's `schema` override when it has one, else its serde verdict; a mismatch names the case and ajv's first error.
+- Formats: the schema uses `double`, `uint`, `uint64` and `int64`. They are registered as annotations (`addFormat(name, true)`), so no value is checked against them; strict mode still refuses any other format, so a new format in the generated schema fails the check until it is registered on purpose.
+- Coverage: the commands are the `op` consts of the schema's root `oneOf` (54), read from the schema. Every command needs one accept and one reject case without a schema override, so the schema and serde agree on both. 72 cases were added for the 38 commands that lacked one: an accept case is a minimal well-formed command, a reject case has one defect both refuse (a missing required field, an unknown field or a wrong JSON type). One more case records an integer above the `u64` range (`reorder` index 2^64): the schema accepts it, serde refuses it, with the reason as a `schema` override. The corpus has 157 cases, 16 of them with a schema override; no new case needed an override for drift.
+- A field given as `null` (`command`, `raw`, `schema`) counts as absent, as the Rust test reads them as `Option`s.
+- Unit tests: `scripts/command-schema-check.test.mjs` (26 tests, in `npm run test:checks`).
+
+### Checks run
+
+- In the sandbox runner: `cargo nextest run -p chemifree-application -E 'test(/corpus_tests/)'` (4 pass, the 73 new cases agree with serde on both read paths), `node scripts/command-schema-check.mjs` (157 cases, 54 commands, 16 schema overrides), the unit tests (26 pass), and `npm run check` and `npm run test:mcp -- --profile debug` before the PR (results in the PR).
+- Mutations caught by the unit tests (each in a sandbox copy, restored after): counting overridden cases toward coverage; `strict: false`; reading the expected verdict from serde only; the real corpus with one reject case turned to accept; `null` fields counted as present.
+
+### Limits
+
+- The check establishes that the schema and the corpus agree; it does not establish that a case's serde verdict is right (the Rust test does) or that the schema is the generated one (the golden test does).
+- Integer ranges, id forms and the 1 to 500 command limit are not in the schema (D2); the 2^64 case records the range gap for one field, not for every integer field.
+- The browser smoke was not run for this PR: it changes no browser code or server contract.
