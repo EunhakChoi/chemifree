@@ -8,7 +8,8 @@
 //! and the documents that the server holds are listed by `chemifree://documents`.
 //!
 //! A read goes through the same `ApiClient` as the tools, so it has the same session, 401 retry, server identity
-//! check, 8 MiB reply bound and error texts. Each read sends a new request id. Nothing is pushed: there are no
+//! check, 8 MiB reply bound and error texts. A read of the catalog or a snapshot sends a new request id (the document
+//! list is a GET with none, and the schema makes no request). Nothing is pushed: there are no
 //! subscriptions and no `listChanged` notification, so a client learns of a change by reading again, and a
 //! snapshot's revision shows an edit.
 //!

@@ -240,6 +240,61 @@ async fn serves_the_tools_over_stdio_against_a_live_server() {
         );
     }
 
+    // The resource methods of the handler, over stdio: the fixed list, the template, and a read that needs no
+    // server (the embedded command schema).
+    let (process, (resources, templates, schema)) = step(process, |process| {
+        process.send(&json!({"jsonrpc": "2.0", "id": 100, "method": "resources/list"}));
+        let resources = process.receive();
+        process.send(&json!({"jsonrpc": "2.0", "id": 101, "method": "resources/templates/list"}));
+        let templates = process.receive();
+        process.send(&json!({
+            "jsonrpc": "2.0", "id": 102, "method": "resources/read",
+            "params": {"uri": "chemifree://schema/commands"}
+        }));
+        (resources, templates, process.receive())
+    })
+    .await;
+    let mut uris: Vec<&str> = resources["result"]["resources"]
+        .as_array()
+        .expect("the resource list is an array")
+        .iter()
+        .map(|resource| resource["uri"].as_str().expect("each resource has a uri"))
+        .collect();
+    uris.sort_unstable();
+    assert_eq!(
+        uris,
+        [
+            "chemifree://capabilities",
+            "chemifree://documents",
+            "chemifree://schema/commands"
+        ],
+        "{resources}"
+    );
+    let template_uris: Vec<&str> = templates["result"]["resourceTemplates"]
+        .as_array()
+        .expect("the template list is an array")
+        .iter()
+        .map(|template| {
+            template["uriTemplate"]
+                .as_str()
+                .expect("each template has a uriTemplate")
+        })
+        .collect();
+    assert_eq!(
+        template_uris,
+        ["chemifree://documents/{document_id}"],
+        "{templates}"
+    );
+    let contents = &schema["result"]["contents"][0];
+    assert_eq!(contents["uri"], "chemifree://schema/commands", "{schema}");
+    assert_eq!(contents["mimeType"], "application/json", "{schema}");
+    let golden =
+        include_str!("../../../crates/application/tests/data/command-schema/commands.schema.json");
+    assert_eq!(
+        contents["text"], golden,
+        "the schema resource is the embedded file"
+    );
+
     let (process, called) = step(process, |process| {
         process.send(&call_request(3, "chemifree_documents_list", json!({})));
         process.receive()

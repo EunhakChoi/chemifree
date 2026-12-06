@@ -118,6 +118,7 @@ pub struct CloseArgs {
 /// the application's golden test keeps equal to `contract::command_schema_text()`. The adapter embeds it instead of
 /// depending on the application's `schema` feature, so no non-test build includes that feature and the adapter's
 /// dependencies stay as they are.
+///
 /// The resource `chemifree://schema/commands` serves the same text (see `crate::resources`).
 pub(crate) const COMMAND_SCHEMA: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),

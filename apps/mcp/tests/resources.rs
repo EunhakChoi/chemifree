@@ -245,9 +245,10 @@ async fn resources_are_advertised_without_subscriptions_or_list_changes() {
         json!({}),
         "resources are advertised with neither subscribe nor listChanged: {capabilities}"
     );
-    assert!(
-        capabilities["tools"].is_object(),
-        "tools stay advertised next to resources: {capabilities}"
+    assert_eq!(
+        capabilities["tools"],
+        json!({}),
+        "tools stay advertised next to resources, without listChanged: {capabilities}"
     );
     assert!(
         capabilities.get("prompts").is_none(),
