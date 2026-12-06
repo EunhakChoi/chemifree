@@ -89,9 +89,9 @@ numeric, text, and file semantics separately.
 ## Verification proportional to the change
 
 For product code, run `npm run check`. This includes lint, type checks, client
-tests, the web build, rustfmt, clippy, Rust tests, HTTP/CLI contracts, conformance,
-and traceability checks. For changes to browser behavior or its server contract,
-also run:
+tests, the command schema corpus check, the web build, rustfmt, clippy, Rust
+tests, HTTP/CLI contracts, conformance, and traceability checks. For changes to
+browser behavior or its server contract, also run:
 
 ```bash
 npm run test:browser:routes
