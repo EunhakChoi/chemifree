@@ -1,5 +1,13 @@
 # Chemifree 새 세션 인계
 
+## P82·P41 완료 기록 (T2 끝)
+
+P82(로컬 MCP 도구·리소스 어댑터)는 문서화한 범위 안에서 끝났다(2026-12-07): S1 #294, S2 #295, S5 #296, S4 #297·#299·#300·#301, S3 #302, S6(이 기록). '요약/상세 결과'는 사용자 결정(2026-12-06)으로 요약 줄과 전체 `structuredContent`로 충족했다. '등록 연산 제공'은 플래너의 읽기다: 모든 연산을 카탈로그로 찾을 수 있고, 실행 가능한 연산마다 도구가 있거나 `NOT_EXPOSED`에 이유가 있다(시험이 강제). 사용자가 원하면 도구를 더 열 수 있다. 한계(맡은 열린 행 없음): `NOT_EXPOSED` 15개 연산, 다른 이름 저장·이름 바꾸기·삭제·복구·`discard_unsaved`·선택, 분석 도구 인자의 손 작성 스키마, 웹 응답 guard(S4 D8), 리소스 구독, 실제 client 검사는 CI 브라우저 job에서만. 근거: `docs/verification/p82-completion.md`.
+
+P41은 사용자 결정(2026-12-06)으로 문서화한 한계로 닫았다(#105·#234·#248·#252–#255·#263–#267). 작업 자원·진행 상태·메모리 예산은 없고, 잠금 안 저장소 I/O 이동(설계 선행)과 `chem.validate`, `chem.inchi` B·D안은 한계로 남는다(이슈 #106, 가장 가까운 행은 P86). 근거: `docs/verification/p41-completion.md`.
+
+추적: `API-01.5`(시간 제한·취소 계약)는 요약이 납품된 동작만 말하므로 implemented가 됐고, MCP 어댑터를 `API-01.7`(implemented)로 더했다. `.rest` 부분들과 선언 경로 `client_integration`의 후속에서 P41·P82를 뺐다. 요구사항 상태는 바뀌지 않는다. 로드맵: P82·P41 `done`(delivered 포함), T2 끝. T0–T2의 행은 모두 끝났다. 다음 트랙(T3 편집기 출력)은 사용자 요청으로 시작한다.
+
 ## P82 S3: MCP 리소스 (T2)
 
 `chemifree-mcp`가 도구 18개와 함께 읽기 전용 MCP 리소스를 낸다(행 제목의 '리소스'). 고정 리소스 셋 — `chemifree://capabilities`(연산 카탈로그), `chemifree://documents`(문서 목록), `chemifree://schema/commands`(S4 PR3에서 넣은 생성 명령 스키마 그대로) — 과 템플릿 `chemifree://documents/{document_id}`(문서 스냅샷)다. 카탈로그·목록·스냅샷의 내용은 같은 읽기 도구의 `structuredContent`와 같은 JSON이고(스키마는 파일 그대로), 읽기는 도구와 같은 client(세션, 401 재시도, 서버 identity, 8 MiB 한도, 오류 문구)로 간다. `resources/list`는 고정이라 서버를 부르지 않는다. URI는 정확히 일치해야 하고 문서 id는 서버 규칙(`DocumentId::parse`)을 요청 전에 지켜야 한다(규칙은 `apps/mcp/src/resources.rs`에 복사하고 경계 시험으로 묶음). 구독과 `listChanged`는 없다(서버 push 경로가 없음). 오류: 모르는 URI·잘못된 id는 `resource_not_found`, 서버 호출 실패는 도구 문구의 `internal_error`, 도구가 오류로 보는 응답은 `document_not_found`면 `resource_not_found`, 아니면 `internal_error`(응답을 data로). `get_info`를 손으로 써서 이름·버전·instructions는 그대로다. 시험: `apps/mcp/tests/resources.rs` 9개(실행 중 API 2, 닫힌 포트 4, 가짜 서버 2, 호출 없음 1), `tests/stdio.rs`의 리소스 메서드 단계, 실제 SDK client 검사 `scripts/mcp-resource-check.mjs`(`npm run test:mcp`에서 호출). 한계: 리소스 읽기는 대응 도구만큼만 읽기 전용이다(스냅샷 읽기가 문서를 세션 표에 열 수 있음). 기록: `docs/verification/p82-s3-mcp-resources.md`. 다음: S6(완료 기록). 후속 메모: 샌드박스 러너의 공유 빌드 캐시는 파일 시각으로 최신 여부를 정하므로 lead는 게이트 전에 바뀐 파일을 touch한다.
@@ -1272,7 +1280,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 117개(implemented 71, partial 11, unverified 2, not_implemented 33) · conformance 사례 123개(passed 123: accept 90·reject 33, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 123개(passed 123: accept 90·reject 33, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 
