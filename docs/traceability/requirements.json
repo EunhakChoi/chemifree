@@ -1462,12 +1462,10 @@
           "evidence": [],
           "followups": [
             "P25",
-            "P41",
             "P47",
             "P57",
             "P75",
             "P77",
-            "P82",
             "P84",
             "S02",
             "S03",
@@ -2378,7 +2376,7 @@
         {
           "id": "API-01.5",
           "summary": "chem.aromaticity_convert computes outside the session lock on a copy of the graph, under a time limit (default 5 s, at most 8 s, set per request by time_limit_ms); a stopped computation is the time_limit diagnostic (or cancelled when its host cancels it), changes nothing, and is not remembered for replay (a stop is honoured until the result is committed under the lock, and the requested time_limit_ms is part of the replay comparison once a request has completed); a result computed for a revision that is no longer current is refused with revision_conflict. A time-based refusal depends on the machine; time_limit carries only limit_ms. chem.cip, chem.aromaticity, chem.identity, chem.substructure, chem.properties, chem.stereo, chem.inchi (asked before the call and again once the native-call lock is held) and SMILES export (document.export, format smiles) share this time limit and cancel (time_limit_ms, one deadline for the whole request; the inspections and the SMILES export commit nothing, keep their results unchanged below the limit and take no concurrency slot; only the conversion and chem.cip do). The web shows a time_limit or cancelled reply of the operations it calls (chem.cip, chem.aromaticity_convert, chem.aromaticity, chem.identity, chem.substructure, chem.properties and SMILES export) as a stopped notice with a retry and no partial result; it sends no time_limit_ms.",
-          "status": "partial",
+          "status": "implemented",
           "implementation": [
             "crates/domain/src/budget.rs",
             "crates/domain/src/aromaticity.rs",
@@ -2406,9 +2404,7 @@
             "check:test:contracts",
             "check:test:client"
           ],
-          "followups": [
-            "P41"
-          ]
+          "followups": []
         },
         {
           "id": "API-01.6",
@@ -2425,15 +2421,38 @@
           "followups": []
         },
         {
+          "id": "API-01.7",
+          "summary": "chemifree-mcp is a stdio MCP server that calls a running chemifree-api over HTTP: it finds the server through --server-url or <data>/server.lock, checks the instance of a server found through the record, and never assembles an Application. It offers 18 tools (the operation catalog, the document list, a snapshot with its revision; create, transaction, undo, redo, save and close; nine read-only analysis and export tools) and three read-only resources (the catalog, the document list, the generated command schema) plus a snapshot through a URI template. Its requests are contract 1 with a request_id, so replay, revision conflicts, unsupported answers and per-operation bounds are the server's; structuredContent is the server's reply unchanged beside a one-line summary, and outcomes other than ok and partial are tool errors. The transaction tool's commands use the schema generated from the Rust command DTOs, checked against serde, ajv and the web Command type, and tools/list stays within 64 KiB. Every executable operation is a tool or is named with its reason in NOT_EXPOSED. The real MCP client check (npm run test:mcp) runs in the CI browser job, outside npm run check.",
+          "status": "implemented",
+          "implementation": [
+            "apps/mcp/src/lib.rs",
+            "apps/mcp/src/main.rs",
+            "apps/mcp/src/client.rs",
+            "apps/mcp/src/discovery.rs",
+            "apps/mcp/src/tools.rs",
+            "apps/mcp/src/analysis.rs",
+            "apps/mcp/src/resources.rs",
+            "crates/providers/src/server_lock.rs",
+            "crates/application/src/contract/schema.rs",
+            "crates/application/tests/data/command-schema/commands.schema.json",
+            "scripts/command-schema-check.mjs",
+            "scripts/command-schema-web-check.mjs"
+          ],
+          "evidence": [
+            "check:check:rust",
+            "check:test:command-schema",
+            "check:test:command-schema-web"
+          ],
+          "followups": []
+        },
+        {
           "id": "API-01.rest",
-          "summary": "Model identifiers from operations that use a model or method, resource errors and cancel for operations other than the aromaticity conversion, chem.cip, the read-only inspections, chem.stereo, chem.inchi and SMILES export, reproducing observed behaviour under the legacy-observed profile, other adapters.",
+          "summary": "Model identifiers from operations that use a model or method, resource errors and cancel for operations other than the aromaticity conversion, layout.structure, chem.cip, the read-only inspections, chem.stereo, chem.inchi and SMILES export, reproducing observed behaviour under the legacy-observed profile, adapters other than HTTP, the CLI and the local MCP adapter, and MCP tools for the operations that adapter does not expose (no open roadmap row owns these; see docs/verification/p82-completion.md).",
           "status": "not_implemented",
           "catch_all": true,
           "implementation": [],
           "evidence": [],
           "followups": [
-            "P41",
-            "P82",
             "P83",
             "P84",
             "P86",
@@ -2515,7 +2534,6 @@
           "evidence": [],
           "followups": [
             "P18",
-            "P41",
             "P57",
             "P76",
             "P83",
@@ -2597,7 +2615,6 @@
           "implementation": [],
           "evidence": [],
           "followups": [
-            "P82",
             "P88",
             "P89"
           ]
