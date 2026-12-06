@@ -12,7 +12,7 @@ Roadmap scope: "Rust Application의 등록 연산을 로컬 MCP로 제공한다.
 
 | Criterion | Evidence |
 |---|---|
-| A real MCP client sees the registered operations, document handles and revisions | `scripts/mcp-client-check.mjs` (`npm run test:mcp`, CI browser job; MCP SDK 1.32.2): the catalog equals the API's `capabilities.inspect` reply, the document list and a snapshot with its revision equal the API's; resources are listed and read through `scripts/mcp-resource-check.mjs` (S3). Rust: `apps/mcp/tests/live_server.rs`, `stdio.rs`, `resources.rs`. |
+| A real MCP client sees the registered operations, document handles and revisions | `scripts/mcp-client-check.mjs` (`npm run test:mcp`, CI browser job; MCP SDK 1.32.2): the catalog equals the API's `capabilities.inspect` reply, the document list contains the document created over HTTP, and a snapshot with its revision equals the API's; resources are listed and read through `scripts/mcp-resource-check.mjs` (S3). Rust: `apps/mcp/tests/live_server.rs`, `stdio.rs`, `resources.rs`. |
 | Editing and saving first | S2 (#295) merged before the analysis tools (#296): create replayed by `request_id`, `revision_conflict` in both directions (agent then web, web then agent), save, close, reread after an API restart (`apps/mcp/tests/edit_tools.rs`, the client check). |
 | Analysis and export added per engine PR | S5's `every_executable_operation_is_a_tool_or_named_with_its_reason` (`apps/mcp/tests/analysis_tools.rs`) fails when an engine PR makes an operation executable without a tool or a `NOT_EXPOSED` reason. This is an ongoing rule that the test keeps enforcing after P82 is done. |
 | Repeated calls: same policy as HTTP/CLI | The server replays a request by `request_id` (the last 64 per open document); the same id with other arguments is `request_id_reused`; an edit whose reply was lost names its `request_id` so the caller asks again (S2). |
@@ -24,9 +24,9 @@ Roadmap scope: "Rust Application의 등록 연산을 로컬 MCP로 제공한다.
 
 ## Documented limits (not done)
 
-- Not exposed: the 15 operations in `NOT_EXPOSED` (their reasons say "later scope"), save as, rename, delete, recovery, closing with `discard_unsaved`, and selections. No open roadmap row owns them; they need P82 to reopen or a new row.
+- Not exposed: the 15 operations in `NOT_EXPOSED` (eight of them read-only plans or copies, such as `selection_scope`, `transform_plan`, `clipboard_copy` and `template_inspect`; every reason still begins "Not exposed yet", which a later code change should reword), save as, rename, delete, recovery, closing with `discard_unsaved`, and selections. No open roadmap row owns them (traceability `API-01.rest` names them under its catch-all); they need P82 to reopen or a new row.
 - Only `commands` uses the generated schema; the analysis and export tools' argument schemas are written by hand.
 - The web's reply guards that share payload types with commands (S4 D8) are not checked for drift; no open row owns that check.
 - No resource subscriptions and no live display of an agent's edit in an open web editor (it learns of it through `revision_conflict`).
 - The real-client checks (`npm run test:mcp`) run in the CI browser job, not in `npm run check`.
-- Client-side validation against the transaction tool's input schema, and model tool modes that support only part of JSON Schema, were not tested.
+- Clients that validate arguments against the transaction tool's input schema before calling, and model tool modes that support only part of JSON Schema, were not tested (the client check itself compiles the received schema with ajv).
