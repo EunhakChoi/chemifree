@@ -2,7 +2,7 @@
 
 ## P82 S4 PR3: MCP `commands`에 생성 스키마 (T2)
 
-`chemifree_document_transaction`의 `commands`는 이제 배열이고 그 `items`는 생성 명령 스키마다(54개 명령의 `oneOf`). `apps/mcp`는 검증된 `commands.schema.json`을 `include_str!`로 넣는다(애플리케이션의 `schema` 기능에 의존하면 MCP 바이너리를 포함하는 빌드에서 그 기능이 합쳐져 D1에 어긋난다). 스키마의 `$defs` 33개는 schemars 생성기에 넣어 도구 입력 스키마의 루트 `$defs`로 가고, 모든 `$ref`가 그 안에서 풀린다. 1–500 개수와 의미 제한은 설명에 남고(D2), 서버가 모든 명령을 검증한다는 문장도 그대로다. `tools/list` 결과는 26,196바이트에서 57,615바이트가 됐고, 한도 64 KiB를 시험(`apps/mcp/tests/tool_list_budget.rs`)이 지킨다. D4의 대체 경로(열린 스키마와 스키마 도구)는 만들지 않았다. 한도를 넘으면 시험이 실패하고 그때 정한다. 실제 MCP client 검사(`npm run test:mcp`)가 받은 입력 스키마를 strict ajv로 컴파일하고 첫 트랜잭션 인자를 검사한다. 한계: 인자를 스키마로 먼저 검사하는 client나 JSON Schema 일부만 받는 모델 도구 모드는 잘못된 명령을 서버에 보내기 전에 거절한다(시험하지 않음). 기록: `docs/verification/p82-s4-command-schema.md`의 PR3 절. 다음: PR4(TS 검증기 대조), S3(MCP 리소스), S6(완료 기록).
+`chemifree_document_transaction`의 `commands`는 이제 배열이고 그 `items`는 생성 명령 스키마다(54개 명령의 `oneOf`). `apps/mcp`는 검증된 `commands.schema.json`을 `include_str!`로 넣는다(애플리케이션의 `schema` 기능에 의존하면 MCP 바이너리를 포함하는 빌드에서 그 기능이 합쳐져 D1에 어긋난다). 스키마의 `$defs` 33개는 schemars 생성기에 넣어 도구 입력 스키마의 루트 `$defs`로 가고, 모든 `$ref`가 그 안에서 풀린다. 1–500 개수와 의미 제한은 설명에 남고(D2), 서버가 모든 명령을 검증한다는 문장도 그대로다. `tools/list` 결과는 26,196바이트에서 57,615바이트가 됐고, 한도 64 KiB(플래너가 정한 증가 경보선이며 client 한도가 아니다)를 시험(`apps/mcp/tests/transaction_commands_schema.rs`)이 지킨다. D4의 대체 경로(열린 스키마와 스키마 도구)는 만들지 않았다. 한도를 넘으면 시험이 실패하고 그때 정한다. 실제 MCP client 검사(`npm run test:mcp`)가 받은 입력 스키마를 strict ajv로 컴파일하고 첫 트랜잭션 인자는 받고 없는 op의 명령은 거절하는지 검사한다. 한계: 인자를 스키마로 먼저 검사하는 client나 JSON Schema 일부만 받는 모델 도구 모드는 잘못된 명령을 서버에 보내기 전에 거절한다(시험하지 않음). 기록: `docs/verification/p82-s4-command-schema.md`의 PR3 절. 다음: PR4(TS 검증기 대조), S3(MCP 리소스), S6(완료 기록).
 
 ## P82 S4 PR2: ajv로 명령 corpus 실행 (T2)
 

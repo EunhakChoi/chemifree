@@ -5,6 +5,13 @@
 //! inside it. The input schema must be a 2020-12 object that requires the three arguments, and `commands` must stay
 //! an array with no size bounds, whose description keeps the 1–500 range and the sentence that says the server
 //! validates each command.
+//!
+//! The whole `tools/list` result also has a size budget (P82 S4 D4), since the embedded schema more than doubles
+//! it. Before the schema the list was 26,196 bytes for 18 tools; with it, about 57,600. The budget of 65,536 bytes
+//! (64 KiB) is the planner's choice, a tripwire for growth rather than a client limit: it leaves about 7,900 bytes,
+//! roughly twenty more commands of average size. A list over the budget means that the D4 fallback (an open
+//! `commands` schema plus a schema tool) has to be decided; the budget is not raised silently. The list is measured
+//! as the compact JSON of `{"tools": [...]}`, the shape of a `tools/list` result.
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -12,13 +19,25 @@ use std::error::Error;
 use chemifree_mcp::client::ApiClient;
 use chemifree_mcp::discovery::{Discovery, ServerUrl};
 use chemifree_mcp::tools::ChemifreeServer;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The result of a check. A step that cannot be read returns its error, which names what is missing.
 type TestResult = Result<(), Box<dyn Error>>;
 
 /// The tool whose `commands` argument this file checks.
 const TRANSACTION_TOOL: &str = "chemifree_document_transaction";
+
+/// The budget of the `tools/list` result in bytes: 64 KiB.
+const TOOLS_LIST_BUDGET_BYTES: usize = 65_536;
+
+/// The server whose tool list the tests read. Listing reads only the router, so the address is never contacted.
+fn server() -> Result<ChemifreeServer, Box<dyn Error>> {
+    let url: ServerUrl = "http://127.0.0.1:9".parse()?;
+    Ok(ChemifreeServer::new(ApiClient::new(Discovery::new(
+        Some(url),
+        None,
+    ))))
+}
 
 /// The golden command schema, read from the application's test data when the test runs. It is read here rather
 /// than through the adapter's embedded copy, so this check does not depend on that copy.
@@ -33,9 +52,7 @@ fn golden_command_schema() -> Result<Value, Box<dyn Error>> {
 /// The `inputSchema` of the transaction tool, as `tools/list` sends it. The tool list is built without a running
 /// server, and the address is only stored.
 fn transaction_input_schema() -> Result<Value, Box<dyn Error>> {
-    let url: ServerUrl = "http://127.0.0.1:9".parse()?;
-    let server = ChemifreeServer::new(ApiClient::new(Discovery::new(Some(url), None)));
-    for tool in server.listed_tools() {
+    for tool in server()?.listed_tools() {
         let listed = serde_json::to_value(tool)?;
         if listed["name"] == TRANSACTION_TOOL {
             return Ok(listed["inputSchema"].clone());
@@ -178,5 +195,15 @@ fn the_transaction_input_schema_is_a_2020_12_object_schema_whose_commands_keep_t
             "the commands description must contain {fragment:?}, got {description:?}"
         );
     }
+    Ok(())
+}
+
+#[test]
+fn the_tool_list_fits_its_byte_budget() -> TestResult {
+    let size = serde_json::to_vec(&json!({ "tools": server()?.listed_tools() }))?.len();
+    assert!(
+        size <= TOOLS_LIST_BUDGET_BYTES,
+        "the tools/list result is {size} bytes, over the {TOOLS_LIST_BUDGET_BYTES}-byte budget (P82 S4 D4): decide the fallback, the open commands schema plus a schema tool"
+    );
     Ok(())
 }

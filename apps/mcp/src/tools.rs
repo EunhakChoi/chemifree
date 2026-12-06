@@ -122,15 +122,26 @@ const COMMAND_SCHEMA: &str = include_str!(concat!(
 /// # Panics
 ///
 /// Panics if the embedded command schema is not a JSON object with a `$defs` object, which the generated schema
-/// always is.
+/// always is, or if `generator` already holds a definition of the same name (another argument of the tool would
+/// then share a name with a command type, and one of the two definitions would be lost).
 fn commands_schema(generator: &mut SchemaGenerator) -> Schema {
-    let Ok(Value::Object(mut command)) = serde_json::from_str::<Value>(COMMAND_SCHEMA) else {
-        panic!("the embedded command schema is not a JSON object");
+    let mut command = match serde_json::from_str::<Value>(COMMAND_SCHEMA) {
+        Ok(Value::Object(command)) => command,
+        Ok(other) => panic!("the embedded command schema is not a JSON object: {other}"),
+        Err(error) => panic!("the embedded command schema is not JSON: {error}"),
     };
     let Some(Value::Object(definitions)) = command.remove("$defs") else {
         panic!("the embedded command schema has no $defs object");
     };
-    generator.definitions_mut().extend(definitions);
+    for (name, definition) in definitions {
+        if generator
+            .definitions_mut()
+            .insert(name.clone(), definition)
+            .is_some()
+        {
+            panic!("the tool schema already has a definition named {name}");
+        }
+    }
     command.remove("$schema");
     command.remove("title");
     schemars::json_schema!({
