@@ -13,6 +13,9 @@
 //!   running server recorded in its data directory.
 //! - [`client`] makes the API calls: the session header and token, the operation envelope, request
 //!   ids and the reply size limit.
+//! - [`resources`] offers the read-only MCP resources (P82 S3): the operation catalog, the document list, a
+//!   document snapshot through a URI template, and the embedded command schema. Each one is the JSON that the
+//!   matching read tool returns, or, for the schema, the file itself.
 //! - [`tools`] offers the read tools and the edit tools (create, transaction, undo, redo, save, close),
 //!   and maps their replies to MCP results.
 //! - [`analysis`] offers the read-only analysis tools (valences, aromaticity, graph identity, substructure,
@@ -21,4 +24,5 @@
 pub mod analysis;
 pub mod client;
 pub mod discovery;
+pub mod resources;
 pub mod tools;
