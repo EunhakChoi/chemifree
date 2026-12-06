@@ -30,7 +30,8 @@ const SCHEMA = path.join(DATA, 'commands.schema.json')
 export const SCHEMA_FORMATS = ['double', 'uint', 'uint64', 'int64']
 
 /**
- * Compiles a command schema with ajv in strict JSON Schema 2020-12 mode. Each of SCHEMA_FORMATS
+ * Compiles a JSON Schema 2020-12 document that uses the command schema (the schema itself, or the
+ * MCP transaction tool's input schema that embeds it) with ajv in strict mode. Each of SCHEMA_FORMATS
  * is registered as an annotation. Any other format makes compilation throw, because strict mode
  * rejects an unknown format. Throws when the schema does not compile.
  */

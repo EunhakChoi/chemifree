@@ -1,17 +1,19 @@
-// Checks chemifree-mcp (P82) with a real MCP client. The SDK's stdio client starts the built adapter on
-// a temporary data directory where a running chemifree-api has recorded its address, then lists its
-// eighteen tools: twelve read tools (the capabilities, the document list and snapshot, and the nine
-// analysis and export tools) and six edit tools. Each read reply is compared with the API's own reply to the
-// same operation. The document is created and given one unsaved edit over HTTP first, as the web editor does,
-// so the snapshot has to include work that only the running server holds. The analysis and export tools then
-// run on that unsaved edit: each reply must equal the API's reply to the same request id and parameters, and
-// the revision and unsaved state must not change. chemifree-api starts without an InChI provider, so
-// chem.inchi is a tool error, and its reply is the structured content. The edit tools then create, change,
-// save and close documents: a repeated request_id replays its reply, a stale revision is refused whichever
-// client made the last edit, and a snapshot after chemifree-api has been stopped and started again on the
-// same data directory is read through the same adapter process. A failed step prints
-// `FAILED <step>: <message>` and the API's standard error, then the run exits 1. A passing run prints
-// one line.
+// Checks chemifree-mcp (P82) with a real MCP client. The SDK's stdio client starts the built adapter on a
+// temporary data directory where a running chemifree-api has recorded its address, then lists its eighteen
+// tools: twelve read tools (the capabilities, the document list and snapshot, and the nine analysis and
+// export tools) and six edit tools. The transaction tool's inputSchema, as the client received it, must
+// compile with ajv in strict JSON Schema 2020-12 mode, accept the first transaction the check sends and
+// refuse a command whose op is not a command. Each read reply is compared with the API's own reply to the
+// same operation. The document is created and given one unsaved edit over HTTP first, as the web editor
+// does, so the snapshot has to include work that only the running server holds. The analysis and export
+// tools then run on that unsaved edit: each reply must equal the API's reply to the same request id and
+// parameters, and the revision and unsaved state must not change. chemifree-api starts without an InChI
+// provider, so chem.inchi is a tool error, and its reply is the structured content. The edit tools then
+// create, change, save and close documents: a repeated request_id replays its reply, a stale revision is
+// refused whichever client made the last edit, and a snapshot after chemifree-api has been stopped and
+// started again on the same data directory is read through the same adapter process. A failed step prints
+// `FAILED <step>: <message>` and the API's standard error, then the run exits 1. A passing run prints one
+// line.
 //
 // The check builds nothing. It runs the binaries that cargo built for the profile (debug by default):
 //   cargo build --locked --package chemifree-api --package chemifree-mcp
@@ -27,6 +29,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { compileSchema } from './command-schema-check.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LISTENING = /listening on (http:\/\/127\.0\.0\.1:\d+)/
@@ -347,6 +350,10 @@ async function run(state) {
       `chemifree_document_transaction requires ${argument}`,
     )
   }
+  // The transaction tool describes its commands with the generated command schema. ajv compiles the inputSchema that
+  // this client received in strict JSON Schema 2020-12 mode, with the schema's four formats as annotations, so every
+  // $ref in it must resolve inside it; a schema that does not compile throws here.
+  const validateTransaction = compileSchema(transaction.inputSchema)
 
   state.step = 'chemifree_capabilities'
   const capabilities = await state.client.callTool({ name: 'chemifree_capabilities', arguments: {} })
@@ -456,6 +463,17 @@ async function run(state) {
     commands: [carbonAt(300)],
     request_id: 'mcp-s2-tx-1',
   }
+  assert.ok(
+    validateTransaction(addFirst),
+    `the transaction tool's inputSchema accepts the first transaction the check sends: ${JSON.stringify(validateTransaction.errors)}`,
+  )
+  // An op that is not a command matches none of the command variants, where an open schema would accept it, so
+  // the received schema still carries the variants.
+  assert.equal(
+    validateTransaction({ ...addFirst, commands: [{ op: 'no_such_command' }] }),
+    false,
+    "the transaction tool's inputSchema refuses a command whose op is not a command",
+  )
   const transacted = await callSucceeds(state.client, 'chemifree_document_transaction', addFirst)
   assert.equal(textOf(transacted), 'document.transaction: outcome ok, revision 1')
   const afterEdit = await requestJson(baseUrl, 'GET', `/api/v1/documents/${newDocumentId}`, 200)
