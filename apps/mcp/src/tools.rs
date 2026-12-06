@@ -12,17 +12,26 @@
 //!
 //! The analysis and export tools, in `analysis`, are read-only operations of the same kind: each is one operation
 //! of the contract, and its reply goes out unchanged.
+//!
+//! The resources in [`crate::resources`] are read-only views of the read tools' replies and of the embedded
+//! command schema, and this module's `ServerHandler` lists and reads them.
 
 use hyper::StatusCode;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{CallToolResult, ContentBlock, Tool};
-use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+use rmcp::model::{
+    CallToolResult, ContentBlock, Implementation, ListResourceTemplatesResult, ListResourcesResult,
+    PaginatedRequestParams, ReadResourceRequestParams, ReadResourceResponse, ServerCapabilities,
+    ServerConfig, Tool,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router};
 use schemars::{JsonSchema, Schema, SchemaGenerator};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::client::{ApiClient, ClientError, DocumentList, new_request_id};
+use crate::resources;
 
 /// The text of the tool error for an edit that the server refused for its size. The server refuses a body
 /// over its size limit before it runs the operation, so nothing was applied, and no request id is named. The
@@ -109,7 +118,9 @@ pub struct CloseArgs {
 /// the application's golden test keeps equal to `contract::command_schema_text()`. The adapter embeds it instead of
 /// depending on the application's `schema` feature, so no non-test build includes that feature and the adapter's
 /// dependencies stay as they are.
-const COMMAND_SCHEMA: &str = include_str!(concat!(
+///
+/// The resource `chemifree://schema/commands` serves the same text (see `crate::resources`).
+pub(crate) const COMMAND_SCHEMA: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../crates/application/tests/data/command-schema/commands.schema.json"
 ));
@@ -431,12 +442,60 @@ impl ChemifreeServer {
     }
 }
 
-#[tool_handler(
-    router = self.tool_router,
-    name = "chemifree",
-    instructions = "Tools for a running local Chemifree server: list documents, read a snapshot and its revision, inspect the operation catalog, run read-only analyses (valences, aromaticity, graph identity, substructure, stereo, CIP labels, InChI, properties) and exports (SMILES, SVG, CDXML, CDX, MOL and SDF) of a document, and create, edit (transactions, undo, redo), save and close documents. Edits need the current expected_revision; the session is shared with the open web editor."
-)]
-impl ServerHandler for ChemifreeServer {}
+/// The instructions that the server sends in its `initialize` reply. tests/stdio.rs asserts this text, so change both
+/// together.
+const INSTRUCTIONS: &str = "Tools for a running local Chemifree server: list documents, read a snapshot and its revision, inspect the operation catalog, run read-only analyses (valences, aromaticity, graph identity, substructure, stereo, CIP labels, InChI, properties) and exports (SMILES, SVG, CDXML, CDX, MOL and SDF) of a document, and create, edit (transactions, undo, redo), save and close documents. Edits need the current expected_revision; the session is shared with the open web editor.";
+
+#[tool_handler(router = self.tool_router)]
+impl ServerHandler for ChemifreeServer {
+    /// The server's name, version, instructions and capabilities. It is written here because the one that
+    /// `tool_handler` generates advertises tools only. Resources are advertised without `subscribe` and without
+    /// `listChanged`: the adapter has no push channel from the server, so an agent learns of changes through a
+    /// document's revision.
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_resources()
+                .enable_tools()
+                .build(),
+        )
+        .with_server_info(Implementation::new("chemifree", env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
+    }
+
+    /// The fixed resources of [`resources`]. Listing makes no server call and never changes, so it is not paged.
+    async fn list_resources(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourcesResult, ErrorData> {
+        Ok(ListResourcesResult::with_all_items(
+            resources::listed_resources(),
+        ))
+    }
+
+    /// The one resource template: a document snapshot by document id.
+    async fn list_resource_templates(
+        &self,
+        _request: Option<PaginatedRequestParams>,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ListResourceTemplatesResult, ErrorData> {
+        Ok(ListResourceTemplatesResult::with_all_items(
+            resources::listed_resource_templates(),
+        ))
+    }
+
+    /// Reads one resource through this server's client, the one the tools use.
+    async fn read_resource(
+        &self,
+        request: ReadResourceRequestParams,
+        _context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceResponse, ErrorData> {
+        resources::read(&self.client, &request.uri)
+            .await
+            .map(ReadResourceResponse::from)
+    }
+}
 
 /// The tool result for an operation reply: the reply unchanged, one summary line, and `isError` when the
 /// reply is a tool error (see [`operation_is_error`]).

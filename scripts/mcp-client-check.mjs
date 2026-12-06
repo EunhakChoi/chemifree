@@ -5,15 +5,16 @@
 // compile with ajv in strict JSON Schema 2020-12 mode, accept the first transaction the check sends and
 // refuse a command whose op is not a command. Each read reply is compared with the API's own reply to the
 // same operation. The document is created and given one unsaved edit over HTTP first, as the web editor
-// does, so the snapshot has to include work that only the running server holds. The analysis and export
-// tools then run on that unsaved edit: each reply must equal the API's reply to the same request id and
-// parameters, and the revision and unsaved state must not change. chemifree-api starts without an InChI
-// provider, so chem.inchi is a tool error, and its reply is the structured content. The edit tools then
-// create, change, save and close documents: a repeated request_id replays its reply, a stale revision is
-// refused whichever client made the last edit, and a snapshot after chemifree-api has been stopped and
-// started again on the same data directory is read through the same adapter process. A failed step prints
-// `FAILED <step>: <message>` and the API's standard error, then the run exits 1. A passing run prints one
-// line.
+// does, so the snapshot has to include work that only the running server holds. The client also lists the
+// resources and the resource template, and reads each one, compared with the API's replies
+// (scripts/mcp-resource-check.mjs). The analysis and export tools then run on that unsaved edit: each reply
+// must equal the API's reply to the same request id and parameters, and the revision and unsaved state must
+// not change. chemifree-api starts without an InChI provider, so chem.inchi is a tool error, and its reply is
+// the structured content. The edit tools then create, change, save and close documents: a repeated request_id
+// replays its reply, a stale revision is refused whichever client made the last edit, and a snapshot after
+// chemifree-api has been stopped and started again on the same data directory is read through the same
+// adapter process. A failed step prints `FAILED <step>: <message>` and the API's standard error, then the run
+// exits 1. A passing run prints one line.
 //
 // The check builds nothing. It runs the binaries that cargo built for the profile (debug by default):
 //   cargo build --locked --package chemifree-api --package chemifree-mcp
@@ -30,6 +31,7 @@ import { fileURLToPath } from 'node:url'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { compileSchema } from './command-schema-check.mjs'
+import { checkResources } from './mcp-resource-check.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const LISTENING = /listening on (http:\/\/127\.0\.0\.1:\d+)/
@@ -386,6 +388,15 @@ async function run(state) {
   })
   assert.equal(unknown.isError, true, `an unknown document is not a tool error: ${textOf(unknown)}`)
   assert.equal(textOf(unknown), 'document.snapshot: outcome error, revision n/a')
+
+  state.step = 'GET /api/v1/documents'
+  const httpDocuments = await requestJson(baseUrl, 'GET', '/api/v1/documents', 200, { session })
+  await checkResources(state, state.client, {
+    documentId,
+    catalog: httpCatalog,
+    documents: httpDocuments,
+    snapshot: httpSnapshot,
+  })
 
   // The analysis and export tools read the document with its unsaved edit, and change nothing. Each reply must be
   // the API's reply to the same request id and parameters.
