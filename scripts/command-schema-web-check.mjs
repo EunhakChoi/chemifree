@@ -9,9 +9,10 @@
 // variable name or value; every other diagnostic is a problem of its own, so an unrelated error
 // cannot pass for a refusal and fails a run whose cases all agree.
 //
-// Raw cases are excluded and counted: a raw case's subject is its text (a repeated key, 5.0, 5e0,
-// -0, a number above the u64 range), which a value the web builds and sends with JSON.stringify
-// cannot carry.
+// Raw cases are excluded by rule and counted: a raw case's subject is its text (a repeated key, 1.0,
+// 5e0, -0, a number above the u64 range), which a value the web builds and sends with JSON.stringify
+// cannot carry. The rule is by case shape, so a raw case whose text a value could carry (one plain
+// index) is excluded too; its command has plain cases.
 //
 // What it does not establish: that the serde verdicts are right (contract::corpus_tests), the
 // schema (command-schema-check.mjs), the web's reply guards (S4 decision D8), or why a type refuses
