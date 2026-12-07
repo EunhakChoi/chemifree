@@ -52,9 +52,9 @@ function replyFor(testCase) {
   const doc = testCase.document
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: doc.revision, model_id: 'chemifree-scene-2', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: doc.revision, model_id: 'chemifree-scene-3', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-2', font_table: fixture.table, view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-3', font_table: fixture.table, view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: doc.id, revision: doc.revision }, layout: structuredClone(testCase.layout), not_laid_out: [],
     },
   }
@@ -77,8 +77,8 @@ function markOf(object, shape) {
   return mark
 }
 
-test('names the chemifree-scene-2 model', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-2')
+test('names the chemifree-scene-3 model', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-3')
 })
 
 for (const testCase of fixture.cases) {
@@ -196,7 +196,7 @@ for (const { name, golden = 'scene-graphics', documentId = DOCUMENT_ID, edit } o
   })
 }
 
-for (const [name, value] of [['null', null], ['a string', 'chemifree-scene-2'], ['an array', []]]) {
+for (const [name, value] of [['null', null], ['a string', 'chemifree-scene-3'], ['an array', []]]) {
   test(`refuses a reply that is ${name}`, () => {
     assert.equal(readRenderScene(value, DOCUMENT_ID), null)
   })
@@ -218,7 +218,7 @@ test('sends the render.scene request body and resolves to the checked layout', a
 
 test('a render.scene error reply rejects with its diagnostic', async (t) => {
   service(t, () => json({
-    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-2', document_revision: null,
+    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-3', document_revision: null,
     loss_report: [], result: null,
     diagnostics: [{ code: 'document_not_found', severity: 'error', path: null, message: 'No such document.', details: {} }],
   }))
@@ -228,7 +228,7 @@ test('a render.scene error reply rejects with its diagnostic', async (t) => {
 
 test('an error reply without a diagnostic rejects with scene_unavailable', async (t) => {
   service(t, () => json({
-    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-2', document_revision: null,
+    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-3', document_revision: null,
     loss_report: [], result: null, diagnostics: [],
   }))
   await assert.rejects(new DocumentClient().renderScene(DOCUMENT_ID), rejectedWith(ApiError, { code: 'scene_unavailable' }))

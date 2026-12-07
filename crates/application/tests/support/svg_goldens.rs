@@ -229,3 +229,51 @@ pub fn marks_hydrogens_left_commands() -> Value {
         {"op":"update_settings","label_font":"monospace","label_size_pt":9}
     ])
 }
+
+/// An Et display at the default label font and size (T3 R3b): an oxygen a1, a bare carbon a2, and
+/// the ethyl a3-a4 collapsed at a3, a carbon that would otherwise be a bare vertex. The boundary
+/// bond b2 is trimmed at the Et box; the terminal a4 and the internal bond b3 are not drawn.
+pub fn ethyl_display_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"O","position":{"x":0,"y":0}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":-15},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":52,"y":0},"bond_to":{"atom":"a2","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":78,"y":-15},"bond_to":{"atom":"a3","order":"single"}},
+        {"op":"collapse_ethyl","instance":"s1","anchor":"a3","terminal":"a4"}
+    ])
+}
+
+/// An Et display in a serif face at 18 pt: a nitrogen a1 straight above the anchor a2, so the
+/// boundary bond b1 is vertical and trimmed at the top of the Et box, and the terminal a3.
+pub fn ethyl_display_serif_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"N","position":{"x":0,"y":0}},
+        {"op":"add_atom","element":"C","position":{"x":0,"y":30},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":45},"bond_to":{"atom":"a2","order":"single"}},
+        {"op":"collapse_ethyl","instance":"s1","anchor":"a2","terminal":"a3"},
+        {"op":"update_settings","label_font":"serif","label_size_pt":18}
+    ])
+}
+
+/// Three displays in one document: an Et display at a2 (terminal a3), which is drawn; an Et display
+/// at a5 (terminal a6) relabelled `Ethyl`, and a fragment display `iPr` whose members are a8, a9
+/// and a10 (anchor a8). The last two are not drawn: they keep their full graph and the
+/// `abbreviation_display` loss.
+pub fn ethyl_display_mixed_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"O","position":{"x":0,"y":0}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":-15},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":52,"y":0},"bond_to":{"atom":"a2","order":"single"}},
+        {"op":"add_atom","element":"O","position":{"x":0,"y":50}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":35},"bond_to":{"atom":"a4","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":52,"y":50},"bond_to":{"atom":"a5","order":"single"}},
+        {"op":"add_atom","element":"O","position":{"x":0,"y":100}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":85},"bond_to":{"atom":"a7","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":52,"y":100},"bond_to":{"atom":"a8","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":115},"bond_to":{"atom":"a8","order":"single"}},
+        {"op":"collapse_ethyl","instance":"s1","anchor":"a2","terminal":"a3"},
+        {"op":"collapse_ethyl","instance":"s1","anchor":"a5","terminal":"a6"},
+        {"op":"update_abbreviation_label","instance":"s1","anchor":"a5","text":"Ethyl"},
+        {"op":"contract_fragment","instance":"s1","anchor":"a8","members":["a8","a9","a10"],"text":"iPr"}
+    ])
+}

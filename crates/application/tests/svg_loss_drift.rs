@@ -309,11 +309,11 @@ fn table() -> Vec<Row> {
             &["chemical_graph", "label_typography"],
             &["label_typography"],
         ),
-        dropped_row(
+        // T3 R3b: an Et display labelled `Et` under labels in plain type is drawn as the canvas
+        // draws it, so the content changes and no loss appears.
+        drawn_row(
             "ethyl-abbreviation",
             json!([{"op": "collapse_ethyl", "instance": "s1", "anchor": "a5", "terminal": "a6"}]),
-            &["chemical_graph", "abbreviation_display"],
-            &["abbreviation_display"],
         ),
         dropped_row(
             "fragment-display",

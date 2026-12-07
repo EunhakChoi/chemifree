@@ -275,8 +275,9 @@ fn label_elements(at: Point, label: &AtomLabel) -> Vec<String> {
     elements
 }
 
-/// One instance as a group: its bonds' strokes in the order of `view.bonds`, in a group with the
-/// stroke style, and its labels in the order of `view.atoms`, each with its marks and radical dots
+/// One instance as a group: its drawn bonds' strokes in the order of `view.bonds`, in a group with
+/// the stroke style, and its drawn labels in the order of `view.atoms` (a hidden Et terminal and
+/// its bonds have none), each with its marks and radical dots
 /// (`label_elements`), in a group with the label font. A group is written only when it has
 /// something in it.
 fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) -> Vec<String> {

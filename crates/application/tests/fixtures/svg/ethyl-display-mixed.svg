@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="66.28pt" height="145.8pt" viewBox="-10.28 -26.8 66.28 145.8">
+<g>
+<g fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+<line x1="8.28" y1="-4.78" x2="16.34" y2="-9.43"/>
+<line x1="8.28" y1="45.22" x2="26" y2="35"/>
+<line x1="26" y1="35" x2="52" y2="50"/>
+<line x1="8.28" y1="95.22" x2="26" y2="85"/>
+<line x1="26" y1="85" x2="52" y2="100"/>
+<line x1="26" y1="85" x2="26" y2="115"/>
+</g>
+<g fill="#000000" font-family="sans-serif">
+<text x="0" y="0" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">O</tspan></text>
+<text x="26" y="-15" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">Et</tspan></text>
+<text x="0" y="50" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">O</tspan></text>
+<text x="0" y="100" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">O</tspan></text>
+</g>
+</g>
+</svg>

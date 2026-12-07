@@ -127,10 +127,10 @@ The roadmap row P38 asks for a common renderer. Today there are two implementati
   bounded SVG export.
 
 They share no code (P38a refused WASM and a JavaScript runtime in the service) and are tied
-by a parity fixture of sixteen golden documents
+by a parity fixture of nineteen golden documents
 (`crates/application/tests/fixtures/svg/parity.json`, `scripts/svg-parity-client-check.mjs`).
-The Rust side does not draw abbreviation and fragment displays or label typography
-(radical dots and attachment marks since T3 R3a), and it measures label widths from a bundled advance table
+The Rust side does not draw label typography, fragment displays or Et displays with a custom
+label (radical dots and attachment marks since T3 R3a, the plain `Et` display since T3 R3b), and it measures label widths from a bundled advance table
 where the browser measures text. Each new kind of drawn object would have to be implemented
 twice and compared.
 
@@ -152,7 +152,9 @@ an advance table where the browser measures it.
    removed. Until then the Rust port closes its gaps against that frozen geometry, tied by
    the parity fixture: radical dots, the unknown-radical `?` and attachment marks (T3 R3a,
    `crates/application/src/svg/label.rs`, model `chemifree-svg-4` / `chemifree-scene-2`);
-   abbreviation and fragment displays follow (T3 R3b). The canvas keeps drawing these from
+   the plain `Et` display (T3 R3b, `chemifree-svg-5` / `chemifree-scene-3`). Displays the
+   canvas measures with browser fonts (custom labels, fragment displays, styled labels) wait
+   for the font engine (P38b3) or a later decision. The canvas keeps drawing these from
    TypeScript.
 
 Cost and limits: three to four PRs at the head of track T3; no change to what the canvas

@@ -6013,6 +6013,1130 @@
         "table": "chemifree-label-advance-1"
       },
       "name": "marks-hydrogens-left"
+    },
+    {
+      "document": {
+        "abbreviations": [
+          {
+            "anchor": "a3",
+            "display_label": "Et",
+            "instance": "s1",
+            "terminal": "a4"
+          }
+        ],
+        "atoms": [
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "O",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a1",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a2",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": -15.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a3",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 52.0,
+              "y": 0.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a4",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 78.0,
+              "y": -15.0
+            },
+            "query": null,
+            "radical": "none"
+          }
+        ],
+        "bonds": [
+          {
+            "begin": "a1",
+            "end": "a2",
+            "id": "b1",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a2",
+            "end": "a3",
+            "id": "b2",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a3",
+            "end": "a4",
+            "id": "b3",
+            "mark": null,
+            "order": "single",
+            "query": null
+          }
+        ],
+        "fragment_displays": [],
+        "id": "parity-fixture",
+        "molecule": {
+          "id": "m1"
+        },
+        "revision": 1,
+        "scene": {
+          "instances": [
+            {
+              "id": "s1",
+              "molecule": "m1",
+              "page": "p1",
+              "positions": [
+                {
+                  "atom": "a1",
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "atom": "a2",
+                  "x": 26.0,
+                  "y": -15.0
+                },
+                {
+                  "atom": "a3",
+                  "x": 52.0,
+                  "y": 0.0
+                },
+                {
+                  "atom": "a4",
+                  "x": 78.0,
+                  "y": -15.0
+                }
+              ]
+            }
+          ],
+          "objects": [
+            {
+              "id": "s1",
+              "kind": "instance",
+              "molecule": "m1",
+              "parent": null
+            }
+          ],
+          "pages": [
+            {
+              "id": "p1"
+            }
+          ],
+          "references": [],
+          "roots": [
+            "s1"
+          ]
+        },
+        "selection": {
+          "atoms": [],
+          "bonds": [],
+          "objects": []
+        },
+        "settings": {
+          "bond_length_pt": 30.0,
+          "carbon_labels": "default",
+          "display_unit": "pt",
+          "label_font": "sans-serif",
+          "label_outline": false,
+          "label_shadow": false,
+          "label_size_pt": 12.0,
+          "label_style": "normal",
+          "label_underline": false,
+          "label_weight": "normal",
+          "line_width_pt": 1.2
+        },
+        "stereo": {
+          "atoms": [],
+          "bonds": [],
+          "groups": []
+        },
+        "title": "Untitled"
+      },
+      "layout": {
+        "instances": [
+          {
+            "atoms": {
+              "a1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "a2": {
+                "x": 26.0,
+                "y": -15.0
+              },
+              "a3": {
+                "x": 52.0,
+                "y": 0.0
+              }
+            },
+            "bonds": {
+              "b1": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 8.28,
+                  "x2": 26.0,
+                  "y1": -4.78,
+                  "y2": -15.0
+                }
+              ],
+              "b2": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 26.0,
+                  "x2": 42.34,
+                  "y1": -15.0,
+                  "y2": -5.57
+                }
+              ]
+            },
+            "instance": "s1",
+            "labels": {
+              "a1": {
+                "box": {
+                  "height": 18.799999999999997,
+                  "width": 12.560000000000002,
+                  "x": -6.280000000000001,
+                  "y": -9.399999999999999
+                },
+                "chunkBox": {
+                  "height": 16.799999999999997,
+                  "width": 10.560000000000002,
+                  "x": -5.280000000000001,
+                  "y": -8.399999999999999
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "O",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              },
+              "a3": {
+                "box": {
+                  "height": 15.600000000000001,
+                  "width": 15.32,
+                  "x": -7.66,
+                  "y": -7.800000000000001
+                },
+                "chunkBox": {
+                  "height": 15.600000000000001,
+                  "width": 15.32,
+                  "x": -7.66,
+                  "y": -7.800000000000001
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "Et",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              }
+            }
+          }
+        ],
+        "objects": [
+          {
+            "id": "s1",
+            "kind": "instance"
+          }
+        ],
+        "table": "chemifree-label-advance-1"
+      },
+      "name": "ethyl-display"
+    },
+    {
+      "document": {
+        "abbreviations": [
+          {
+            "anchor": "a2",
+            "display_label": "Et",
+            "instance": "s1",
+            "terminal": "a3"
+          }
+        ],
+        "atoms": [
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "N",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a1",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a2",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 30.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a3",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": 45.0
+            },
+            "query": null,
+            "radical": "none"
+          }
+        ],
+        "bonds": [
+          {
+            "begin": "a1",
+            "end": "a2",
+            "id": "b1",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a2",
+            "end": "a3",
+            "id": "b2",
+            "mark": null,
+            "order": "single",
+            "query": null
+          }
+        ],
+        "fragment_displays": [],
+        "id": "parity-fixture",
+        "molecule": {
+          "id": "m1"
+        },
+        "revision": 1,
+        "scene": {
+          "instances": [
+            {
+              "id": "s1",
+              "molecule": "m1",
+              "page": "p1",
+              "positions": [
+                {
+                  "atom": "a1",
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "atom": "a2",
+                  "x": 0.0,
+                  "y": 30.0
+                },
+                {
+                  "atom": "a3",
+                  "x": 26.0,
+                  "y": 45.0
+                }
+              ]
+            }
+          ],
+          "objects": [
+            {
+              "id": "s1",
+              "kind": "instance",
+              "molecule": "m1",
+              "parent": null
+            }
+          ],
+          "pages": [
+            {
+              "id": "p1"
+            }
+          ],
+          "references": [],
+          "roots": [
+            "s1"
+          ]
+        },
+        "selection": {
+          "atoms": [],
+          "bonds": [],
+          "objects": []
+        },
+        "settings": {
+          "bond_length_pt": 30.0,
+          "carbon_labels": "default",
+          "display_unit": "pt",
+          "label_font": "serif",
+          "label_outline": false,
+          "label_shadow": false,
+          "label_size_pt": 18.0,
+          "label_style": "normal",
+          "label_underline": false,
+          "label_weight": "normal",
+          "line_width_pt": 1.2
+        },
+        "stereo": {
+          "atoms": [],
+          "bonds": [],
+          "groups": []
+        },
+        "title": "Untitled"
+      },
+      "layout": {
+        "instances": [
+          {
+            "atoms": {
+              "a1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "a2": {
+                "x": 0.0,
+                "y": 30.0
+              }
+            },
+            "bonds": {
+              "b1": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 0.0,
+                  "x2": 0.0,
+                  "y1": 16.1,
+                  "y2": 16.3
+                }
+              ]
+            },
+            "instance": "s1",
+            "labels": {
+              "a1": {
+                "box": {
+                  "height": 28.199999999999996,
+                  "width": 23.160000000000004,
+                  "x": -11.580000000000002,
+                  "y": -14.099999999999998
+                },
+                "chunkBox": {
+                  "height": 25.199999999999996,
+                  "width": 20.160000000000004,
+                  "x": -10.080000000000002,
+                  "y": -12.599999999999998
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 18.0,
+                    "text": "N",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              },
+              "a2": {
+                "box": {
+                  "height": 23.400000000000002,
+                  "width": 22.88,
+                  "x": -11.44,
+                  "y": -11.700000000000001
+                },
+                "chunkBox": {
+                  "height": 23.400000000000002,
+                  "width": 22.88,
+                  "x": -11.44,
+                  "y": -11.700000000000001
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 18.0,
+                    "text": "Et",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              }
+            }
+          }
+        ],
+        "objects": [
+          {
+            "id": "s1",
+            "kind": "instance"
+          }
+        ],
+        "table": "chemifree-label-advance-1"
+      },
+      "name": "ethyl-display-serif"
+    },
+    {
+      "document": {
+        "abbreviations": [
+          {
+            "anchor": "a2",
+            "display_label": "Et",
+            "instance": "s1",
+            "terminal": "a3"
+          },
+          {
+            "anchor": "a5",
+            "display_label": "Ethyl",
+            "instance": "s1",
+            "terminal": "a6"
+          }
+        ],
+        "atoms": [
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "O",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a1",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a2",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": -15.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a3",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 52.0,
+              "y": 0.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "O",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a4",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 50.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a5",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": 35.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a6",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 52.0,
+              "y": 50.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "O",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a7",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 0.0,
+              "y": 100.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a8",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": 85.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a9",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 52.0,
+              "y": 100.0
+            },
+            "query": null,
+            "radical": "none"
+          },
+          {
+            "attachment_points": [],
+            "charge": 0,
+            "element": "C",
+            "hydrogens": {
+              "mode": "inferred"
+            },
+            "id": "a10",
+            "isotope": null,
+            "kind": "element",
+            "position": {
+              "x": 26.0,
+              "y": 115.0
+            },
+            "query": null,
+            "radical": "none"
+          }
+        ],
+        "bonds": [
+          {
+            "begin": "a1",
+            "end": "a2",
+            "id": "b1",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a2",
+            "end": "a3",
+            "id": "b2",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a4",
+            "end": "a5",
+            "id": "b3",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a5",
+            "end": "a6",
+            "id": "b4",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a7",
+            "end": "a8",
+            "id": "b5",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a8",
+            "end": "a9",
+            "id": "b6",
+            "mark": null,
+            "order": "single",
+            "query": null
+          },
+          {
+            "begin": "a8",
+            "end": "a10",
+            "id": "b7",
+            "mark": null,
+            "order": "single",
+            "query": null
+          }
+        ],
+        "fragment_displays": [
+          {
+            "anchor": "a8",
+            "instance": "s1",
+            "members": [
+              "a8",
+              "a9",
+              "a10"
+            ],
+            "runs": [
+              {
+                "script": "baseline",
+                "text": "iPr"
+              }
+            ],
+            "text": "iPr"
+          }
+        ],
+        "id": "parity-fixture",
+        "molecule": {
+          "id": "m1"
+        },
+        "revision": 1,
+        "scene": {
+          "instances": [
+            {
+              "id": "s1",
+              "molecule": "m1",
+              "page": "p1",
+              "positions": [
+                {
+                  "atom": "a1",
+                  "x": 0.0,
+                  "y": 0.0
+                },
+                {
+                  "atom": "a2",
+                  "x": 26.0,
+                  "y": -15.0
+                },
+                {
+                  "atom": "a3",
+                  "x": 52.0,
+                  "y": 0.0
+                },
+                {
+                  "atom": "a4",
+                  "x": 0.0,
+                  "y": 50.0
+                },
+                {
+                  "atom": "a5",
+                  "x": 26.0,
+                  "y": 35.0
+                },
+                {
+                  "atom": "a6",
+                  "x": 52.0,
+                  "y": 50.0
+                },
+                {
+                  "atom": "a7",
+                  "x": 0.0,
+                  "y": 100.0
+                },
+                {
+                  "atom": "a8",
+                  "x": 26.0,
+                  "y": 85.0
+                },
+                {
+                  "atom": "a9",
+                  "x": 52.0,
+                  "y": 100.0
+                },
+                {
+                  "atom": "a10",
+                  "x": 26.0,
+                  "y": 115.0
+                }
+              ]
+            }
+          ],
+          "objects": [
+            {
+              "id": "s1",
+              "kind": "instance",
+              "molecule": "m1",
+              "parent": null
+            }
+          ],
+          "pages": [
+            {
+              "id": "p1"
+            }
+          ],
+          "references": [],
+          "roots": [
+            "s1"
+          ]
+        },
+        "selection": {
+          "atoms": [],
+          "bonds": [],
+          "objects": []
+        },
+        "settings": {
+          "bond_length_pt": 30.0,
+          "carbon_labels": "default",
+          "display_unit": "pt",
+          "label_font": "sans-serif",
+          "label_outline": false,
+          "label_shadow": false,
+          "label_size_pt": 12.0,
+          "label_style": "normal",
+          "label_underline": false,
+          "label_weight": "normal",
+          "line_width_pt": 1.2
+        },
+        "stereo": {
+          "atoms": [],
+          "bonds": [],
+          "groups": []
+        },
+        "title": "Untitled"
+      },
+      "layout": {
+        "instances": [
+          {
+            "atoms": {
+              "a1": {
+                "x": 0.0,
+                "y": 0.0
+              },
+              "a10": {
+                "x": 26.0,
+                "y": 115.0
+              },
+              "a2": {
+                "x": 26.0,
+                "y": -15.0
+              },
+              "a4": {
+                "x": 0.0,
+                "y": 50.0
+              },
+              "a5": {
+                "x": 26.0,
+                "y": 35.0
+              },
+              "a6": {
+                "x": 52.0,
+                "y": 50.0
+              },
+              "a7": {
+                "x": 0.0,
+                "y": 100.0
+              },
+              "a8": {
+                "x": 26.0,
+                "y": 85.0
+              },
+              "a9": {
+                "x": 52.0,
+                "y": 100.0
+              }
+            },
+            "bonds": {
+              "b1": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 8.28,
+                  "x2": 16.34,
+                  "y1": -4.78,
+                  "y2": -9.43
+                }
+              ],
+              "b3": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 8.28,
+                  "x2": 26.0,
+                  "y1": 45.22,
+                  "y2": 35.0
+                }
+              ],
+              "b4": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 26.0,
+                  "x2": 52.0,
+                  "y1": 35.0,
+                  "y2": 50.0
+                }
+              ],
+              "b5": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 8.28,
+                  "x2": 26.0,
+                  "y1": 95.22,
+                  "y2": 85.0
+                }
+              ],
+              "b6": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 26.0,
+                  "x2": 52.0,
+                  "y1": 85.0,
+                  "y2": 100.0
+                }
+              ],
+              "b7": [
+                {
+                  "pattern": "solid",
+                  "shape": "line",
+                  "x1": 26.0,
+                  "x2": 26.0,
+                  "y1": 85.0,
+                  "y2": 115.0
+                }
+              ]
+            },
+            "instance": "s1",
+            "labels": {
+              "a1": {
+                "box": {
+                  "height": 18.799999999999997,
+                  "width": 12.560000000000002,
+                  "x": -6.280000000000001,
+                  "y": -9.399999999999999
+                },
+                "chunkBox": {
+                  "height": 16.799999999999997,
+                  "width": 10.560000000000002,
+                  "x": -5.280000000000001,
+                  "y": -8.399999999999999
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "O",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              },
+              "a2": {
+                "box": {
+                  "height": 15.600000000000001,
+                  "width": 15.32,
+                  "x": -7.66,
+                  "y": -7.800000000000001
+                },
+                "chunkBox": {
+                  "height": 15.600000000000001,
+                  "width": 15.32,
+                  "x": -7.66,
+                  "y": -7.800000000000001
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "Et",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              },
+              "a4": {
+                "box": {
+                  "height": 18.799999999999997,
+                  "width": 12.560000000000002,
+                  "x": -6.280000000000001,
+                  "y": -9.399999999999999
+                },
+                "chunkBox": {
+                  "height": 16.799999999999997,
+                  "width": 10.560000000000002,
+                  "x": -5.280000000000001,
+                  "y": -8.399999999999999
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "O",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              },
+              "a7": {
+                "box": {
+                  "height": 18.799999999999997,
+                  "width": 12.560000000000002,
+                  "x": -6.280000000000001,
+                  "y": -9.399999999999999
+                },
+                "chunkBox": {
+                  "height": 16.799999999999997,
+                  "width": 10.560000000000002,
+                  "x": -5.280000000000001,
+                  "y": -8.399999999999999
+                },
+                "dots": [],
+                "marks": [],
+                "runs": [
+                  {
+                    "shift": 0.0,
+                    "size": 12.0,
+                    "text": "O",
+                    "weight": 500
+                  }
+                ],
+                "x": 0.0
+              }
+            }
+          }
+        ],
+        "objects": [
+          {
+            "id": "s1",
+            "kind": "instance"
+          }
+        ],
+        "table": "chemifree-label-advance-1"
+      },
+      "name": "ethyl-display-mixed"
     }
   ],
   "table": "chemifree-label-advance-1"
