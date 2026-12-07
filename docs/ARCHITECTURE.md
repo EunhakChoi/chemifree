@@ -152,7 +152,9 @@ an advance table where the browser measures it.
    removed. Until then the Rust port closes its gaps against that frozen geometry, tied by
    the parity fixture: radical dots, the unknown-radical `?` and attachment marks (T3 R3a,
    `crates/application/src/svg/label.rs`, model `chemifree-svg-4` / `chemifree-scene-2`);
-   the plain `Et` display (T3 R3b, `chemifree-svg-5` / `chemifree-scene-3`). Displays the
+   the plain `Et` display (T3 R3b, `chemifree-svg-5` / `chemifree-scene-3`), and the image
+   orientation, drawn by the SVG export, `render.scene` and the canvas (T3 R4a,
+   `chemifree-svg-6` / `chemifree-scene-4`). Displays the
    canvas measures with browser fonts (custom labels, fragment displays, styled labels) wait
    for the font engine (P38b3) or a later decision. The canvas keeps drawing these from
    TypeScript.

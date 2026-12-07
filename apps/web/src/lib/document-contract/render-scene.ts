@@ -1,8 +1,8 @@
-import type { Position } from '@/lib/document-contract/model'
+import { isImageOrientation, type ImageOrientation, type Position } from '@/lib/document-contract/model'
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-3'
+export const SCENE_MODEL = 'chemifree-scene-4'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -18,7 +18,7 @@ export type SceneObjectLayout =
   | { kind: 'instance'; id: string }
   | { kind: 'caption'; id: string }
   | { kind: 'graphic'; id: string; width: number; marks: GraphicMark[] }
-  | { kind: 'image'; id: string; x: number; y: number; width: number; height: number }
+  | { kind: 'image'; id: string; x: number; y: number; width: number; height: number; orientation: ImageOrientation }
 
 /** A checked `render.scene` reply. */
 export interface RenderScene {
@@ -32,7 +32,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-3` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-4` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. The layout's `table` and `instances` are checked for their type only, because atoms, bonds
  * and labels stay in TypeScript geometry.
@@ -92,9 +92,20 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return marks === null ? null : { kind: 'graphic', id, width, marks }
     }
     case 'image': {
-      const { x, y, width, height } = value
-      if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isPositiveNumber(width) || !isPositiveNumber(height)) return null
-      return { kind: 'image', id, x, y, width, height }
+      const { x, y, width, height, orientation } = value
+      if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isPositiveNumber(width) || !isPositiveNumber(height) ||
+          !isImageOrientation(orientation)) {
+        return null
+      }
+      return {
+        kind: 'image',
+        id,
+        x,
+        y,
+        width,
+        height,
+        orientation: { quarter_turns: orientation.quarter_turns, reflected: orientation.reflected },
+      }
     }
     default:
       return null

@@ -39,12 +39,12 @@ pub(crate) use losses::{layout_gaps, svg_losses};
 pub use scene::{GraphicMark, ObjectLayout};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-5";
+pub const SVG_MODEL: &str = "chemifree-svg-6";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-3";
+pub const SCENE_MODEL: &str = "chemifree-scene-4";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -312,6 +312,7 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                 id,
                 origin,
                 size_pt,
+                orientation,
                 ..
             } => {
                 objects.push(ObjectLayout::Image {
@@ -320,6 +321,7 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                     y: origin.y,
                     width: size_pt.x,
                     height: size_pt.y,
+                    orientation: *orientation,
                 });
             }
             SceneObjectView::Caption {
@@ -440,9 +442,9 @@ fn ceil_hundredth(value: f64) -> f64 {
 mod tests {
     use super::*;
     use crate::{
-        CarbonLabelsDto, DisplayUnitDto, GraphicShapeDto, LabelFontDto, LabelStyleDto,
-        LabelWeightDto, MoleculeView, PositionView, SceneView, SelectionDto, SettingsDto,
-        StereoView,
+        CarbonLabelsDto, DisplayUnitDto, GraphicShapeDto, ImageOrientationView, LabelFontDto,
+        LabelStyleDto, LabelWeightDto, MoleculeView, PositionView, SceneView, SelectionDto,
+        SettingsDto, StereoView,
     };
 
     #[test]
@@ -511,6 +513,10 @@ mod tests {
             size_pt: PositionView {
                 x: 10.125,
                 y: 10.125,
+            },
+            orientation: ImageOrientationView {
+                quarter_turns: 0,
+                reflected: false,
             },
             pixel_width: 1,
             pixel_height: 1,
