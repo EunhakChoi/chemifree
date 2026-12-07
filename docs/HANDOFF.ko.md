@@ -2,7 +2,7 @@
 
 ## 추적 연산 이름 분리 (P82 뒤 정리)
 
-`docs/traceability/requirements.json`의 `operations`는 명세 operations.json의 이름만 담는다고 정의돼 있는데, #115부터 Chemifree에만 있는 연산 이름 8개(chem.stereo, chem.cip, document.clipboard_* 4개, document.template_replace·_plan)가 들어가 명세 비교(`CHEMIFREE_SPEC_DIR`)가 9건 실패했다(CI는 명세 없이 돌아 드러나지 않았음). 독립 조언자 둘(Opus, Sonnet)의 일치 의견대로 이 이름들을 새 선택 필드 `catalog_operations`로 옮기고, 검사가 명세 없이도 그 이름을 `crates/domain/src/operation.rs`의 연산 ID와 대조한다(형태·중복·겹침 규칙 포함). 명세 비교는 0건이 됐다. 시험 6개 추가(52→58), 변이 13개. 같은 정리에서: 샌드박스 러너가 매 실행 복사본 안에서 merge-base 대비 바뀐 파일과 미추적 파일을 touch해 공유 빌드 캐시의 시각 기반 재사용을 막고(로컬 도구, 저장소 밖), 병합된 원격 브랜치 `docs/relax-input-and-review-policy`를 지웠다. 병합 없이 닫힌 PR 브랜치 22개와 PR 없는 `feat/p22-cdxml-batch3`은 소유·완료가 불확실해 남긴다. 사용자 결정 대기: 이슈 #106에 P41 종료 댓글을 남길지, T3 시작.
+`docs/traceability/requirements.json`의 `operations`는 명세 operations.json의 이름만 담는다고 정의돼 있는데, #115부터 Chemifree에만 있는 연산 이름 8개(chem.stereo, chem.cip, document.clipboard_* 4개, document.template_replace·_plan)가 들어가 명세 비교(`CHEMIFREE_SPEC_DIR`)가 9건 실패했다(CI는 명세 없이 돌아 드러나지 않았음). 독립 조언자 둘(Opus, Sonnet)의 일치 의견대로 이 이름들을 새 선택 필드 `catalog_operations`로 옮기고, 검사가 명세 없이도 그 이름을 `crates/domain/src/operation.rs`의 연산 ID와 대조한다(형태·중복·겹침 규칙 포함). 명세 비교는 0건이 됐다. CI는 명세 없이 돌기 때문에 같은 어긋남이 다시 생겨도 CI가 잡지 못한다. 추적 파일을 고칠 때는 로컬에서 `CHEMIFREE_SPEC_DIR`로 명세 비교를 한 번 돌린다(명세 위치: private/SESSION_CONTEXT.ko.md). 시험 6개 추가(52→58), 변이 13개. 같은 정리에서: 샌드박스 러너가 매 실행 복사본 안에서 merge-base 대비 바뀐 파일과 미추적 파일을 touch해 공유 빌드 캐시의 시각 기반 재사용을 막고(로컬 도구, 저장소 밖), 병합된 원격 브랜치 `docs/relax-input-and-review-policy`를 지웠다. 병합 없이 닫힌 PR 브랜치 22개와 PR 없는 `feat/p22-cdxml-batch3`은 소유·완료가 불확실해 남긴다. 사용자 결정 대기: 이슈 #106에 P41 종료 댓글을 남길지, T3 시작.
 
 ## P82·P41 완료 기록 (T2 끝)
 

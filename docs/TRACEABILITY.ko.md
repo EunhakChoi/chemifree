@@ -64,7 +64,7 @@ P31은 웹 캔버스의 로컬 중심·배율, pointer 고정 zoom·pan·fit·10
 
 | 파일 | 내용 |
 | --- | --- |
-| `docs/traceability/requirements.json` | 공개 준비 요구사항 33개. 요구사항마다 자체 요약, 관련 연산 이름(`operations`: 명세 operations.json의 이름, 자체 대응; `catalog_operations`(선택): 명세에 없는 Chemifree 카탈로그 연산 ID), 부분(part) 목록과 부분에서 도출한 상태. 출처 두 개(`requirements`, `operations`)를 `spec/` 아래 상대 경로와 SHA-256으로만 적는다 |
+| `docs/traceability/requirements.json` | 공개 준비 요구사항 33개. 요구사항마다 자체 요약, 관련 연산 이름(`operations`: 명세 operations.json의 이름, 자체 대응; `catalog_operations`(선택): 명세 operations.json에 없는 Chemifree 카탈로그 연산 ID를 두는 곳. 검사는 카탈로그와만 대조하고 명세에 없는지는 확인하지 않는다), 부분(part) 목록과 부분에서 도출한 상태. 출처 두 개(`requirements`, `operations`)를 `spec/` 아래 상대 경로와 SHA-256으로만 적는다 |
 | `docs/traceability/declarations.json` | 공개 선언 2,914개를 제안 경로(route) 8개별로 센 수, 출처별 수, 경로별 상태·구현 수·단일 계획 할당 수·후속 로드맵 행. 선언 수는 기능 수가 아니다(collection·메뉴·상태 getter 포함) |
 | `conformance/suite.json`, `conformance/cases/*.json` | 사례 묶음(`suite_version`)과 사례(실행 가능 또는 대기(pending)). 개수는 위 집계 줄에 있다 |
 | `crates/conformance` | runner(lib)와 실행 파일 `chemifree-conformance` |

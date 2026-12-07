@@ -118,7 +118,9 @@ export function operationCatalogIds(source) {
     if (!inAsStr) {
       if (line === '}') break
       inAsStr = /^\s*pub const fn as_str\(self\)/.test(line)
-    } else if (line === '    }') {
+    } else if (/^\s{0,4}\}\s*$/.test(line) || /^impl\b/.test(line)) {
+      // The end of as_str or of the impl at any indent up to its own, or a later impl: whatever
+      // follows belongs to other enums, whose as_str strings are not operation ids.
       break
     } else {
       const arm = /^\s*Self::\w+ => "([^"]+)",?$/.exec(line)

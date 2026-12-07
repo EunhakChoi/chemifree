@@ -204,6 +204,12 @@ test('the operation catalog is the as_str arms of impl OperationId', () => {
   assert.deepEqual(operationCatalogIds(`${operationImpl}\n${executionImpl}`), ['document.create', 'chem.stereo'])
   assert.deepEqual(operationCatalogIds(executionImpl), [])
   assert.deepEqual(operationCatalogIds(`impl OperationId {\n}\n\n${executionImpl}`), [])
+  // A closing brace of as_str or of the impl at another indent still ends it, so the next impl's
+  // strings are never read as operation ids.
+  const tabbed = operationImpl.replace('\n    }\n}', '\n\t}\n}')
+  assert.deepEqual(operationCatalogIds(`${tabbed}\n${executionImpl}`), ['document.create', 'chem.stereo'])
+  const unclosed = operationImpl.replace('\n    }\n}\n', '\n')
+  assert.deepEqual(operationCatalogIds(`${unclosed}\n${executionImpl}`), ['document.create', 'chem.stereo'])
 })
 
 test('the operation catalog file must be readable and name operation ids', () => {
