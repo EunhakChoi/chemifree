@@ -64,7 +64,7 @@ P31은 웹 캔버스의 로컬 중심·배율, pointer 고정 zoom·pan·fit·10
 
 | 파일 | 내용 |
 | --- | --- |
-| `docs/traceability/requirements.json` | 공개 준비 요구사항 33개. 요구사항마다 자체 요약, 관련 연산 이름(operations.json의 이름, 자체 대응), 부분(part) 목록과 부분에서 도출한 상태. 출처 두 개(`requirements`, `operations`)를 `spec/` 아래 상대 경로와 SHA-256으로만 적는다 |
+| `docs/traceability/requirements.json` | 공개 준비 요구사항 33개. 요구사항마다 자체 요약, 관련 연산 이름(`operations`: 명세 operations.json의 이름, 자체 대응; `catalog_operations`(선택): 명세에 없는 Chemifree 카탈로그 연산 ID), 부분(part) 목록과 부분에서 도출한 상태. 출처 두 개(`requirements`, `operations`)를 `spec/` 아래 상대 경로와 SHA-256으로만 적는다 |
 | `docs/traceability/declarations.json` | 공개 선언 2,914개를 제안 경로(route) 8개별로 센 수, 출처별 수, 경로별 상태·구현 수·단일 계획 할당 수·후속 로드맵 행. 선언 수는 기능 수가 아니다(collection·메뉴·상태 getter 포함) |
 | `conformance/suite.json`, `conformance/cases/*.json` | 사례 묶음(`suite_version`)과 사례(실행 가능 또는 대기(pending)). 개수는 위 집계 줄에 있다 |
 | `crates/conformance` | runner(lib)와 실행 파일 `chemifree-conformance` |
@@ -134,10 +134,11 @@ P31은 웹 캔버스의 로컬 중심·배율, pointer 고정 zoom·pan·fit·10
 - 출처: requirements.json에 `requirements`·`operations` 출처가 정확히 하나씩, declarations.json에 `declarations` 출처 하나. 각각 `spec/` 아래 상대 경로(역슬래시·빈 조각·`.`·`..` 없음)와 소문자 64자리 SHA-256. 명세 디렉터리 없이도 확인한다.
 - declarations.json: 정수, 경로 합 = 전체, 출처별 합 일치, 경로마다 `0 ≤ implemented ≤ assigned_to_single_plan_entry ≤ declarations`, `about`이 선언 수가 기능 수가 아님을 말함.
 - 기록: 결과가 묶음의 사례 순서대로이고 id·title·requirements·axis·kind·pending이 사례 파일과 같으며 현재 사례 파일의 SHA-256을 가짐, pending일 때만 `not_run`, `failed` 없음, 개수 = 재계산. `target/conformance/report.json`이 있어야 하고(없으면 `npm run test:conformance` 안내) 기록과 바이트 단위로 같아야 한다.
+- `catalog_operations`: 있으면 중복 없는 비어 있지 않은 이름 목록이고, 같은 요구사항의 `operations`와 겹치지 않으며, 이름마다 `crates/domain/src/operation.rs`의 `impl OperationId` `as_str` 연산 ID여야 한다. 명세 디렉터리 없이도 확인한다.
 - `npm run check`가 `test:conformance`, `test:traceability`, `test:checks`를 직접 실행하고, 앞의 것을 뒤의 둘보다 먼저 실행.
 - `현재 집계:` 줄이 이 문서와 HANDOFF.ko.md에 정확히 한 번씩 있고 계산값과 같음. 다르면 붙여 넣을 줄을 출력한다.
 - HANDOFF.ko.md의 `이 커밋 기준 partial 요구사항은 …이고` 문장이 정확히 한 번 있고, 거기 적힌 ID가 requirements.json에서 상태가 `partial`인 요구사항의 ID와 등록 순서까지 같음. 다르면 빠진 ID, 더 적힌 ID와 기대하는 목록을 출력한다.
-- `CHEMIFREE_SPEC_DIR`(그 아래에 `spec/`이 있는 디렉터리)가 있으면 추가로: 출처 파일의 SHA-256, 요구사항 ID 33개의 집합, 적힌 연산 이름이 operations.json에 있는지, 전체·출처별·경로별(출처별 포함) 선언 수.
+- `CHEMIFREE_SPEC_DIR`(그 아래에 `spec/`이 있는 디렉터리)가 있으면 추가로: 출처 파일의 SHA-256, 요구사항 ID 33개의 집합, `operations`에 적힌 연산 이름이 operations.json에 있는지(`catalog_operations`는 비교하지 않음), 전체·출처별·경로별(출처별 포함) 선언 수.
 
 ## 검사가 확인하지 않는 것
 
