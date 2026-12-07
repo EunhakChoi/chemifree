@@ -13,6 +13,7 @@ use super::interchange::{
     InterchangeExportResult, InterchangeMapping, InterchangePreviewResult, InterchangeReadResult,
 };
 use super::layout::LayoutResult;
+use super::render_scene::RenderSceneResult;
 use super::scene_clipboard::{ClipboardSceneCopyResult, ClipboardScenePasteResult};
 use super::selection_scope::SelectionScopeResult;
 use super::smiles::{SmilesExportResult, SmilesPreviewResult};
@@ -201,6 +202,8 @@ pub enum OperationResult {
     Cip(Box<CipResult>),
     /// `layout.structure`: a read-only chain layout preview at an exact snapshot.
     Layout(Box<LayoutResult>),
+    /// `render.scene`: the layout of a whole document as the SVG export draws it, as data.
+    RenderScene(Box<RenderSceneResult>),
     /// `chem.inchi`: Standard identifiers from an explicitly configured optional provider.
     Inchi(Box<InchiResult>),
 }

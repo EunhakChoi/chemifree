@@ -134,11 +134,15 @@ displays or label typography, and it measures label widths from a bundled advanc
 where the browser measures text. Each new kind of drawn object would have to be implemented
 twice and compared.
 
-**Planning basis (not started; can be changed before track T3 begins):** the Rust layout
-becomes the single source.
+**Plan (track T3, started 2026-12-07; order approved by the user):** the Rust layout
+becomes the single source for new object kinds. Text-bearing atom, bond and label geometry
+stays in TypeScript until the font engine (P38b3), because the Rust layout measures text from
+an advance table where the browser measures it.
 
-1. `render.scene` returns the layout (`DrawingLayout`, already serializable) and the web
-   paints it. The web still runs no Rust: it receives data.
+1. `render.scene` returns the layout (`DrawingLayout`) as data (done in T3 R1,
+   `crates/application/src/operations/render_scene.rs`); next, the web paints graphics and
+   images from it, which Rust already lays out exactly as the web does. The web still runs no
+   Rust: it receives data.
 2. New object kinds are laid out only in Rust.
 3. The existing TypeScript atom, bond and label geometry is frozen at its current scope
    until the font engine (P38b3) lands; then it is moved to Rust and the parity fixture is

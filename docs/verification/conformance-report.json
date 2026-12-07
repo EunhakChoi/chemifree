@@ -1,6 +1,6 @@
 {
   "report_version": 1,
-  "suite_version": 36,
+  "suite_version": 37,
   "results": [
     {
       "id": "caption-shadow-history",
@@ -1678,21 +1678,47 @@
       "pending": null,
       "failure": null,
       "case_sha256": "a6ad43445056ba4bbf38e92628f5251bacc7d8e4a73cec42c468ae20019018d9"
+    },
+    {
+      "id": "render-scene-layout",
+      "title": "render.scene returns the layout the SVG export draws for a carbon chain ending in an oxygen, as data, read-only",
+      "requirements": [
+        "RENDER-01"
+      ],
+      "axis": "scene",
+      "kind": "accept",
+      "outcome": "passed",
+      "pending": null,
+      "failure": null,
+      "case_sha256": "5ab4a2f1cec8f216a46be6ed5d9c7109d8e16b072f98328a2d3983d7d479418c"
+    },
+    {
+      "id": "render-scene-unknown-parameter-refused",
+      "title": "render.scene takes only document_id: an unknown parameter is invalid_request and the document stays unchanged",
+      "requirements": [
+        "RENDER-01"
+      ],
+      "axis": "scene",
+      "kind": "reject",
+      "outcome": "passed",
+      "pending": null,
+      "failure": null,
+      "case_sha256": "e5bcbe2f3ce63005be648f0ffd4def1193c9ce6917f6ec9e2f574b9d2aafbb11"
     }
   ],
   "counts": {
     "accept": {
-      "passed": 90,
+      "passed": 91,
       "failed": 0,
       "not_run": 0
     },
     "reject": {
-      "passed": 33,
+      "passed": 34,
       "failed": 0,
       "not_run": 0
     },
     "total": {
-      "passed": 123,
+      "passed": 125,
       "failed": 0,
       "not_run": 0
     }

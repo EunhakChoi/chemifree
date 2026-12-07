@@ -1,5 +1,5 @@
 {
-  "suite_version": 36,
+  "suite_version": 37,
   "cases": [
     "cases/caption-shadow-history.json",
     "cases/transaction-all-or-nothing.json",
@@ -123,6 +123,8 @@
     "cases/svg-export-needs-consent.json",
     "cases/svg-export-caption.json",
     "cases/svg-export-scene-objects.json",
-    "cases/svg-import-refused.json"
+    "cases/svg-import-refused.json",
+    "cases/render-scene-layout.json",
+    "cases/render-scene-unknown-parameter-refused.json"
   ]
 }

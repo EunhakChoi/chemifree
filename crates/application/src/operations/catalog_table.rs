@@ -596,10 +596,9 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
             &[],
         ),
         Op::RenderScene => (
-            missing(
+            runs(
                 id,
-                "P38",
-                "No scene renderer or export is implemented; the web editor draws its own view.",
+                "Read-only layout of a whole document as data, from its current working copy (unsaved edits included): the layout the SVG export draws, in pt exactly as the SVG export lays it out (bond stroke ends and view box edges are rounded to the hundredth there; the reply adds no rounding), with its view box. It holds atom points, bond strokes, label boxes and runs, and the paint list of instances, graphics, image rectangles and captions in the drawn character set. Radical dots, attachment points, abbreviation and fragment displays and label typography (bold, italic, underline, outline, shadow) are not laid out; label and caption text is measured from a fixed advance table, not from a font. not_laid_out lists the codes of what the layout leaves out, for information; nothing is painted and no image bytes are returned.",
             ),
             &[],
         ),
