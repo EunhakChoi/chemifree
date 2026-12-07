@@ -414,7 +414,7 @@ fn the_catalog_says_exactly_which_operations_run() {
         "chem.substructure" => json!({"query_document_id": id, "target_document_id": id}),
         "layout.structure" => json!({"document_id": id, "mode": "preview", "selection": {}}),
         "document.snapshot" | "document.close" | "chem.validate" | "chem.aromaticity"
-        | "chem.stereo" | "chem.cip" | "chem.inchi" => {
+        | "chem.stereo" | "chem.cip" | "chem.inchi" | "render.scene" => {
             json!({"document_id": id})
         }
         "chem.aromaticity_convert" => {
@@ -503,6 +503,7 @@ fn the_catalog_says_exactly_which_operations_run() {
             "chem.cip",
             "chem.properties",
             "layout.structure",
+            "render.scene",
         ]
     );
     assert_eq!(

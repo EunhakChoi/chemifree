@@ -20,6 +20,7 @@ use super::clipboard::{CopyParameters, PasteParameters};
 use super::inchi::InchiParameters;
 use super::layout::LayoutParameters;
 use super::molfile::{CtExportParameters, CtImportParameters, ct_format_alias};
+use super::render_scene::RenderSceneParameters;
 use super::reply::{
     ClosedResult, Diagnostic, DocumentResult, FoldedHydrogen, IdentityComparison, IdentityResult,
     IdentityStereo, IdentityView, OperationResponse, OperationResult, Outcome, Severity,
@@ -567,10 +568,13 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 Ok(p) => self.layout_structure(known, p, cancel),
                 Err(invalid) => known.invalid(invalid),
             },
+            Op::RenderScene => match parameters::<RenderSceneParameters>(parameters_value) {
+                Ok(p) => self.render_scene(known, p),
+                Err(invalid) => known.invalid(invalid),
+            },
             Op::ChemNameToStructure
             | Op::ChemStructureToName
             | Op::LayoutReaction
-            | Op::RenderScene
             | Op::BiopolymerExpand
             | Op::PredictionEvaluate
             // The catalog marks these not executable, so they were answered above; answering

@@ -6,7 +6,8 @@
 //!
 //! The geometry and the label layout follow `apps/web/src/editor/geometry.ts` and `label.ts`, and
 //! the drawing order follows `structure-canvas.tsx`. `layout_drawing` exposes that layout as data,
-//! which the parity fixture compares with the web code.
+//! which the parity fixture compares with the web code. `render.scene` returns it, with its view
+//! box, through `layout_and_view_box`.
 //!
 //! Not drawn: radical dots, attachment points, abbreviation and fragment displays, captions
 //! outside the drawn character set, caption underlines (`caption.rs`), groups, stereo perception
@@ -37,6 +38,11 @@ pub use scene::{GraphicMark, ObjectLayout};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
 pub const SVG_MODEL: &str = "chemifree-svg-3";
+
+/// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
+/// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
+/// geometry changes it.
+pub const SCENE_MODEL: &str = "chemifree-scene-1";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -292,12 +298,20 @@ fn label_box(labels: &BTreeMap<String, AtomLabel>, id: &str, at: Point) -> Optio
         .map(|label| geometry::placed(label.bounds, at))
 }
 
+/// The layout of `view` and the rectangle it occupies, from one call of `layout_drawing`. Both
+/// `render_drawing` and `render.scene` (operations/render_scene.rs) take them from here, so the
+/// scene returns exactly the layout the SVG export draws.
+pub fn layout_and_view_box(view: &DocumentView) -> (DrawingLayout, ViewBox) {
+    let layout = layout_drawing(view);
+    let view_box = view_box_of(view, &layout);
+    (layout, view_box)
+}
+
 /// Draws `view` as SVG text, with no error path: every instance of the scene is drawn. It panics
 /// only if `view` holds a non-finite number, which a view built from a document never does; see
 /// `number` in `svg/writer.rs`.
 pub fn render_drawing(view: &DocumentView) -> SvgDrawing {
-    let layout = layout_drawing(view);
-    let view_box = view_box_of(view, &layout);
+    let (layout, view_box) = layout_and_view_box(view);
     SvgDrawing {
         content: writer::document(view, &layout, view_box),
         view_box,

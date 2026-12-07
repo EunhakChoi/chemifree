@@ -1,5 +1,11 @@
 # Chemifree 새 세션 인계
 
+## T3 R1: `render.scene` 실행 (T3 시작)
+
+사용자 요청으로 T3(편집기 출력)를 시작했다(2026-12-07). 순서는 독립 조언자 둘(Opus, Sonnet)의 계획을 합친 lead 제안을 사용자가 승인한 것이다: `render.scene` → 웹이 그래픽·이미지를 `render.scene`으로 그림 → Rust 배치 빈틈(라디칼·부착점·약어·조각 표시) → 잘라내기·레이어·이미지 회전으로 P38 마감(한계 포함) → PNG(P39) → 페이지·PDF(P40) → P36 → P37. 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. 나중에 정할 것: P38b3 일정·글꼴, 래스터/PDF crate와 라이선스, P40의 페이지 의미, P36 마감 기호 범위, P37 3D 좌표 저장.
+
+R1: `render.scene`(`{ document_id }`, 읽기 전용)이 SVG 내보내기가 그리는 배치(`DrawingLayout`)를 데이터로 돌려준다: `model: chemifree-scene-1`(SVG_MODEL은 그대로), `font_table`, `view_box`, `snapshot`, `layout`, `not_laid_out`(SVG 손실 코드에서 `chemical_graph`를 뺀 정보). 배치는 `layout_and_view_box`로 한 번만 계산하고 SVG 골든은 바이트 그대로다. 웹 변경 없음. MCP는 `NOT_EXPOSED`(16개)에 이유를 적었다. 시험: `crates/application/tests/render_scene.rs`(parity 문서 13개의 배치가 SVG 쪽과 같음, 수치 유한, 오류), 적합성 사례 2개, contract smoke의 HTTP=CLI 비교. 한계: 배치에 결합 선 굵기·라벨 글꼴 이름이 없고(웹이 그릴 때 필요하면 R2에서 더함), 캡션 밑줄은 속성으로만 있고 선 기하가 없다.
+
 ## 추적 연산 이름 분리 (P82 뒤 정리)
 
 `docs/traceability/requirements.json`의 `operations`는 명세 operations.json의 이름만 담는다고 정의돼 있는데, #115부터 Chemifree에만 있는 연산 이름 8개(chem.stereo, chem.cip, document.clipboard_* 4개, document.template_replace·_plan)가 들어가 명세 비교(`CHEMIFREE_SPEC_DIR`)가 9건 실패했다(CI는 명세 없이 돌아 드러나지 않았음). 독립 조언자 둘(Opus, Sonnet)의 일치 의견대로 이 이름들을 새 선택 필드 `catalog_operations`로 옮기고, 검사가 명세 없이도 그 이름을 `crates/domain/src/operation.rs`의 연산 ID와 대조한다(형태·중복·겹침 규칙 포함). 명세 비교는 0건이 됐다. CI는 명세 없이 돌기 때문에 같은 어긋남이 다시 생겨도 CI가 잡지 못한다. 추적 파일을 고칠 때는 로컬에서 `CHEMIFREE_SPEC_DIR`로 명세 비교를 한 번 돌린다(명세 위치: private/SESSION_CONTEXT.ko.md). 시험 6개 추가(52→58), 변이 13개. 같은 정리에서: 샌드박스 러너가 매 실행 복사본 안에서 merge-base 대비 바뀐 파일과 미추적 파일을 touch해 공유 빌드 캐시의 시각 기반 재사용을 막고(로컬 도구, 저장소 밖), 병합된 원격 브랜치 `docs/relax-input-and-review-policy`를 지웠다. 병합 없이 닫힌 PR 브랜치 22개와 PR 없는 `feat/p22-cdxml-batch3`은 소유·완료가 불확실해 남긴다. 사용자 결정 대기: 이슈 #106에 P41 종료 댓글을 남길지, T3 시작.
@@ -1284,7 +1290,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 123개(passed 123: accept 90·reject 33, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 125개(passed 125: accept 91·reject 34, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 

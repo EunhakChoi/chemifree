@@ -1902,7 +1902,7 @@
         },
         {
           "id": "RENDER-01.svg-export",
-          "summary": "Bounded SVG drawing export (P38a, P38b1, P38b2) through document.export with format svg, export only: the SVG is a picture of atoms, bonds, scene graphics (line, rectangle, ellipse, arrow, polygon, cubic spline), PNG images and captions in a bounded character set (as text with generic fonts; stored caption colours are drawn, all other ink is fixed black) on a transparent background, sized in pt with a tight view box and no machine-readable graph, IDs or states. Each feature it does not draw (for example typography, radical and attachment marks, stereo configurations, caption underlines, captions outside the drawn character set and scene groups) is reported as a loss, and consent-gated losses are refused until accepted_losses matches the reported digest. SVG import is refused with unsupported_format, and the export changes no document, revision or history. The web editor has a download panel (preview, consent, chemifree.svg) sharing the CDXML/CDX consent and stale-drawing logic. render.scene stays unsupported. This is not general vector output, clipping, layers, shaping or bounds, or the shared web renderer. P48 S5 moves the web export controls into one Export card; request bodies, bytes, file names, losses and consent are unchanged.",
+          "summary": "Bounded SVG drawing export (P38a, P38b1, P38b2) through document.export with format svg, export only: the SVG is a picture of atoms, bonds, scene graphics (line, rectangle, ellipse, arrow, polygon, cubic spline), PNG images and captions in a bounded character set (as text with generic fonts; stored caption colours are drawn, all other ink is fixed black) on a transparent background, sized in pt with a tight view box and no machine-readable graph, IDs or states. Each feature it does not draw (for example typography, radical and attachment marks, stereo configurations, caption underlines, captions outside the drawn character set and scene groups) is reported as a loss, and consent-gated losses are refused until accepted_losses matches the reported digest. SVG import is refused with unsupported_format, and the export changes no document, revision or history. The web editor has a download panel (preview, consent, chemifree.svg) sharing the CDXML/CDX consent and stale-drawing logic. render.scene returns the same layout as data (T3 R1); no web painter uses it yet. This is not general vector output, clipping, layers, shaping or bounds, or the shared web renderer. P48 S5 moves the web export controls into one Export card; request bodies, bytes, file names, losses and consent are unchanged.",
           "status": "implemented",
           "implementation": [
             "crates/application/src/svg.rs",
@@ -1916,7 +1916,8 @@
             "apps/web/src/components/svg-export-panel.tsx",
             "apps/web/src/hooks/use-consented-export.ts",
             "apps/web/src/components/export-card.tsx",
-            "apps/web/src/lib/export-formats.ts"
+            "apps/web/src/lib/export-formats.ts",
+            "crates/application/src/operations/render_scene.rs"
           ],
           "evidence": [
             "case:svg-export-caption",
@@ -1926,7 +1927,9 @@
             "case:svg-import-refused",
             "check:check:rust",
             "check:test:client",
-            "check:test:contracts"
+            "check:test:contracts",
+            "case:render-scene-layout",
+            "case:render-scene-unknown-parameter-refused"
           ],
           "followups": []
         },

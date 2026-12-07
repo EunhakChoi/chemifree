@@ -30,6 +30,7 @@ mod layout;
 mod layout_apply;
 mod molfile;
 mod molfile_layout;
+mod render_scene;
 mod reply;
 mod scene_clipboard;
 mod selection_scope;

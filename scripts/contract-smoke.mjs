@@ -1758,6 +1758,15 @@ try {
         format: 'svg', document_id: id, accepted_losses: lossDigest }))
       assert.equal(svgAccepted.outcome, 'partial')
       assert.match(svgAccepted.result.content, /<svg\b/)
+      // render.scene returns, read-only and without consent, the layout the SVG above was drawn
+      // from, as data. both() compares the whole replies with the document ids masked.
+      const scene = await both((id) => request('op-render-scene', 'render.scene', { document_id: id }))
+      assert.deepEqual(
+        [scene.outcome, scene.model_id, scene.result.model, scene.result.font_table, scene.result.snapshot.revision],
+        ['ok', 'chemifree-scene-1', 'chemifree-scene-1', svgAccepted.result.font_table, 1])
+      assert.deepEqual(scene.result.view_box, svgAccepted.result.view_box, 'the scene and the SVG share one view box')
+      assert.ok(scene.result.not_laid_out.includes('radical_mark'), JSON.stringify(scene.result.not_laid_out))
+      assert.ok(!scene.result.not_laid_out.includes('chemical_graph'), 'the graph is laid out')
       // An SVG is written by document.export only: importing the one just written is refused.
       const svgImported = await both((id) => request('op-svg-import', 'document.import', {
         document_id: id, expected_revision: 1, format: 'svg', source: svgAccepted.result.content }))
