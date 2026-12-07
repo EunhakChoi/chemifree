@@ -9,10 +9,10 @@
 //! which the parity fixture compares with the web code. `render.scene` returns it, with its view
 //! box, through `layout_and_view_box`.
 //!
-//! Not drawn: radical dots, attachment points, abbreviation and fragment displays, captions
-//! outside the drawn character set, caption underlines (`caption.rs`), groups, stereo perception
-//! (no descriptor is computed; the stored wedge, hash and wavy marks are drawn), and the bold,
-//! italic, underline, outline and shadow typography of atom labels. The status of each is in
+//! Not drawn: abbreviation and fragment displays, captions outside the drawn character set,
+//! caption underlines (`caption.rs`), groups, stereo perception (no descriptor is computed; the
+//! stored wedge, hash and wavy marks are drawn), and the bold, italic, underline, outline and
+//! shadow typography of atom labels. The status of each is in
 //! `docs/verification/p38a1-svg-renderer.md`, and that of captions in
 //! `docs/verification/p38b2-svg-captions.md`.
 
@@ -32,17 +32,17 @@ use crate::{DocumentView, SceneObjectView};
 
 pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
-pub use label::{AtomLabel, LabelRun};
+pub use label::{AtomLabel, ChunkAnchor, LabelDot, LabelMark, LabelRun, MarkRole};
 pub(crate) use losses::{layout_gaps, svg_losses};
 pub use scene::{GraphicMark, ObjectLayout};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-3";
+pub const SVG_MODEL: &str = "chemifree-svg-4";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-1";
+pub const SCENE_MODEL: &str = "chemifree-scene-2";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;

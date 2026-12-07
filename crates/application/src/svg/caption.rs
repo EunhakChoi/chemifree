@@ -259,7 +259,7 @@ pub(super) fn caption_markup(layout: &CaptionLayout) -> Vec<String> {
 /// One caption `text` element at `(x, y)`. In the shadow copy (`shadow_copy`), a run without a
 /// shadow is `visibility="hidden"`; it keeps its place in the text layout, so the shadowed runs
 /// stay where they are. Each run's `dy` is its rounded shift less the rounded shift of the run
-/// before it, as `text_element` in `writer.rs` computes it, and a zero `dy` is left out.
+/// before it, as `chunk_text` in `writer.rs` computes it, and a zero `dy` is left out.
 fn caption_text(layout: &CaptionLayout, x: f64, y: f64, shadow_copy: bool) -> String {
     let mut tspans: Vec<String> = Vec::new();
     let mut previous = 0.0;

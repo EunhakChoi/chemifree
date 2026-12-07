@@ -23,9 +23,9 @@ const envelope = (request, overrides = {}) => ({
   ...overrides,
 })
 
-const radicalLoss = {
-  feature: 'radical_mark', source_path: 'document.atoms[a1]', disposition: 'dropped',
-  reason: 'The radical mark is left out of the picture.', semantic_impact: 'chemistry',
+const typographyLoss = {
+  feature: 'label_typography', source_path: 'document.settings', disposition: 'dropped',
+  reason: 'The atom label styles (bold) are not drawn; labels are drawn in regular type.', semantic_impact: 'rendering',
 }
 const chemicalGraphLoss = {
   feature: 'chemical_graph', source_path: 'document', disposition: 'dropped',
@@ -37,10 +37,10 @@ const svgResult = (overrides = {}) => ({
   content: svgContent, media_type: 'image/svg+xml', view_box: { x: 0, y: 0, width: 120, height: 80 },
   font_table: 'chemifree-label-advance-1', snapshot: snapshot(), ...overrides,
 })
-/** The export that a valid svgResult() reply from model chemifree-svg-3 must yield, with the given losses. */
+/** The export that a valid svgResult() reply from model chemifree-svg-4 must yield, with the given losses. */
 const svgExpected = (losses = []) => ({
   content: svgContent, media_type: 'image/svg+xml', view_box: { x: 0, y: 0, width: 120, height: 80 },
-  font_table: 'chemifree-label-advance-1', model: 'chemifree-svg-3', snapshot: snapshot().document, losses,
+  font_table: 'chemifree-label-advance-1', model: 'chemifree-svg-4', snapshot: snapshot().document, losses,
 })
 
 /** HTTP alone is replaced; the real client validates every response and request. */
@@ -145,42 +145,42 @@ test('a service restart never silently retries a drawing export with old consent
 })
 
 test('svg export sends only the drawing selector and format before any consent', async (t) => {
-  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-3', result: svgResult() }))
+  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-4', result: svgResult() }))
   await new DocumentClient().exportSvg('drawing')
   assert.equal(requests[0].operation, 'document.export')
   assert.deepEqual(requests[0].parameters, { format: 'svg', document_id: 'drawing' })
 })
 
 test('svg export adds accepted_losses only when a consent digest is given', async (t) => {
-  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-3', result: svgResult() }))
+  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-4', result: svgResult() }))
   await new DocumentClient().exportSvg('drawing', digest)
   assert.deepEqual(requests[0].parameters, { format: 'svg', document_id: 'drawing', accepted_losses: digest })
 })
 
 test('svg export returns the picture, view box, font table, model, snapshot and losses of a partial reply', async (t) => {
   scripted(t, (request) => envelope(request, {
-    outcome: 'partial', model_id: 'chemifree-svg-3', loss_report: [chemicalGraphLoss], result: svgResult(),
+    outcome: 'partial', model_id: 'chemifree-svg-4', loss_report: [chemicalGraphLoss], result: svgResult(),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected([chemicalGraphLoss]))
 })
 
 test('svg export ignores an unknown top-level reply field', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-3', result: svgResult(), unknown_reply_field: 'ignored',
+    model_id: 'chemifree-svg-4', result: svgResult(), unknown_reply_field: 'ignored',
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
 })
 
 test('svg export ignores an unknown result field and does not copy it into the export', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-3', result: svgResult({ unknown_result_field: 'ignored' }),
+    model_id: 'chemifree-svg-4', result: svgResult({ unknown_result_field: 'ignored' }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
 })
 
 test('svg export ignores an unknown view box field and does not copy it into the export', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-3',
+    model_id: 'chemifree-svg-4',
     result: svgResult({ view_box: { x: 0, y: 0, width: 120, height: 80, unknown_view_box_field: 'ignored' } }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
@@ -188,7 +188,7 @@ test('svg export ignores an unknown view box field and does not copy it into the
 
 test('svg export accepts the empty drawing view box 0 0 0 0', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-3', result: svgResult({ view_box: { x: 0, y: 0, width: 0, height: 0 } }),
+    model_id: 'chemifree-svg-4', result: svgResult({ view_box: { x: 0, y: 0, width: 0, height: 0 } }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), {
     ...svgExpected(), view_box: { x: 0, y: 0, width: 0, height: 0 },
@@ -199,13 +199,13 @@ test('svg export surfaces a consent refusal as ConsentRequired with its digest, 
   scripted(t, (request) => envelope(request, {
     document_revision: null, outcome: 'error', result: null,
     diagnostics: [{ code: 'loss_consent_required', message: 'Review these losses.',
-      details: { features: ['radical_mark'], losses: [radicalLoss], loss_digest: digest } }],
+      details: { features: ['label_typography'], losses: [typographyLoss], loss_digest: digest } }],
   }))
   await assert.rejects(new DocumentClient().exportSvg('drawing'), (error) => {
     assert.ok(error instanceof ConsentRequired)
     assert.equal(error.digest, digest)
-    assert.deepEqual(error.features, ['radical_mark'])
-    assert.deepEqual(error.losses, [radicalLoss])
+    assert.deepEqual(error.features, ['label_typography'])
+    assert.deepEqual(error.losses, [typographyLoss])
     return true
   })
 })
@@ -215,7 +215,7 @@ test('svg export reports changed loss consent as ApiError, never as ConsentRequi
   scripted(t, (request) => envelope(request, {
     document_revision: null, outcome: 'error', result: null,
     diagnostics: [{ code: 'loss_consent_changed', message: 'The losses changed since you accepted them.',
-      details: { features: ['radical_mark'], losses: [radicalLoss], loss_digest: digest } }],
+      details: { features: ['label_typography'], losses: [typographyLoss], loss_digest: digest } }],
   }))
   await assert.rejects(new DocumentClient().exportSvg('drawing', digest), (error) => {
     assert.ok(error instanceof ApiError)
@@ -239,7 +239,7 @@ for (const [name, change] of [
 ]) {
   test(`svg export rejects ${name} as incompatible_response`, async (t) => {
     scripted(t, (request) => {
-      const reply = envelope(request, { model_id: 'chemifree-svg-3', result: svgResult() })
+      const reply = envelope(request, { model_id: 'chemifree-svg-4', result: svgResult() })
       change(reply)
       return reply
     })

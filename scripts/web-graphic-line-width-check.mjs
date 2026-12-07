@@ -122,6 +122,8 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   async function renderedWidth(graphic,expected,selected=false){
     const tag=graphic.shape==='rectangle'?'rect':'line'
     const mark=page.locator('[data-scene-object="'+graphic.id+'"]')
+    // The canvas paints graphics from render.scene (T3 R2): the layout of a new revision arrives one reply after it.
+    await mark.locator(tag+'.stroke-foreground[stroke-width="'+expected+'"]').waitFor({timeout:5000}).catch(()=>{})
     assert.equal(Number(await mark.locator(tag+'.stroke-foreground').getAttribute('stroke-width')),expected)
     const scale=Number(await canvas.getAttribute('data-viewport-scale'))
     assert.equal(Number(await mark.locator(tag+'[stroke="transparent"]').getAttribute('stroke-width')),Math.max(10*(1/scale),expected),'hit stroke includes the effective width')

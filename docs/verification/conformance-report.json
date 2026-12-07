@@ -1642,7 +1642,7 @@
     },
     {
       "id": "svg-export-caption",
-      "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-3 and an empty loss report",
+      "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-4 and an empty loss report",
       "requirements": [
         "RENDER-01"
       ],
@@ -1651,11 +1651,11 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "15eca122c0133bb304c594ba1da3a66ae2b0d3d399ba4ab9ee0c81a29cd34b4d"
+      "case_sha256": "676778f7deabf41ba65224098818bd7aea489fec9e4d99ba2e0537c902828405"
     },
     {
       "id": "svg-export-scene-objects",
-      "title": "A line graphic, an arrow graphic and a PNG image export as drawn SVG elements under chemifree-svg-3 with an empty loss report",
+      "title": "A line graphic, an arrow graphic and a PNG image export as drawn SVG elements under chemifree-svg-4 with an empty loss report",
       "requirements": [
         "RENDER-01"
       ],
@@ -1664,7 +1664,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "89f78523f2b56459fceb98dd1011b8f31f8ddfd726e1f4172cb2c630ac4f155c"
+      "case_sha256": "8fe84bd7090f5179bc3c2c7c2b351ff0065e51e0024de3c347b8f10714e97f6d"
     },
     {
       "id": "svg-import-refused",
@@ -1690,7 +1690,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "5ab4a2f1cec8f216a46be6ed5d9c7109d8e16b072f98328a2d3983d7d479418c"
+      "case_sha256": "5aff8169e5e305425ac58d0d375492358ace69ef42a482bd4450cd9237746fa7"
     },
     {
       "id": "render-scene-unknown-parameter-refused",

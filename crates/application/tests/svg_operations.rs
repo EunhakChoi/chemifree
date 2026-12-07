@@ -18,7 +18,7 @@ use tempfile::TempDir;
 type App = Application<LocalCapabilities, FileDocumentRepository>;
 
 /// The model an SVG export names.
-const SVG_MODEL: &str = "chemifree-svg-3";
+const SVG_MODEL: &str = "chemifree-svg-4";
 /// A document id that no document in these tests has.
 const MISSING_DOCUMENT: &str = "doc-ffffffffffffffff";
 /// A small SVG text. Its format alone makes `document.import` refuse it.
@@ -228,13 +228,13 @@ fn a_digest_from_before_an_edit_is_refused_as_changed_and_the_new_digest_is_acce
         "{first}"
     );
     let stale = loss_digest(&first);
-    // The new carbon carries an attachment point: the drawing gains a carbon and a consent loss.
+    // The edit makes the labels bold: the drawing gains a consent loss.
     let edit = call(
         &application,
         "edit",
         "document.transaction",
         json!({"document_id":id,"expected_revision":1,"commands":[
-            {"op":"add_atom","element":"C","position":{"x":90,"y":0},"attachment_points":[1]}
+            {"op":"update_settings","label_weight":"bold"}
         ]}),
     );
     assert_eq!(edit["outcome"], "ok", "{edit}");
@@ -252,7 +252,7 @@ fn a_digest_from_before_an_edit_is_refused_as_changed_and_the_new_digest_is_acce
     );
     assert_eq!(
         fresh["diagnostics"][0]["details"]["features"],
-        json!(["attachment_point_mark", "query_label_truncated"]),
+        json!(["label_typography", "query_label_truncated"]),
         "{fresh}"
     );
     let current = loss_digest(&fresh);
