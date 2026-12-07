@@ -186,8 +186,9 @@ impl Document {
     /// Positive angles rotate clockwise in page coordinates; horizontal reflection mirrors
     /// about y=pivot.y, vertical reflection about x=pivot.x. Quarter turns are exact affine
     /// mappings. Arbitrary rotations are supported for atom positions, lines, arrows, polygons and cubic splines;
-    /// any selected rectangle or ellipse, including descendants and degenerate geometry, requires
-    /// an exact quarter turn. Diagonal/angled reflection is outside this bounded profile.
+    /// any selected rectangle, ellipse or image, including descendants and degenerate geometry,
+    /// requires an exact quarter turn; an image's box maps like a rectangle's and its orientation
+    /// composes with the transform. Diagonal/angled reflection is outside this bounded profile.
     /// Stored stereo remains unchanged, and may disagree with the transformed picture.
     ///
     /// # Errors

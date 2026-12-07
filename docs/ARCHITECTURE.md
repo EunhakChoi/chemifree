@@ -114,7 +114,7 @@ only, no new port).
   The single graph and single page are constants, not assumptions spread through the code.
 - **Decision:** multi-page documents (P40) and reaction roles (P49) each start with a
   model-widening PR that includes the file-format migration, before any feature work.
-- The native file format is version 30. Older versions, including their undo history, are
+- The native file format is version 31 (image orientation, T3 R4b). Older versions, including their undo history, are
   migrated in memory when read.
 
 ## Rendering
@@ -153,7 +153,7 @@ an advance table where the browser measures it.
    the parity fixture: radical dots, the unknown-radical `?` and attachment marks (T3 R3a,
    `crates/application/src/svg/label.rs`, model `chemifree-svg-4` / `chemifree-scene-2`);
    the plain `Et` display (T3 R3b, `chemifree-svg-5` / `chemifree-scene-3`), and the image
-   orientation, drawn by the SVG export, `render.scene` and the canvas (T3 R4a,
+   orientation, drawn by the SVG export, `render.scene` and the canvas and changed by quarter turns and reflections (T3 R4a, R4b,
    `chemifree-svg-6` / `chemifree-scene-4`). Displays the
    canvas measures with browser fonts (custom labels, fragment displays, styled labels) wait
    for the font engine (P38b3) or a later decision. The canvas keeps drawing these from

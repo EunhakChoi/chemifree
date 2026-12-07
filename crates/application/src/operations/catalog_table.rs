@@ -108,7 +108,7 @@ const TRANSACTION_PARTS: [Entry; 65] = [
         "move_selection",
         "Moves the union of selected object subtrees, explicit atoms and bond endpoints once; graph targets use the named instance or the only instance. Transaction selection snapshots remain independent.",
     ),
-    runs("transform_selection", "Geometry-only rotation/reflection about an explicit pivot of the effective selected union. Stored stereo, marks and groups remain unchanged; selected axis-aligned rectangles and ellipses require exact quarter-turn rotations."),
+    runs("transform_selection", "Geometry-only rotation/reflection about an explicit pivot of the effective selected union. Stored stereo, marks and groups remain unchanged; selected axis-aligned rectangles, ellipses and images require exact quarter-turn rotations; an image's orientation composes with the transform."),
     runs(
         "arrange_objects",
         "Rigid geometry-only alignment or equal-gap distribution of outermost selected scene objects, with shared preflight and atomic history. No partial atom/bond targets or rendered label bounds.",
@@ -415,7 +415,7 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
         Op::DocumentTransformPlan => (
             runs(
                 id,
-                "Read-only checked rotation/reflection geometry for an explicit selected union and pivot. Reports before/after positions/graphics, exact snapshot/scope and an advisory for changed graph geometry; never re-derives or alters stored stereo.",
+                "Read-only checked rotation/reflection geometry for an explicit selected union and pivot. Reports before/after positions/graphics and image boxes with orientations, exact snapshot/scope and an advisory for changed graph geometry; never re-derives or alters stored stereo.",
             ),
             &[],
         ),

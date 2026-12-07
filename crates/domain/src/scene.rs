@@ -20,7 +20,9 @@ pub use arrangement::{
     ObjectArrangement,
 };
 pub(crate) use transform::PreparedTransform;
-pub use transform::{SelectionTransform, TransformPlan, TransformedGraphic, TransformedPosition};
+pub use transform::{
+    SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedPosition,
+};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

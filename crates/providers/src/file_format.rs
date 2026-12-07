@@ -1,7 +1,9 @@
-//! Chemifree document file format, version 30 (`*.json`), and the recovery draft format that
+//! Chemifree document file format, version 31 (`*.json`), and the recovery draft format that
 //! wraps the same document and history. This is Chemifree's own working format, not an
 //! interchange format such as MOL or CDXML.
 //!
+//! Version 31 stores each image's `orientation`; v30 images read with the identity orientation,
+//! and v1–30 forbid the key in current/history.
 //! Version 30 adds embedded immutable PNG images; v1–29 forbid images in current/history.
 //! Version 29 adds single open cubic spline graphics; v1–28 forbid them in current/history.
 //! Version 28 adds bounded polygon vertices; v1–27 forbid polygons in current/history.
@@ -40,7 +42,7 @@
 //! positions into one page `p1` and one instance `s1`. Versions 2 and 3 reconstruct root
 //! order and its history from their instances. Versions 1–4 receive the built-in settings.
 //! Versions 1–5 have no stereo marks or configurations, and versions 1–6 have no stereo groups,
-//! so they read with none. Reading never writes; the next write is version 30. Other versions
+//! so they read with none. Reading never writes; the next write is version 31. Other versions
 //! are refused.
 
 use serde::de::DeserializeOwned;
@@ -74,9 +76,9 @@ pub(crate) use settings::{
 pub(crate) use write::{encode, encode_draft};
 
 const FORMAT: &str = "chemifree.document";
-const FORMAT_VERSION: u32 = 30;
+const FORMAT_VERSION: u32 = 31;
 const DRAFT_FORMAT: &str = "chemifree.draft";
-const DRAFT_FORMAT_VERSION: u32 = 30;
+const DRAFT_FORMAT_VERSION: u32 = 31;
 /// The version before graph and scene were separated; read and migrated, never written.
 const VERSION_1: u32 = 1;
 /// The version before recorded hydrogen, radical, query, and attachment states; read and
@@ -451,6 +453,7 @@ struct Header {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Version {
     Current,
+    Thirty,
     TwentyNine,
     TwentyEight,
     TwentySeven,
@@ -492,6 +495,7 @@ fn version(bytes: &[u8], format: &str, current: u32, kind: &str) -> Result<Versi
     }
     match header.format_version {
         version if version == current => Ok(Version::Current),
+        30 => Ok(Version::Thirty),
         29 => Ok(Version::TwentyNine),
         28 => Ok(Version::TwentyEight),
         27 => Ok(Version::TwentySeven),
@@ -523,7 +527,7 @@ fn version(bytes: &[u8], format: &str, current: u32, kind: &str) -> Result<Versi
         VERSION_1 => Ok(Version::One),
         version => Err(format!(
             "unsupported {kind} format {format:?} version {version}; this build reads versions \
-             {VERSION_1}, {VERSION_2}, {VERSION_3}, {VERSION_4}, {VERSION_5}, {VERSION_6}, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, and \
+             {VERSION_1}, {VERSION_2}, {VERSION_3}, {VERSION_4}, {VERSION_5}, {VERSION_6}, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, and \
              {current}"
         )),
     }
@@ -542,6 +546,7 @@ fn earlier(version: Result<Version, String>) -> Option<u32> {
         Ok(Version::Five) => Some(VERSION_5),
         Ok(Version::Six) => Some(VERSION_6),
         Ok(Version::Fourteen) => Some(14),
+        Ok(Version::Thirty) => Some(30),
         Ok(Version::TwentyNine) => Some(29),
         Ok(Version::TwentyEight) => Some(28),
         Ok(Version::TwentySeven) => Some(27),

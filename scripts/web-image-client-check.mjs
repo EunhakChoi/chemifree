@@ -42,12 +42,13 @@ test('image geometry edit preserves embedded bytes and target context; graphics 
  for(const change of [(d)=>d.revision++,(d)=>d.id='other',(d)=>d.scene.objects.find((o)=>o.id===image.id).parent=null,(d)=>d.scene.objects=d.scene.objects.filter((o)=>o.id!==image.id)]){const changed=structuredClone(doc);change(changed);assert.equal(imageGeometryCommands(changed,edit),null)}
  assert.equal(graphicPointsCommands(doc,{documentId:doc.id,revision:doc.revision,graphic:image,points:[{x:0,y:0},{x:1,y:1}]}),null);assert.equal(selectedGraphic(doc,new Set([image.id])),null);assert.equal(image.data_base64,data)
 })
-test('whole-image and group motion includes image IDs; transparent rectangle bounds drive marquee/arrange and mixed transforms refuse atomically',()=>{
+test('whole-image and group motion includes image IDs; transparent rectangle bounds drive marquee/arrange and only off-quarter transforms refuse',()=>{
  const {source,image}=fixture();const doc=source.document;const scope=selectionGeometry(doc,new Set(['s4']),null);assert.equal(scope.objects.has(image.id),true)
  assert.deepEqual(selectionMove(doc,new Set([image.id]),null,{x:10,y:-2}),[{op:'move_selection',selection:{objects:[image.id],atoms:[],bonds:[]},delta:{x:10,y:-2}}])
  assert.equal(marqueeSelection(doc,null,{x:39,y:49},{x:61,y:81},new Set(),false,true).has(image.id),true);assert.equal(marqueeSelection(doc,null,{x:39,y:49},{x:61,y:79},new Set(),false,true).has(image.id),false)
  assert.deepEqual(sceneGeometry(doc,new Set([image.id])).bounds,{left:40,top:50,right:60,bottom:80});assert.notEqual(sceneGeometryCommands(doc,new Set(['s4','s7']),{kind:'arrange',mode:'align_left'}),null)
- for(const selected of [[image.id],['s4'],[image.id,'a1']])for(const transform of [{type:'rotate',degrees:0},{type:'rotate',degrees:45},{type:'reflect_vertical'}])assert.equal(selectionTransform(doc,new Set(selected),'s1',transform),null)
+ for(const selected of [[image.id],['s4'],[image.id,'a1']]){for(const transform of [{type:'rotate',degrees:0},{type:'rotate',degrees:90},{type:'rotate',degrees:-270},{type:'reflect_horizontal'},{type:'reflect_vertical'}])assert.notEqual(selectionTransform(doc,new Set(selected),'s1',transform),null);for(const transform of [{type:'rotate',degrees:45},{type:'rotate',degrees:90.5}])assert.equal(selectionTransform(doc,new Set(selected),'s1',transform),null)}
+ assert.deepEqual(selectionTransform(doc,new Set([image.id]),null,{type:'reflect_vertical'}),[{op:'transform_selection',selection:{objects:[image.id],atoms:[],bonds:[]},transform:{type:'reflect_vertical'},pivot:{x:50,y:65}}])
 })
 test('graphic clipboard never silently drops an image or a containing group; unknown image payloads never preview as graphics',()=>{
  const v=fixture();const copy=sceneCutCopy(v.source);assert.equal(sceneClipboardCopyMatches(copy.payload,copy.copied,copy.roots,{objects:['s4'],atoms:[],bonds:[]},v.source.document,v.source.document.settings),false)

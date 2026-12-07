@@ -8,7 +8,8 @@ use super::{
     DocumentResult, EffectiveSelectionScope, Known, OperationResponse, OperationResult, Outcome,
 };
 use crate::contract::{
-    GraphicShapeDto, PointDto, PositionView, SelectionDto, SelectionTransformDto,
+    GraphicShapeDto, ImageOrientationView, PointDto, PositionView, SelectionDto,
+    SelectionTransformDto,
 };
 use crate::{Application, CapabilityCatalog, DocumentRepository};
 
@@ -41,6 +42,22 @@ pub struct TransformedGraphicView {
     pub after: Vec<PositionView>,
 }
 
+/// An image's displayed box and the orientation of its PNG in it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct ImageBoxView {
+    pub origin: PositionView,
+    pub size_pt: PositionView,
+    pub orientation: ImageOrientationView,
+}
+
+/// An exact image target: its box and orientation before and after.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TransformedImageView {
+    pub object: String,
+    pub before: ImageBoxView,
+    pub after: ImageBoxView,
+}
+
 /// A checked geometry transform and the immutable source snapshot. The advisory is not
 /// a stereo assessment or transaction loss; it says only that graph positions actually change.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -51,6 +68,7 @@ pub struct TransformPlanResult {
     pub scope: EffectiveSelectionScope,
     pub positions: Vec<TransformedPositionView>,
     pub graphics: Vec<TransformedGraphicView>,
+    pub images: Vec<TransformedImageView>,
     pub drawing_stereo_may_change: bool,
 }
 
@@ -106,6 +124,14 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             x: point.x(),
             y: point.y(),
         };
+        let image_box = |image: &chemifree_domain::image::Image| ImageBoxView {
+            origin: position(image.origin),
+            size_pt: PositionView {
+                x: image.size_pt.x(),
+                y: image.size_pt.y(),
+            },
+            orientation: image.orientation.into(),
+        };
         let revision = snapshot.document.revision;
         let result = TransformPlanResult {
             snapshot: snapshot.into(),
@@ -137,6 +163,15 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     },
                     before: target.before.points.iter().copied().map(position).collect(),
                     after: target.after.points.iter().copied().map(position).collect(),
+                })
+                .collect(),
+            images: plan
+                .images
+                .iter()
+                .map(|target| TransformedImageView {
+                    object: target.object.to_string(),
+                    before: image_box(&target.before),
+                    after: image_box(&target.after),
                 })
                 .collect(),
             drawing_stereo_may_change: plan.drawing_stereo_may_change,

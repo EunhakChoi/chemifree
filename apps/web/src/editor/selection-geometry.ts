@@ -104,6 +104,14 @@ export function selectionMove(document: DocumentView, selected: ReadonlySet<stri
 }
 
 
+/** Images follow reflections and rotations whose angle, normalized like the domain's rem_euclid, is a multiple of 90 degrees. */
+function imageTransformable(transform: SelectionTransform): boolean {
+  if (transform.type !== 'rotate') return true
+  const remainder = transform.degrees % 360
+  const angle = remainder < 0 ? remainder + 360 : remainder
+  return angle % 90 === 0
+}
+
 /** Transform a captured mixed union about its current geometry-bounds center. */
 export function selectionTransform(document: DocumentView, selected: ReadonlySet<string>, instance: string | null, transform: SelectionTransform): Command[] | null {
   if (!document.scene?.objects) return null
@@ -111,7 +119,7 @@ export function selectionTransform(document: DocumentView, selected: ReadonlySet
   const hasGraphTargets = selection.atoms.length > 0 || selection.bonds.length > 0
   const context = hasGraphTargets ? instance : null
   const scope = selectionGeometry(document, selected, context)
-  if (!scope || document.scene.objects.some((object) => (object.kind === 'caption' || object.kind === 'image') && scope.objects.has(object.id))) return null
+  if (!scope || document.scene.objects.some((object) => scope.objects.has(object.id) && (object.kind === 'caption' || (object.kind === 'image' && !imageTransformable(transform))))) return null
   const points: Position[] = []
   for (const placement of document.scene.instances) {
     const atoms = scope.positions.get(placement.id)
@@ -119,6 +127,7 @@ export function selectionTransform(document: DocumentView, selected: ReadonlySet
   }
   for (const object of document.scene.objects) {
     if (object.kind === 'graphic' && scope.graphics.has(object.id)) points.push(...object.points)
+    if (object.kind === 'image' && scope.objects.has(object.id)) points.push(...imageCorners(object))
   }
   const first = points[0]
   if (!first) return null

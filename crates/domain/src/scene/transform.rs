@@ -3,6 +3,7 @@
 use super::arrangement::ExactSum;
 use super::{Graphic, SelectionScope};
 use crate::document::{EditError, ObjectId, Point, PositionKey};
+use crate::image::{Image, ImageOrientation};
 
 /// Geometry transform about an explicit pivot in page coordinates (x right, y down).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +14,20 @@ pub enum SelectionTransform {
     ReflectHorizontal,
     /// Mirror across the vertical line x=pivot.x: x'=2*pivot.x-x, y'=y.
     ReflectVertical,
+}
+
+impl SelectionTransform {
+    /// The orientation an image drawn with `before` has after this transform; `None` when the
+    /// angle is not a multiple of 90 degrees, which an image cannot follow.
+    ///
+    /// # Errors
+    /// `TransformInvalidAngle` for a non-finite rotation.
+    pub fn image_orientation(
+        self,
+        before: ImageOrientation,
+    ) -> Result<Option<ImageOrientation>, EditError> {
+        Ok(PreparedTransform::new(self)?.orientation(before))
+    }
 }
 
 /// A checked atom position, including unchanged positions in the resolved scope.
@@ -31,12 +46,22 @@ pub struct TransformedGraphic {
     pub after: Graphic,
 }
 
+/// A checked image: the same asset with its displayed box and orientation before and after.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransformedImage {
+    pub object: ObjectId,
+    pub before: Image,
+    pub after: Image,
+}
+
 /// The exact resolved scope and checked geometry before/after a transform.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransformPlan {
     pub scope: SelectionScope,
     pub positions: Vec<TransformedPosition>,
     pub graphics: Vec<TransformedGraphic>,
+    /// Images by ID: box corners map like a rectangle's and the drawn PNG turns with the page.
+    pub images: Vec<TransformedImage>,
     /// Advisory only: at least one graph position changes. This is not a stereo comparison
     /// or a transaction loss; stored configurations, marks and groups remain unchanged.
     /// The existing stereo inspector can assess agreement with the resulting drawing.
@@ -115,5 +140,26 @@ impl PreparedTransform {
             }
         };
         Point::new(x, y)
+    }
+
+    /// The orientation of an image drawn with `before` after this transform, so that the drawn
+    /// pixels move exactly as the page does. An orientation is M = R^q F^r (mirror left-right,
+    /// then q clockwise quarter turns, x right, y down). With F R F = R^-1, a quarter turn R^k
+    /// gives R^(q+k) F^r, the vertical-axis mirror F gives R^-q F^(r+1), and the horizontal-axis
+    /// mirror R^2 F gives R^(2-q) F^(r+1). `None` for a rotation that is not a quarter turn.
+    pub(crate) fn orientation(self, before: ImageOrientation) -> Option<ImageOrientation> {
+        let q = before.quarter_turns % 4;
+        let r = before.reflected;
+        let (quarter_turns, reflected) = match self {
+            Self::Identity => return Some(before),
+            Self::QuarterTurn(k) => ((q + k) % 4, r),
+            Self::Vertical => ((4 - q) % 4, !r),
+            Self::Horizontal => ((6 - q) % 4, !r),
+            Self::Rotation { .. } => return None,
+        };
+        Some(ImageOrientation {
+            quarter_turns,
+            reflected,
+        })
     }
 }

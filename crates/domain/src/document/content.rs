@@ -6,12 +6,13 @@ use super::{
     AtomId, BondId, Content, EditError, MAX_ATOMS, MAX_BONDS, MAX_INSTANCES, MAX_TITLE_CHARS,
     ObjectId, Point, PositionKey, Vector,
 };
-use crate::image::MAX_CURRENT_IMAGE_PIXELS;
+use crate::image::{Image, ImageSize, MAX_CURRENT_IMAGE_PIXELS};
 use crate::scene;
 use crate::scene::{
     ArrangementPlan, ArrangementUnit, Bounds, Graphic, GraphicShape, MAX_REFERENCES,
     ObjectArrangement, ObjectKind, ReferenceTarget, SceneObject, SceneReference, Selection,
-    SelectionScope, SelectionTransform, TransformPlan, TransformedGraphic, TransformedPosition,
+    SelectionScope, SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage,
+    TransformedPosition,
 };
 
 impl Content {
@@ -257,15 +258,22 @@ impl Content {
         transform: SelectionTransform,
     ) -> Result<TransformPlan, EditError> {
         let scope = self.selection_scope(selection, instance)?;
+        // Images follow quarter turns and axis reflections only. Every refusal still precedes
+        // any geometry, so an image refusal keeps its precedence over rectangles and ellipses,
+        // and a non-finite angle with an image keeps its earlier image refusal.
+        let prepared = scene::PreparedTransform::new(transform);
+        let images_follow = prepared
+            .as_ref()
+            .is_ok_and(|prepared| prepared.supports_axis_aligned());
         for id in &scope.objects {
             if matches!(self.scene.get(*id)?, SceneObject::Caption(_)) {
                 return Err(EditError::CaptionUnsupported(*id));
             }
-            if matches!(self.scene.get(*id)?, SceneObject::Image(_)) {
+            if !images_follow && matches!(self.scene.get(*id)?, SceneObject::Image(_)) {
                 return Err(EditError::ImageUnsupported(*id));
             }
         }
-        let prepared = scene::PreparedTransform::new(transform)?;
+        let prepared = prepared?;
         let mut positions = Vec::with_capacity(scope.positions.len());
         let mut graphics = Vec::with_capacity(scope.graphics.len());
         for key in &scope.positions {
@@ -308,6 +316,34 @@ impl Content {
                 });
             }
         }
+        let mut images = Vec::new();
+        for object in &scope.objects {
+            if let SceneObject::Image(before) = self.scene.get(*object)? {
+                let orientation = prepared
+                    .orientation(before.orientation)
+                    .ok_or(EditError::ImageUnsupported(*object))?;
+                // The displayed box maps like a rectangle's corners: the new origin is the
+                // componentwise minimum, and an odd quarter turn swaps the size exactly.
+                let start = prepared.point(before.origin, pivot)?;
+                let end = prepared.point(before.end()?, pivot)?;
+                let size_pt = if matches!(prepared, scene::PreparedTransform::QuarterTurn(1 | 3)) {
+                    ImageSize::new(before.size_pt.y(), before.size_pt.x())?
+                } else {
+                    before.size_pt
+                };
+                let after = Image::new(
+                    before.asset.clone(),
+                    Point::new(start.x().min(end.x()), start.y().min(end.y()))?,
+                    size_pt,
+                )?
+                .with_orientation(orientation)?;
+                images.push(TransformedImage {
+                    object: *object,
+                    before: before.clone(),
+                    after,
+                });
+            }
+        }
         let drawing_stereo_may_change = positions
             .iter()
             .any(|position| position.before != position.after);
@@ -315,6 +351,7 @@ impl Content {
             scope,
             positions,
             graphics,
+            images,
             drawing_stereo_may_change,
         })
     }
