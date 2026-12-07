@@ -108,6 +108,10 @@ try {
     }
     assert.ok(path === '/api/v1/documents/drawing/transactions' || path === '/api/v1/operations', path)
     const body = route.request().postDataJSON()
+    // The fixture holds scene graphics, so the canvas asks for their layout; this check is about rings.
+    if (body.operation === 'render.scene') return reply(route, { contract: 1, envelope: 'operation_result', request_id: body.request_id,
+      operation: body.operation, profile: 'preserve-semantics', document_revision: null, outcome: 'unsupported', result: null,
+      diagnostics: [{ code: 'not_checked_here', message: 'The ring check does not lay out scene graphics.', severity: 'info', path: null, details: {} }], loss_report: [] })
     bodies.push(body)
     if (holdBeforeDispatch) {
       holdBeforeDispatch = false
