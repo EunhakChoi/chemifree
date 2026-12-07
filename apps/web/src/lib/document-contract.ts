@@ -45,6 +45,8 @@ export {
 export type {
   LayoutScope, LayoutRequest, LayoutOverlap, LayoutPreview, LayoutApplied,
 } from '@/lib/document-contract/layout'
+export { SCENE_MODEL, readRenderScene } from '@/lib/document-contract/render-scene'
+export type { GraphicMark, SceneObjectLayout, RenderScene } from '@/lib/document-contract/render-scene'
 export {
   MAX_NATIVE_CLIPBOARD_BYTES, MAX_CLIPBOARD_SMILES_BYTES, MAX_CLIPBOARD_MOL_BYTES, placements,
 } from '@/lib/document-contract/editing'

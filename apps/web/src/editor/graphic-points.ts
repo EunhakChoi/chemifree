@@ -48,22 +48,10 @@ export interface GraphicEndpointGesture {
   start: Position
 }
 
-/** Whole-object preview geometry shared by the stroke and its endpoint handles. */
-export function translatedGraphicPoints(points: readonly [Position, Position, Position, Position], delta: Position): [Position, Position, Position, Position]
+/** A graphic's endpoint handles moved by a drag preview. */
 export function translatedGraphicPoints(points: readonly [Position, Position], delta: Position): [Position, Position]
-export function translatedGraphicPoints(points: readonly Position[], delta: Position): Position[]
 export function translatedGraphicPoints(points: readonly Position[], delta: Position): Position[] {
   return points.map((point) => ({ x: point.x + delta.x, y: point.y + delta.y }))
-}
-
-/** Whole-object translation retains every defining point and all graphic metadata. */
-export function translatedGraphicObject(object: GraphicObject, delta: Position): GraphicObject {
-  // Each branch retains the shape's tuple cardinality through the overloads.
-  return object.shape === 'spline'
-    ? { ...object, points: translatedGraphicPoints(object.points, delta) }
-    : object.shape === 'polygon'
-    ? { ...object, points: translatedGraphicPoints(object.points, delta) }
-    : { ...object, points: translatedGraphicPoints(object.points, delta) }
 }
 
 // Copies the coordinates alone: a reply position may carry fields that requests refuse.

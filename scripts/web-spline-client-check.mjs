@@ -5,7 +5,7 @@ import {sceneCutSource,sceneCutCopy} from './lib/scene-cut-fixture.mjs'
 register('./lib/web-alias-hooks.mjs',import.meta.url)
 const {isDocumentResponse}=await import('../apps/web/src/lib/document-contract.ts')
 const {appendSplinePoint,splineCreationCommands,splineDraftCurrent,splinePointsCommands,splinePoints}=await import('../apps/web/src/editor/spline.ts')
-const {graphicPointsCommands,selectedGraphic,translatedGraphicObject}=await import('../apps/web/src/editor/graphic-points.ts')
+const {graphicPointsCommands,selectedGraphic}=await import('../apps/web/src/editor/graphic-points.ts')
 const {graphicCreationCommands}=await import('../apps/web/src/editor/graphic-creation.ts')
 const {marqueeSelection,selectionTransform}=await import('../apps/web/src/editor/selection-geometry.ts')
 const {sceneClipboardCopyMatches,sceneClipboardGraphicStyles,sceneClipboardPasteMapping}=await import('../apps/web/src/lib/scene-clipboard-contract.ts')
@@ -31,7 +31,6 @@ test('spline updates all four points atomically and rejects stale/no-op; legacy 
  assert.deepEqual(splinePointsCommands(doc,edit),[{op:'update_spline_points',object:spline.id,points:next}]);assert.equal(splinePointsCommands(doc,{...edit,points}),null)
  for(const change of [(d)=>d.revision++,(d)=>d.id='other',(d)=>d.scene.objects.find((o)=>o.id===spline.id).points[2].x++,(d)=>d.scene.objects=d.scene.objects.filter((o)=>o.id!==spline.id)]){const d=structuredClone(doc);change(d);assert.equal(splinePointsCommands(d,edit),null)}
  assert.equal(graphicPointsCommands(doc,edit),null);assert.equal(selectedGraphic(doc,new Set([spline.id])),null)
- const moved=translatedGraphicObject(spline,{x:12,y:-5});assert.deepEqual(moved.points,points.map((p)=>({x:p.x+12,y:p.y-5})));assert.equal(moved.line_width_pt,10);assert.deepEqual(spline.points,points)
 })
 test('bounds deliberately include both controls, even outside the actual curve',()=>{
  const {source,spline}=fixture();const doc=source.document

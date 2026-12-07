@@ -8,7 +8,7 @@ use super::geometry::{self, Point};
 use crate::{GraphicShapeDto, PositionView};
 
 /// One primitive of a graphic, in the order it is painted (`SceneGraphic`,
-/// `structure-canvas.tsx:1153-1209`). A head is filled as well as stroked
+/// `scene-graphic.tsx`, which paints this layout). A head is filled as well as stroked
 /// (`structure-canvas.tsx:1204`); every other mark is stroked only.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
@@ -64,7 +64,7 @@ const GRAPHIC_ARROW_LENGTH: f64 = 6.0;
 const GRAPHIC_ARROW_HALF_WIDTH: f64 = 3.0;
 
 /// The marks of a graphic of `shape` through `points`, in paint order, as `SceneGraphic` draws
-/// them (`structure-canvas.tsx:1153-1209`):
+/// them (`scene-graphic.tsx`, which paints this layout):
 ///
 /// - A line is one `Line` from its first point to its second (`structure-canvas.tsx:1200-1202`).
 /// - An arrow is that `Line` as its shaft, then a `Head` at the second point when the shaft has a

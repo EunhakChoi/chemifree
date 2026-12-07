@@ -261,7 +261,7 @@ fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) 
 }
 
 /// One graphic as a group with the canvas's stroke style (`SceneGraphic`,
-/// `structure-canvas.tsx:1153-1209`): one element per mark, in paint order. The group's fill is
+/// `scene-graphic.tsx`, which paints this layout): one element per mark, in paint order. The group's fill is
 /// none, so a mark is an outline unless it sets its own fill.
 fn graphic_block(width: f64, marks: &[GraphicMark]) -> Vec<String> {
     let mut lines = vec![format!(

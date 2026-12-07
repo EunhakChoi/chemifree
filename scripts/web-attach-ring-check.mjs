@@ -75,7 +75,8 @@ try {
     if (path === '/api/v1/documents/drawing' || path.endsWith('/autosave')) return reply(route, state)
     if (path === '/api/v1/operations') {
       const body = route.request().postDataJSON()
-      assert.equal(body.operation, 'chem.stereo')
+      // The fixture holds scene graphics, so the canvas also asks for their layout; both answer unsupported here.
+      assert.ok(['chem.stereo', 'render.scene'].includes(body.operation), body.operation)
       return reply(route, { contract: 1, envelope: 'operation_result', request_id: body.request_id,
         operation: body.operation, profile: 'preserve-semantics', document_revision: null, outcome: 'unsupported', result: null,
         diagnostics: [{ code: 'operation_not_implemented', severity: 'error', path: null, message: 'Inspection unavailable in this transport fixture.', details: {} }], loss_report: [] })

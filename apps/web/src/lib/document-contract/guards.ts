@@ -1,4 +1,4 @@
-import { MAX_STATED_HYDROGENS, type AtomView, type BondQuery, type BondView, type Hydrogens, type QueryAtom } from '@/lib/document-contract/model'
+import { MAX_STATED_HYDROGENS, type AtomView, type BondQuery, type BondView, type Hydrogens, type Position, type QueryAtom } from '@/lib/document-contract/model'
 import { isStereoMark } from '@/lib/stereo-contract'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -136,3 +136,20 @@ export function statesAgree(atoms: readonly object[], bonds: readonly object[]) 
 }
 
 export const isCountOrNull = (value: unknown) => value === null || isCount(value)
+
+/** Whether a value is an array of strings. */
+export function isStrings(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+/** Whether a reply's loss report is absent or empty. The `render.scene` and layout readers refuse any other. */
+export function hasNoLosses(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length === 0)
+}
+
+/** A finite point, copied as a new `{ x, y }` so that no field beyond these two is kept. */
+export function readPoint(value: unknown): Position | null {
+  if (!isRecord(value)) return null
+  const { x, y } = value
+  return isFiniteNumber(x) && isFiniteNumber(y) ? { x, y } : null
+}
