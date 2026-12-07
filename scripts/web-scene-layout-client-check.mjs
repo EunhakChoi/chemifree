@@ -45,13 +45,13 @@ function graphicLayout() {
 }
 
 function imageLayout() {
-  return { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30 }
+  return { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 0, reflected: false } }
 }
 
 /** A `render.scene` answer for one snapshot of the document `documentId`. */
 function sceneReply(documentId, revision) {
   return {
-    model: 'chemifree-scene-3',
+    model: 'chemifree-scene-4',
     fontTable: 'fonts',
     viewBox: { x: 0, y: 0, width: 100, height: 50 },
     snapshot: { documentId, revision },
@@ -392,8 +392,8 @@ const MOVES = [
   },
   {
     name: 'image',
-    input: { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30 },
-    expected: { kind: 'image', id: 's3', x: 52, y: 45, width: 20, height: 30 },
+    input: { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 0, reflected: false } },
+    expected: { kind: 'image', id: 's3', x: 52, y: 45, width: 20, height: 30, orientation: { quarter_turns: 0, reflected: false } },
     translate: translatedImageLayout,
   },
 ]

@@ -1764,7 +1764,7 @@ try {
       const scene = await both((id) => request('op-render-scene', 'render.scene', { document_id: id }))
       assert.deepEqual(
         [scene.outcome, scene.model_id, scene.result.model, scene.result.font_table, scene.result.snapshot.revision],
-        ['ok', 'chemifree-scene-3', 'chemifree-scene-3', svgAccepted.result.font_table, 1])
+        ['ok', 'chemifree-scene-4', 'chemifree-scene-4', svgAccepted.result.font_table, 1])
       assert.deepEqual(scene.result.view_box, svgAccepted.result.view_box, 'the scene and the SVG share one view box')
       assert.ok(scene.result.not_laid_out.includes('label_typography'), JSON.stringify(scene.result.not_laid_out))
       assert.ok(!scene.result.not_laid_out.includes('radical_mark'), 'the radical dot is laid out')

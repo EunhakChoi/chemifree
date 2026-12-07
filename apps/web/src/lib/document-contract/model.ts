@@ -93,10 +93,23 @@ export function graphicPointCountValid(shape: SceneGraphicShape, count: number):
   return shape === 'polygon' ? Number.isInteger(count) && count >= MIN_POLYGON_VERTICES && count <= MAX_POLYGON_VERTICES : count === (shape === 'spline' ? 4 : 2)
 }
 
+/** How an image's stored PNG is drawn in its displayed box (`origin`, `size_pt`): first mirrored left-right when `reflected`, then turned `quarter_turns` x 90 degrees clockwise about the box centre. */
+export interface ImageOrientation {
+  quarter_turns: 0 | 1 | 2 | 3
+  reflected: boolean
+}
+
+/** Whether `value` is an `ImageOrientation`. Unknown extra fields are ignored. */
+export function isImageOrientation(value: unknown): value is ImageOrientation {
+  if (typeof value !== 'object' || value === null || !('quarter_turns' in value) || !('reflected' in value)) return false
+  const turns = value.quarter_turns
+  return (turns === 0 || turns === 1 || turns === 2 || turns === 3) && typeof value.reflected === 'boolean'
+}
+
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
-  | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; pixel_width: number; pixel_height: number }
+  | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; orientation: ImageOrientation; pixel_width: number; pixel_height: number }
   | { kind: 'caption'; id: string; parent: string | null; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[] }
   | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null }
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null }

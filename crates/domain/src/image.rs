@@ -106,11 +106,30 @@ impl ImageSize {
         self.y
     }
 }
+/// How the stored PNG is drawn in the image's displayed box, in the image's own frame about the
+/// box center: first mirrored left-right when `reflected`, then turned `quarter_turns` x 90 degrees
+/// clockwise (x right, y down). `origin` and `size_pt` stay the displayed axis-aligned box.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ImageOrientation {
+    /// Clockwise quarter turns, 0..=3.
+    pub quarter_turns: u8,
+    /// Mirror left-right before the turn.
+    pub reflected: bool,
+}
+impl ImageOrientation {
+    /// The stored PNG as it is: no turn and no mirror.
+    pub const IDENTITY: Self = Self {
+        quarter_turns: 0,
+        reflected: false,
+    };
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
     pub asset: EmbeddedPng,
     pub origin: Point,
     pub size_pt: ImageSize,
+    /// How the stored PNG is drawn in the displayed box.
+    pub orientation: ImageOrientation,
 }
 impl Image {
     pub fn new(asset: EmbeddedPng, origin: Point, size_pt: ImageSize) -> Result<Self, EditError> {
@@ -118,11 +137,24 @@ impl Image {
             asset,
             origin,
             size_pt,
+            orientation: ImageOrientation::IDENTITY,
+        };
+        image.validate()?;
+        Ok(image)
+    }
+    /// The same image drawn with `orientation`, checked like `new`.
+    pub fn with_orientation(self, orientation: ImageOrientation) -> Result<Self, EditError> {
+        let image = Self {
+            orientation,
+            ..self
         };
         image.validate()?;
         Ok(image)
     }
     pub(crate) fn validate(&self) -> Result<(), EditError> {
+        if self.orientation.quarter_turns > 3 {
+            return Err(EditError::ImageInvalid);
+        }
         self.end()?;
         Ok(())
     }
@@ -134,11 +166,12 @@ impl Image {
         .map_err(|_| EditError::ImageInvalid)
     }
     pub(crate) fn translated(&self, delta: Vector) -> Result<Self, EditError> {
-        Self::new(
-            self.asset.clone(),
-            self.origin.translated(delta)?,
-            self.size_pt,
-        )
+        let image = Self {
+            origin: self.origin.translated(delta)?,
+            ..self.clone()
+        };
+        image.validate()?;
+        Ok(image)
     }
 }
 impl fmt::Display for ImageSize {

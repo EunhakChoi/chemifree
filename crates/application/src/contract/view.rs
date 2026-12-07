@@ -1,5 +1,6 @@
 //! The document snapshot: graph, scene, page and placement views.
 
+use chemifree_domain::image::ImageOrientation;
 use serde::Serialize;
 
 use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto, RadicalDto};
@@ -134,6 +135,7 @@ pub enum SceneObjectView {
         data_base64: String,
         origin: PositionView,
         size_pt: PositionView,
+        orientation: ImageOrientationView,
         pixel_width: u32,
         pixel_height: u32,
     },
@@ -171,6 +173,24 @@ pub struct AtomPositionView {
 pub struct PositionView {
     pub x: f64,
     pub y: f64,
+}
+
+/// How an image's stored PNG is drawn in its displayed box (`origin`, `size_pt`): first mirrored
+/// left-right when `reflected`, then turned `quarter_turns` x 90 degrees clockwise about the box
+/// center.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct ImageOrientationView {
+    pub quarter_turns: u8,
+    pub reflected: bool,
+}
+
+impl From<ImageOrientation> for ImageOrientationView {
+    fn from(orientation: ImageOrientation) -> Self {
+        Self {
+            quarter_turns: orientation.quarter_turns,
+            reflected: orientation.reflected,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

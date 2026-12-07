@@ -58,5 +58,6 @@ pub use stereo::{
 };
 pub use view::{
     AbbreviationView, AtomKindView, AtomPositionView, AtomView, BondView, DocumentView,
-    InstanceView, MoleculeView, PageView, PositionView, SceneObjectView, SceneView,
+    ImageOrientationView, InstanceView, MoleculeView, PageView, PositionView, SceneObjectView,
+    SceneView,
 };

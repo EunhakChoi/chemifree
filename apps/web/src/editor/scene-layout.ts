@@ -233,7 +233,64 @@ export function translatedGraphicLayout(graphic: GraphicLayout, delta: Position)
 
 /** An image moved by `delta`, as a new layout: the answered layout is not changed. */
 export function translatedImageLayout(image: ImageLayout, delta: Position): ImageLayout {
-  return { kind: 'image', id: image.id, x: image.x + delta.x, y: image.y + delta.y, width: image.width, height: image.height }
+  return {
+    kind: 'image',
+    id: image.id,
+    x: image.x + delta.x,
+    y: image.y + delta.y,
+    width: image.width,
+    height: image.height,
+    orientation: image.orientation,
+  }
+}
+
+/** The linear part `[a, b, c, d]` of an SVG matrix `matrix(a b c d e f)`. */
+type LinearPart = readonly [number, number, number, number]
+
+/**
+ * The linear part for each orientation that is not the identity, keyed `${quarter_turns}:${reflected}`: the PNG is
+ * mirrored left-right when reflected, then turned clockwise (y down). Mirrors `orientation_matrix` in
+ * crates/application/src/svg/writer.rs.
+ */
+const IMAGE_MATRICES: ReadonlyMap<string, LinearPart> = new Map<string, LinearPart>([
+  ['1:false', [0, 1, -1, 0]], ['2:false', [-1, 0, 0, -1]], ['3:false', [0, -1, 1, 0]],
+  ['0:true', [-1, 0, 0, 1]], ['1:true', [0, -1, -1, 0]], ['2:true', [1, 0, 0, -1]], ['3:true', [0, 1, 1, 0]],
+])
+
+/**
+ * Where an image's stored PNG is painted: the rectangle it is drawn in and, unless the orientation is the identity,
+ * the SVG `matrix(a b c d e f)` that maps that rectangle onto the displayed box.
+ */
+export interface ImagePaint {
+  x: number
+  y: number
+  width: number
+  height: number
+  matrix: readonly [number, number, number, number, number, number] | null
+}
+
+/**
+ * The identity paints the displayed box as it is. Another orientation paints a rectangle at the origin, width and
+ * height swapped for an odd quarter turn, through the matrix whose translation is the box corner that the PNG's
+ * origin lands on.
+ */
+export function imagePaint(image: ImageLayout): ImagePaint {
+  const linear = IMAGE_MATRICES.get(`${image.orientation.quarter_turns}:${image.orientation.reflected}`)
+  // The identity is the one orientation without an entry in the table.
+  if (!linear) return { x: image.x, y: image.y, width: image.width, height: image.height, matrix: null }
+  const [a, b, c, d] = linear
+  const odd = image.orientation.quarter_turns % 2 === 1
+  // Exactly one of a and c is non-zero, so `a + c` is its sign: a positive sign puts the PNG's origin on the
+  // left edge of the box, a negative one on the right edge. `b + d` does the same for the top and bottom edges.
+  const e = a + c > 0 ? image.x : image.x + image.width
+  const f = b + d > 0 ? image.y : image.y + image.height
+  return {
+    x: 0,
+    y: 0,
+    width: odd ? image.height : image.width,
+    height: odd ? image.width : image.height,
+    matrix: [a, b, c, d, e, f],
+  }
 }
 
 /** One mark moved by `delta`. Every point is copied, so the mark that was given is not changed. */

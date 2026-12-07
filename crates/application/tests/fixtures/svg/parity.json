@@ -3943,6 +3943,10 @@
               "id": "s2",
               "kind": "image",
               "mime_type": "image/png",
+              "orientation": {
+                "quarter_turns": 0,
+                "reflected": false
+              },
               "origin": {
                 "x": 0.0,
                 "y": 30.0
@@ -4131,6 +4135,10 @@
             "height": 10.0,
             "id": "s2",
             "kind": "image",
+            "orientation": {
+              "quarter_turns": 0,
+              "reflected": false
+            },
             "width": 20.0,
             "x": 0.0,
             "y": 30.0

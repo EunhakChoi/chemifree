@@ -10,7 +10,7 @@ use super::font;
 use super::geometry::{self, PathStep, Pattern, Point, Stroke};
 use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
-use crate::{DocumentView, SceneObjectView};
+use crate::{DocumentView, ImageOrientationView, SceneObjectView};
 
 /// The dash lengths of a dashed and a dotted line, in pt, as the canvas draws them (`DASHES`).
 const DASHED: &str = "2.5 2";
@@ -401,16 +401,74 @@ fn image_index(view: &DocumentView) -> BTreeMap<&str, (&str, &str)> {
     images
 }
 
+/// The linear part [a, b, c, d] of the SVG `matrix` that draws the stored PNG with `orientation`:
+/// mirrored left-right when `reflected`, then turned `quarter_turns` x 90 degrees clockwise (x
+/// right, y down). `None` for the identity. `imagePaint` in apps/web/src/editor/scene-layout.ts
+/// mirrors it.
+fn orientation_matrix(orientation: ImageOrientationView) -> Option<[i8; 4]> {
+    // Indexed by turns (counted modulo 4) times two, plus one when reflected.
+    const MATRICES: [Option<[i8; 4]>; 8] = [
+        None,
+        Some([-1, 0, 0, 1]),
+        Some([0, 1, -1, 0]),
+        Some([0, -1, -1, 0]),
+        Some([-1, 0, 0, -1]),
+        Some([1, 0, 0, -1]),
+        Some([0, -1, 1, 0]),
+        Some([0, 1, 1, 0]),
+    ];
+    let turns = usize::from(orientation.quarter_turns % 4);
+    MATRICES[turns * 2 + usize::from(orientation.reflected)]
+}
+
 /// One image as one element: its rectangle in pt, which the image fills
 /// (`preserveAspectRatio="none"`), and its bytes as a data URL. The reference is `xlink:href`, the
 /// form SVG 1.1 defines, so the root declares the `xlink` namespace when the drawing holds an image.
-fn image_element(x: f64, y: f64, width: f64, height: f64, mime: &str, base64: &str) -> String {
+/// A non-identity `orientation` adds a `transform` that maps the stored PNG onto that rectangle.
+fn image_element(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    orientation: ImageOrientationView,
+    mime: &str,
+    base64: &str,
+) -> String {
+    // The attributes of the drawn rectangle, and the matrix that maps it onto the box, if any.
+    let (left, top, drawn_width, drawn_height, transform) = match orientation_matrix(orientation) {
+        None => (x, y, width, height, String::new()),
+        Some([a, b, c, d]) => {
+            // The box is rounded as `object_ink` (svg/scene.rs) rounds it, so the drawn PNG covers
+            // exactly the rounded box that the view box holds.
+            let left = geometry::round2(x);
+            let top = geometry::round2(y);
+            let box_width = geometry::round2(width);
+            let box_height = geometry::round2(height);
+            // The x row [a, c] and the y row [b, d] each hold one +1 or -1 and one 0. The PNG
+            // origin lands on the left (top) edge of the box when that entry is +1, and on the
+            // right (bottom) edge when it is -1.
+            let e = if a + c > 0 { left } else { left + box_width };
+            let f = if b + d > 0 { top } else { top + box_height };
+            // The PNG is drawn in a local rectangle at the origin; an odd turn swaps its sides.
+            let (drawn_width, drawn_height) = if orientation.quarter_turns % 2 == 1 {
+                (box_height, box_width)
+            } else {
+                (box_width, box_height)
+            };
+            let transform = format!(
+                r#" transform="matrix({a} {b} {c} {d} {} {})""#,
+                number(e),
+                number(f)
+            );
+            (0.0, 0.0, drawn_width, drawn_height, transform)
+        }
+    };
     let mut element = format!(
-        r#"<image x="{}" y="{}" width="{}" height="{}" preserveAspectRatio="none" xlink:href="data:{}"#,
-        number(x),
-        number(y),
-        number(width),
-        number(height),
+        r#"<image x="{}" y="{}" width="{}" height="{}" preserveAspectRatio="none"{transform} xlink:href="data:{}"#,
+        number(left),
+        number(top),
+        number(drawn_width),
+        number(drawn_height),
         escape(mime)
     );
     element.push_str(";base64,");
@@ -473,6 +531,7 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
                 y: image_y,
                 width: image_width,
                 height: image_height,
+                orientation,
             } => {
                 let (mime, base64) = images
                     .get(id.as_str())
@@ -483,6 +542,7 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
                     *image_y,
                     *image_width,
                     *image_height,
+                    *orientation,
                     mime,
                     base64,
                 ));
@@ -629,6 +689,10 @@ mod tests {
             data_base64: IMAGE_BASE64.to_owned(),
             origin: PositionView { x: 10.0, y: 20.0 },
             size_pt: PositionView { x: 30.0, y: 40.0 },
+            orientation: ImageOrientationView {
+                quarter_turns: 0,
+                reflected: false,
+            },
             pixel_width: 1,
             pixel_height: 1,
         };
@@ -638,6 +702,10 @@ mod tests {
             y: 20.0,
             width: 30.0,
             height: 40.0,
+            orientation: ImageOrientationView {
+                quarter_turns: 0,
+                reflected: false,
+            },
         };
         (scene_object, layout_object)
     }
@@ -799,6 +867,10 @@ mod tests {
                 data_base64: base64.to_owned(),
                 origin: PositionView { x, y: 0.0 },
                 size_pt: PositionView { x: 10.0, y: 10.0 },
+                orientation: ImageOrientationView {
+                    quarter_turns: 0,
+                    reflected: false,
+                },
                 pixel_width: 1,
                 pixel_height: 1,
             };
@@ -808,6 +880,10 @@ mod tests {
                 y: 0.0,
                 width: 10.0,
                 height: 10.0,
+                orientation: ImageOrientationView {
+                    quarter_turns: 0,
+                    reflected: false,
+                },
             };
             (scene_object, layout_object)
         };

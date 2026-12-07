@@ -5,7 +5,7 @@
 use serde::Serialize;
 
 use super::geometry::{self, Point};
-use crate::{GraphicShapeDto, PositionView};
+use crate::{GraphicShapeDto, ImageOrientationView, PositionView};
 
 /// One primitive of a graphic, in the order it is painted (`SceneGraphic`,
 /// `scene-graphic.tsx`, which paints this layout). A head is filled as well as stroked
@@ -45,13 +45,15 @@ pub enum ObjectLayout {
         width: f64,
         marks: Vec<GraphicMark>,
     },
-    /// An image's rectangle in pt (`scene-image.tsx:13-17`). Its bytes are not laid out.
+    /// An image's displayed rectangle in pt and the orientation its stored PNG is drawn with in
+    /// it (`scene-image.tsx`). Its bytes are not laid out.
     Image {
         id: String,
         x: f64,
         y: f64,
         width: f64,
         height: f64,
+        orientation: ImageOrientationView,
     },
     /// A caption in the drawn character set: its runs and the box it reserves (`caption.rs`).
     Caption(super::caption::CaptionLayout),

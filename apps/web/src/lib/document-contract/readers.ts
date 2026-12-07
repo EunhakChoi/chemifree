@@ -5,7 +5,7 @@ import {
   type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
   type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
-  isSceneGraphicShape,
+  isImageOrientation, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
   distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, statesAgree,
@@ -185,7 +185,7 @@ function isSceneObject(value: unknown): value is SceneObject {
       return isStringArray(value.children)
     case 'image': {
       const metadata = value.mime_type === 'image/png' ? embeddedPngMetadata(value.data_base64) : null
-      return metadata !== null && value.pixel_width === metadata.pixelWidth && value.pixel_height === metadata.pixelHeight &&
+      return metadata !== null && isImageOrientation(value.orientation) && value.pixel_width === metadata.pixelWidth && value.pixel_height === metadata.pixelHeight &&
         isRecord(value.origin) && isFiniteNumber(value.origin.x) && isFiniteNumber(value.origin.y) &&
         isRecord(value.size_pt) && isFiniteNumber(value.size_pt.x) && isFiniteNumber(value.size_pt.y) && value.size_pt.x > 0 && value.size_pt.y > 0 &&
         Math.abs(value.origin.x) <= 100_000 && Math.abs(value.origin.y) <= 100_000 &&

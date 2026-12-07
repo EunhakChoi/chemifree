@@ -259,6 +259,7 @@ impl DocumentResponse {
                                         x: image.size_pt.x(),
                                         y: image.size_pt.y(),
                                     },
+                                    orientation: image.orientation.into(),
                                     pixel_width: image.asset.width(),
                                     pixel_height: image.asset.height(),
                                 },
