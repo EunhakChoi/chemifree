@@ -328,7 +328,7 @@ impl fmt::Display for EditError {
             Self::ImagePixelLimit => formatter.write_str("Current embedded images exceed the 4194304-pixel document policy."),
             Self::ImageHistoryPixelLimit => formatter.write_str("Unique image assets exceed the retained history pixel policy."),
             Self::ImagePersistenceLimit => formatter.write_str("The image-bearing edit exceeds the shared persistence budget; reduce source bytes or transaction size."),
-            Self::ImageUnsupported(id) => write!(formatter, "Image {id} cannot participate in rotation or reflection; exclude it from this transform."),
+            Self::ImageUnsupported(id) => write!(formatter, "image {id} requires an exact quarter-turn rotation; arbitrary angles cannot be represented by its axis-aligned box and quarter-turn orientation"),
             Self::SplinePersistenceLimit => formatter.write_str("The spline-bearing edit exceeds the shared variable-size persistence budget; reduce transaction size."),
             Self::PolygonPersistenceLimit => formatter.write_str("The polygon-bearing edit exceeds the shared variable-size persistence budget; reduce vertices or transaction size."),
             Self::CaptionPersistenceLimit => formatter.write_str("The text edit exceeds the persistence budget; reduce text or transaction size."),

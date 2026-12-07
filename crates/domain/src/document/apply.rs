@@ -639,6 +639,12 @@ impl Draft {
                         .objects
                         .insert(graphic.object, SceneObject::Graphic(graphic.after));
                 }
+                for image in plan.images {
+                    self.content
+                        .scene
+                        .objects
+                        .insert(image.object, SceneObject::Image(image.after));
+                }
             }
             Command::AddReference { reference } => {
                 if !self.content.scene.objects.contains_key(&reference.source)

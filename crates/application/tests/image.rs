@@ -127,9 +127,8 @@ fn image_transforms_clipboard_and_bad_geometry_fail_atomically_without_source_re
     assert_eq!(edit(&app, &id, json!([add()]))["outcome"], "ok");
     let before = snapshot(&app, &id);
     for transform in [
-        json!({"type":"rotate","degrees":0}),
-        json!({"type":"rotate","degrees":90}),
-        json!({"type":"reflect_horizontal"}),
+        json!({"type":"rotate","degrees":45}),
+        json!({"type":"rotate","degrees":-30}),
     ] {
         let failed = edit(
             &app,
@@ -167,6 +166,18 @@ fn image_transforms_clipboard_and_bad_geometry_fail_atomically_without_source_re
     replacement["data_base64"] = json!(PNG);
     assert_eq!(edit(&app, &id, json!([replacement]))["outcome"], "error");
     assert_eq!(snapshot(&app, &id), before);
+    for transform in [
+        json!({"type":"rotate","degrees":0}),
+        json!({"type":"rotate","degrees":90}),
+        json!({"type":"reflect_horizontal"}),
+    ] {
+        let done = edit(
+            &app,
+            &id,
+            json!([{"op":"transform_selection","selection":{"objects":["s2"]},"pivot":{"x":0,"y":0},"transform":transform}]),
+        );
+        assert_eq!(done["outcome"], "ok", "{done}");
+    }
 }
 #[test]
 fn source_rejections_are_explicit_and_scientific_exports_keep_the_graph_with_rendering_loss() {

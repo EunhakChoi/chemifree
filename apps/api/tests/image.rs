@@ -67,9 +67,23 @@ async fn png_http_replay_geometry_and_explicit_transform_and_clipboard_refusals(
         edited["document"]["scene"]["objects"][1]["data_base64"],
         PNG
     );
-    let(status,failed)=post(&api,&path,json!({"request_id":"rotate","expected_revision":2,"commands":[{"op":"transform_selection","selection":{"objects":["s2"]},"pivot":{"x":0,"y":0},"transform":{"type":"rotate","degrees":0}}]})).await;
+    let(status,failed)=post(&api,&path,json!({"request_id":"rotate","expected_revision":2,"commands":[{"op":"transform_selection","selection":{"objects":["s2"]},"pivot":{"x":0,"y":0},"transform":{"type":"rotate","degrees":45}}]})).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(failed["reason"], "image_unsupported");
+    let (status, rotated) = post(&api, &path, json!({"request_id":"rotate-quarter","expected_revision":2,"commands":[{"op":"transform_selection","selection":{"objects":["s2"]},"pivot":{"x":0,"y":0},"transform":{"type":"rotate","degrees":90}}]})).await;
+    assert_eq!(status, StatusCode::OK, "{rotated}");
+    assert_eq!(
+        rotated["document"]["scene"]["objects"][1]["origin"],
+        json!({"x":-14.,"y":5.})
+    );
+    assert_eq!(
+        rotated["document"]["scene"]["objects"][1]["size_pt"],
+        json!({"x":8.,"y":7.})
+    );
+    assert_eq!(
+        rotated["document"]["scene"]["objects"][1]["orientation"],
+        json!({"quarter_turns":1,"reflected":false})
+    );
     let (_, copy) = post(
         &api,
         "/api/v1/operations",

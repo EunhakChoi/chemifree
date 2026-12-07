@@ -7,7 +7,8 @@ use chemifree_domain::document::{
     AtomId, FragmentDisplay, FragmentDisplayRun, MOLECULE_ID, PAGE_ID,
 };
 use chemifree_domain::image::{
-    Image, ImageSize, MAX_CURRENT_IMAGE_PIXELS, MAX_HISTORY_IMAGE_PIXELS, PngCache,
+    Image, ImageOrientation, ImageSize, MAX_CURRENT_IMAGE_PIXELS, MAX_HISTORY_IMAGE_PIXELS,
+    PngCache,
 };
 use chemifree_domain::scene::{
     Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight, Graphic,
@@ -18,8 +19,8 @@ use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
 use super::records::StoredPoint;
 use super::scene::{
     SceneState, StoredCaptionAlignment, StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle,
-    StoredCaptionWeight, StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredReference,
-    StoredReferenceTarget, StoredSelection, StoredShape,
+    StoredCaptionWeight, StoredFragmentDisplayRun, StoredFragmentDisplayState,
+    StoredImageOrientation, StoredReference, StoredReferenceTarget, StoredSelection, StoredShape,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -126,6 +127,10 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
                 x: image.size_pt.x(),
                 y: image.size_pt.y(),
             },
+            orientation: Some(StoredImageOrientation {
+                quarter_turns: image.orientation.quarter_turns,
+                reflected: image.orientation.reflected,
+            }),
         },
         SceneObject::Graphic(graphic) => SceneState::Graphic {
             line_width_pt: graphic.line_width_pt,
@@ -227,6 +232,7 @@ pub(super) fn read_scene_state(
             data_base64,
             origin,
             size_pt,
+            orientation,
         } => {
             if mime_type != "image/png" {
                 return Err("Only embedded image/png is supported".into());
@@ -237,12 +243,18 @@ pub(super) fn read_scene_state(
                     "Incoming unique PNG assets exceed the native pixel validation budget".into(),
                 );
             }
+            let orientation =
+                orientation.map_or(ImageOrientation::IDENTITY, |stored| ImageOrientation {
+                    quarter_turns: stored.quarter_turns,
+                    reflected: stored.reflected,
+                });
             SceneObject::Image(
                 Image::new(
                     asset,
                     point(origin.x, origin.y)?,
                     ImageSize::new(size_pt.x, size_pt.y).map_err(|e| e.to_string())?,
                 )
+                .and_then(|image| image.with_orientation(orientation))
                 .map_err(|e| e.to_string())?,
             )
         }

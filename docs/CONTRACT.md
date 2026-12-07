@@ -650,9 +650,9 @@ the PNG or its decoded metadata. API scene snapshots additionally return `id`,
 not trusted input fields. Since T3 R4a every image snapshot also carries
 `orientation: { quarter_turns, reflected }` (0–3 clockwise quarter turns; the PNG is
 first mirrored left-right when `reflected`, then turned, about the box centre;
-`origin` and `size_pt` stay the displayed axis-aligned box). Every image is the
-identity `{ quarter_turns: 0, reflected: false }` until quarter-turn rotation and
-reflection of images are enabled (T3 R4b); it is not an input field. HTTP and CLI entry points configure the same decoder.
+`origin` and `size_pt` stay the displayed axis-aligned box). A new image is the
+identity `{ quarter_turns: 0, reflected: false }`; only selection quarter turns and
+reflections change it (T3 R4b, below); it is not an input field. HTTP and CLI entry points configure the same decoder.
 
 Both sizes must be finite and positive. Origin and the opposite corner must be
 within inclusive ±100000 pt, so each size is at most 200000 pt. Pixel dimensions,
@@ -696,19 +696,29 @@ is bounded by trimming. Malformed command fields retain ordinary request diagnos
 
 Images support whole-object movement, group containment, sibling ordering,
 alignment/distribution, references, deletion, undo/redo, local save/reopen,
-recovery and save as copy through the existing document paths. Any selected
-image or image descendant makes rotation/reflection refuse the complete
-transaction as `image_unsupported`, including a zero-angle rotation. Scene
+recovery and save as copy through the existing document paths. Since T3 R4b a
+selection holding an image or image descendant can be rotated by any multiple of
+90 degrees (after normalization modulo 360) and reflected horizontally or
+vertically: the image's box maps like a rectangle's corners (new origin the
+componentwise minimum, width and height swapped exactly for an odd quarter turn)
+and its orientation composes with the transform in the dihedral group of the
+square, so the drawn pixels are the transformed drawing. Any other angle refuses
+the complete transaction as `image_unsupported`. A rotation equivalent to 0 is an
+unchanged transaction under the existing rule. Undo and redo restore box and
+orientation. Scene
 clipboard copying refuses an image-containing forest as
 `image_clipboard_unsupported`; graph clipboard selections retain their existing
 scene-selection refusal. Image Copy/Cut transport and image clipboard profiles
 are not added. External MOL/SDF, SMILES and bounded CDXML/CDX exports retain the
 graph and report omitted scene-object rendering under existing loss rules.
 
-Native document/draft v30 stores image states with `kind: "image"`,
-`mime_type`, `data_base64`, `origin` and `size_pt`. Pixel dimensions are derived
-when read. Versions 1–29 forbid image objects anywhere in current/undo/redo
-states, before retention; future v31 is refused untouched. Valid older files
+Native document/draft v31 stores image states with `kind: "image"`,
+`mime_type`, `data_base64`, `origin`, `size_pt` and a required `orientation`
+object `{ quarter_turns, reflected }` (T3 R4b). Pixel dimensions are derived
+when read. v30 stored images without `orientation` and is read with the identity;
+versions 1–30 forbid the `orientation` key, and versions 1–29 forbid image objects
+anywhere in current/undo/redo states, before retention; future v32 is refused
+untouched. Valid older files
 keep their existing graph, scene and history behavior, with exact original
 document/draft bytes archived before first replacement/recovery. The 64 MiB
 provider file limit and earlier strict graphic/style profiles remain in force.
@@ -719,8 +729,8 @@ nothing. Add requires an explicit physical rectangle and is bound to the
 captured document, revision and service generation. Geometry submission retains
 the captured image identity/source and rejects stale/no-op edits. Existing
 uncertain-outcome reconciliation applies without automatic replay into a new
-process. URLs, JPEG/GIF/SVG, raster replacement, crop, rotation/reflection,
-interactive resize handles, image clipboard transport, OCR and image-to-graph
+process. URLs, JPEG/GIF/SVG, raster replacement, crop, rotation by angles other than quarter turns,
+diagonal reflection, interactive resize handles, image clipboard transport, OCR and image-to-graph
 conversion remain unsupported. Focused Rust/web execution and mutations are
 recorded in the [P36k record](verification/p36k-embedded-image.md). Independent
 review of `eb40cfa` found that history replay could bypass image pixel limits;
@@ -1298,7 +1308,7 @@ Center alignment compares exact midpoint error before and after the actually rou
 
 ## Selection rotation and reflection (P32c)
 
-The bounded P32 delivery is complete. `document.transform_plan` takes `{ document_id, selection, pivot: { x, y }, transform, instance? }` and returns `{ snapshot, pivot, transform, scope, positions, graphics, drawing_stereo_may_change }`. `selection` and `instance` resolve exactly as in `document.selection_scope`: selected subtrees, explicit atoms and selected-bond endpoints form a deduplicated union; directed references and chemical connectivity add no targets. Targets must already exist; transaction-local `$N` references are not accepted here. The returned `transform` preserves the requested degree value. Positions are ordered by instance then atom and contain `{ instance, atom, before: { x, y }, after: { x, y } }`; graphics are ordered by ID and contain `{ object, shape, before: [point, point], after: [point, point] }`. Stationary targets remain in these arrays and in `scope`. The exact snapshot and checked coordinates are captured under one session lock. Preview changes no selection, geometry, revision, dirty state or history, and is not a commit token; repeat preview requests inspect the current state.
+The bounded P32 delivery is complete. `document.transform_plan` takes `{ document_id, selection, pivot: { x, y }, transform, instance? }` and returns `{ snapshot, pivot, transform, scope, positions, graphics, images, drawing_stereo_may_change }`. `selection` and `instance` resolve exactly as in `document.selection_scope`: selected subtrees, explicit atoms and selected-bond endpoints form a deduplicated union; directed references and chemical connectivity add no targets. Targets must already exist; transaction-local `$N` references are not accepted here. The returned `transform` preserves the requested degree value. Positions are ordered by instance then atom and contain `{ instance, atom, before: { x, y }, after: { x, y } }`; graphics are ordered by ID and contain `{ object, shape, before: [point, point], after: [point, point] }`; images (T3 R4b) follow, ordered by ID, as `{ object, before: { origin, size_pt, orientation }, after: { origin, size_pt, orientation } }`. Stationary targets remain in these arrays and in `scope`. The exact snapshot and checked coordinates are captured under one session lock. Preview changes no selection, geometry, revision, dirty state or history, and is not a commit token; repeat preview requests inspect the current state.
 
 Transforms are `{ type: "rotate", degrees }`, `{ type: "reflect_horizontal" }` and `{ type: "reflect_vertical" }`, with no other fields. The explicit pivot must be finite and within the ordinary ±100,000 pt scene coordinate limits. Page x grows right and y grows down: positive rotation is visually clockwise. Finite degrees normalize modulo 360. Zero/full-turn identities return original points, and quarter turns use endpoint sums rounded once without sine/cosine approximations. General rotations use ordinary floating-point trigonometry. Horizontal reflection mirrors across the pivot's horizontal line (`x'=x`, `y'=2*pivot.y-y`); vertical reflection mirrors across its vertical line (`x'=2*pivot.x-x`, `y'=y`). Diagonal or angled reflection is outside this bounded profile.
 

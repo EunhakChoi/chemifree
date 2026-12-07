@@ -1,4 +1,4 @@
-//! The version 30 shapes: document, history, scene objects, references, selection, groups and
+//! The version 31 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v30 scene/history: groups, styled/aligned captions, and Et display maps.
+/// Current v31 scene/history: groups, styled/aligned captions, and Et display maps.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -101,6 +101,8 @@ pub(super) enum SceneState {
         data_base64: String,
         origin: StoredPoint,
         size_pt: StoredPoint,
+        #[serde(default)]
+        orientation: Option<StoredImageOrientation>,
     },
     Graphic {
         shape: StoredShape,
@@ -108,6 +110,15 @@ pub(super) enum SceneState {
         #[serde(default)]
         line_width_pt: Option<f64>,
     },
+}
+
+/// An image's orientation (v31): clockwise quarter turns 0..=3 after an optional left-right
+/// mirror. v1–30 files have none and read as the identity.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredImageOrientation {
+    pub(super) quarter_turns: u8,
+    pub(super) reflected: bool,
 }
 
 #[derive(Deserialize, Serialize)]

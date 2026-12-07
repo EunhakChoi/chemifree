@@ -96,7 +96,8 @@ fn immutable_source_is_interned_and_geometry_edits_undo_redo_do_not_decode() {
     assert_eq!(decoder.calls.load(Ordering::Relaxed), 1);
 }
 #[test]
-fn group_move_reference_and_arrangement_retain_source_and_transform_refuses_whole_selection() {
+fn group_move_reference_and_arrangement_retain_source_and_off_quarter_transform_refuses_whole_selection()
+ {
     use chemifree_domain::scene::{AlignMode, ObjectArrangement};
     let decoder = decoder(1);
     let mut cache = PngCache::default();
@@ -146,6 +147,20 @@ fn group_move_reference_and_arrangement_retain_source_and_transform_refuses_whol
         SelectionTransform::Rotate { degrees: 90. },
         SelectionTransform::ReflectHorizontal,
         SelectionTransform::ReflectVertical,
+    ] {
+        let mut transformed = document.clone();
+        transformed
+            .apply(&[Command::TransformSelection {
+                selection: selection.clone(),
+                instance: None,
+                pivot: point(0., 0.),
+                transform,
+            }])
+            .unwrap();
+    }
+    for transform in [
+        SelectionTransform::Rotate { degrees: 45. },
+        SelectionTransform::Rotate { degrees: -30. },
     ] {
         assert_eq!(
             document

@@ -51,7 +51,7 @@ fn document_and_draft_require_underline_in_current_and_both_history_directions()
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-underline.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(template["format_version"], 30);
+    assert_eq!(template["format_version"], 31);
     for location in [
         "/document/settings",
         "/history/undo/0/settings/before",
@@ -112,7 +112,7 @@ fn old_headers_forbid_underline_even_in_history_and_future_31_is_untouched() {
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-underline.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    for version in [16, 17, 18, 19, 31] {
+    for version in [16, 17, 18, 19, 32] {
         for location in [
             "/document/settings",
             "/history/undo/0/settings/before",
@@ -156,8 +156,8 @@ fn old_headers_forbid_underline_even_in_history_and_future_31_is_untouched() {
                     repo.load(doc.id()).unwrap_err().to_string()
                 };
                 assert!(
-                    reason.contains(if version == 31 {
-                        "version 31"
+                    reason.contains(if version == 32 {
+                        "version 32"
                     } else {
                         "label_underline"
                     }),

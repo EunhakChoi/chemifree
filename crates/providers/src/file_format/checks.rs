@@ -15,6 +15,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         polygon: bool,
         spline: bool,
         images: bool,
+        orientation: bool,
     ) -> Result<(), String> {
         match value {
             serde_json::Value::Object(object) => {
@@ -22,6 +23,12 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
                     && object.get("kind").and_then(serde_json::Value::as_str) == Some("image")
                 {
                     return Err("Embedded images require native v30 and are forbidden in v1–29, including history.".into());
+                }
+                if object.get("kind").and_then(serde_json::Value::as_str) == Some("image")
+                    && (object.contains_key("orientation") != orientation
+                        || (orientation && !object["orientation"].is_object()))
+                {
+                    return Err("Image orientation is required as an object in v31 and forbidden in v1–30, including history.".into());
                 }
                 if !spline
                     && object.get("kind").and_then(serde_json::Value::as_str) == Some("graphic")
@@ -47,12 +54,28 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
                     }
                 }
                 for child in object.values() {
-                    visit(child, width_field, ellipse, polygon, spline, images)?;
+                    visit(
+                        child,
+                        width_field,
+                        ellipse,
+                        polygon,
+                        spline,
+                        images,
+                        orientation,
+                    )?;
                 }
             }
             serde_json::Value::Array(values) => {
                 for child in values {
-                    visit(child, width_field, ellipse, polygon, spline, images)?;
+                    visit(
+                        child,
+                        width_field,
+                        ellipse,
+                        polygon,
+                        spline,
+                        images,
+                        orientation,
+                    )?;
                 }
             }
             _ => {}
@@ -64,6 +87,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -71,13 +95,21 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         ),
         matches!(
             format,
-            Version::Current | Version::TwentyNine | Version::TwentyEight | Version::TwentySeven
+            Version::Current
+                | Version::Thirty
+                | Version::TwentyNine
+                | Version::TwentyEight
+                | Version::TwentySeven
         ),
         matches!(
             format,
-            Version::Current | Version::TwentyNine | Version::TwentyEight
+            Version::Current | Version::Thirty | Version::TwentyNine | Version::TwentyEight
         ),
-        matches!(format, Version::Current | Version::TwentyNine),
+        matches!(
+            format,
+            Version::Current | Version::Thirty | Version::TwentyNine
+        ),
+        matches!(format, Version::Current | Version::Thirty),
         format == Version::Current,
     )
 }
@@ -89,6 +121,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
     let current = matches!(
         format,
         Version::Current
+            | Version::Thirty
             | Version::TwentyNine
             | Version::TwentyEight
             | Version::TwentySeven
@@ -126,6 +159,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             != matches!(
                 format,
                 Version::Current
+                    | Version::Thirty
                     | Version::TwentyNine
                     | Version::TwentyEight
                     | Version::TwentySeven
@@ -146,6 +180,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
         let rich = matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -185,6 +220,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             != matches!(
                 format,
                 Version::Current
+                    | Version::Thirty
                     | Version::TwentyNine
                     | Version::TwentyEight
                     | Version::TwentySeven
@@ -218,6 +254,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
     let current = matches!(
         format,
         Version::Current
+            | Version::Thirty
             | Version::TwentyNine
             | Version::TwentyEight
             | Version::TwentySeven
@@ -235,11 +272,12 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         if settings.get("label_weight").is_some() != current
             || (current && !matches!(settings["label_weight"].as_str(), Some("normal" | "bold")))
         {
-            return Err("label_weight is required as normal or bold in v18–30 and forbidden in v1–17, including history.".into());
+            return Err("label_weight is required as normal or bold in v18–31 and forbidden in v1–17, including history.".into());
         }
         let styled = matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -255,11 +293,12 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         if settings.get("label_style").is_some() != styled
             || (styled && !matches!(settings["label_style"].as_str(), Some("normal" | "italic")))
         {
-            return Err("label_style is required as normal or italic in v19–30 and forbidden in v1–18, including history.".into());
+            return Err("label_style is required as normal or italic in v19–31 and forbidden in v1–18, including history.".into());
         }
         let underlined = matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -274,11 +313,12 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         if settings.get("label_underline").is_some() != underlined
             || (underlined && !settings["label_underline"].is_boolean())
         {
-            return Err("label_underline is required as a boolean in v20–30 and forbidden in v1–19, including history.".into());
+            return Err("label_underline is required as a boolean in v20–31 and forbidden in v1–19, including history.".into());
         }
         let outlined = matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -292,11 +332,12 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         if settings.get("label_outline").is_some() != outlined
             || (outlined && !settings["label_outline"].is_boolean())
         {
-            return Err("label_outline is required as a boolean in v21–30 and forbidden in v1–20, including history.".into());
+            return Err("label_outline is required as a boolean in v21–31 and forbidden in v1–20, including history.".into());
         }
         let shadowed = matches!(
             format,
             Version::Current
+                | Version::Thirty
                 | Version::TwentyNine
                 | Version::TwentyEight
                 | Version::TwentySeven
@@ -309,7 +350,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         if settings.get("label_shadow").is_some() != shadowed
             || (shadowed && !settings["label_shadow"].is_boolean())
         {
-            return Err("label_shadow is required as a boolean in v22–30 and forbidden in v1–21, including history.".into());
+            return Err("label_shadow is required as a boolean in v22–31 and forbidden in v1–21, including history.".into());
         }
         Ok(())
     };
@@ -410,6 +451,7 @@ pub(super) fn refuse_earlier_captions(
     if matches!(
         format,
         Version::Current
+            | Version::Thirty
             | Version::TwentyNine
             | Version::TwentyEight
             | Version::TwentySeven
