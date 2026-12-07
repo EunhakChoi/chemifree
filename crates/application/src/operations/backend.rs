@@ -16,6 +16,9 @@ pub(super) enum Backend {
     /// The bounded SVG drawing: export only. It has no codec of its own, but it is served only
     /// by an application with a format codec connected.
     Svg,
+    /// The PNG picture of the SVG drawing: export only. Like SVG it is served only by an
+    /// application with a format codec connected; the export itself checks the rasterizer.
+    Png,
     /// The format names a provider that is not connected.
     NotConnected(&'static str),
 }
@@ -44,11 +47,13 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             Some("mol" | "sdf" | "mol-v2000" | "mol-v3000") => {
                 (Backend::Ct, "MOL/SDF", self.ctfile_codec.is_some())
             }
-            // SVG has no provider of its own, so it has no `connected` check. Document import and
-            // export are executable only when a format codec is attached (see `with_format_text`).
-            // Under preserve-semantics, a bare `Application::new` refuses both as not_running
-            // before this call; legacy-observed refuses them earlier as profile_unavailable.
+            // SVG and PNG have no codec of their own, so they have no `connected` check. Document
+            // import and export are executable only when a format codec is attached (see
+            // `with_format_text`). Under preserve-semantics, a bare `Application::new` refuses both
+            // as not_running before this call; legacy-observed refuses them earlier as
+            // profile_unavailable.
             Some("svg") => return Backend::Svg,
+            Some("png") => return Backend::Png,
             _ if self.ctfile_codec.is_none() && self.interchange_codec.is_some() => {
                 return Backend::Interchange;
             }

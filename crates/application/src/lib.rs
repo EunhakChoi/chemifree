@@ -50,6 +50,7 @@ mod preferences;
 pub mod prepared_f32;
 pub mod prepared_xlogp;
 mod properties;
+pub mod raster;
 mod repository;
 mod scene_clipboard;
 pub mod smiles;
@@ -174,6 +175,8 @@ pub struct Application<C, R> {
     interchange_generation: Option<[u8; 16]>,
     ctfile_codec: Option<Arc<dyn ctfile::CtCodec>>,
     smiles_codec: Option<Arc<dyn smiles::SmilesCodec>>,
+    /// The rasterizer behind `document.export` with format `png`; none unless connected.
+    rasterizer: Option<Arc<dyn raster::Rasterizer>>,
     inchi_provider: Option<Arc<dyn inchi::InchiProvider>>,
     inchi_provider_error: Option<inchi::InchiError>,
     /// The labeler behind `chem.cip`; the built-in one unless replaced.
@@ -261,6 +264,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 getrandom::fill(&mut generation).ok().map(|()| generation)
             },
             smiles_codec: None,
+            rasterizer: None,
             inchi_provider: None,
             inchi_provider_error: None,
             cip_labeler: Arc::new(cip::BuiltinCip),
@@ -308,6 +312,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 .as_ref()
                 .map(|codec| codec.binary_input_limit()),
             smiles: self.smiles_codec.as_ref().map(|codec| codec.limits()),
+            raster: self.rasterizer.is_some(),
         });
         Self {
             format_text,
@@ -383,6 +388,17 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
     ) -> Self {
         Self {
             interchange_codec: Some(Arc::new(codec)),
+            ..self
+        }
+        .with_format_text()
+    }
+
+    /// Connects the PNG rasterizer behind `document.export` with `format: "png"`. PNG is listed
+    /// beside SVG, so it is executable only with a format codec connected too.
+    #[must_use]
+    pub fn with_rasterizer(self, rasterizer: impl raster::Rasterizer + 'static) -> Self {
+        Self {
+            rasterizer: Some(Arc::new(rasterizer)),
             ..self
         }
         .with_format_text()

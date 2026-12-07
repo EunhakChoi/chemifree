@@ -1,0 +1,94 @@
+{
+  "id": "png-export-drawing",
+  "title": "A carbon chain ending in an oxygen exports as a PNG picture at 144 dpi on white, with the pixel size of its drawing and exactly the loss of its SVG drawing",
+  "requirements": [
+    "RENDER-01"
+  ],
+  "axis": "scene",
+  "kind": "accept",
+  "steps": [
+    {
+      "call": "create",
+      "bind": "d"
+    },
+    {
+      "call": "transact",
+      "document": "d",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 26,
+            "y": -15
+          },
+          "bond_to": {
+            "atom": "$0",
+            "order": "single"
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "O",
+          "position": {
+            "x": 52,
+            "y": 0
+          },
+          "bond_to": {
+            "atom": "$1",
+            "order": "single"
+          }
+        }
+      ],
+      "expect": {
+        "document": {
+          "revision": 1
+        }
+      }
+    },
+    {
+      "call": "operation",
+      "document": "d",
+      "request": {
+        "contract": 1,
+        "request_id": "png-drawing",
+        "profile": "preserve-semantics",
+        "operation": "document.export",
+        "parameters": {
+          "format": "png",
+          "dpi": 144,
+          "background": "white"
+        }
+      },
+      "expect": {
+        "outcome": "partial",
+        "model_id": "chemifree-png-1",
+        "result": {
+          "media_type": "image/png",
+          "width_px": 133,
+          "height_px": 65,
+          "dpi": 144,
+          "background": "white",
+          "font_bundle": "chemifree-raster-fonts-1"
+        },
+        "loss_report": [
+          {
+            "feature": "chemical_graph",
+            "source_path": "document",
+            "disposition": "dropped",
+            "semantic_impact": "chemistry"
+          }
+        ]
+      }
+    }
+  ]
+}

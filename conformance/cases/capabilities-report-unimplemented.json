@@ -21,7 +21,7 @@
             {
               "id": "format_conversion",
               "status": "available",
-              "label": "MOL/SDF, CDXML, CDX, SMILES and SVG subsets"
+              "label": "MOL/SDF, CDXML, CDX, SMILES, SVG and PNG subsets"
             },
             {
               "id": "local_model_loading",

@@ -2,6 +2,7 @@
 //! The optional native InChI adapter requires an explicit checked library registration.
 //! User documents and preferences are local JSON files;
 //! explicitly selected external data is checked through an application-owned registry.
+//! The PNG rasterizer draws with bundled fonts only (raster.rs).
 
 pub mod cdx;
 pub mod cdxml;
@@ -14,6 +15,7 @@ pub mod interchange_codec;
 mod opaque_policy;
 pub mod png_image;
 mod preference_store;
+pub mod raster;
 mod server_lock;
 mod smiles;
 

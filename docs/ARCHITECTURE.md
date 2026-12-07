@@ -48,6 +48,7 @@ threads and the random source (`getrandom`).
 | `DataSource` | application | `DirectoryDataSource` |
 | `CipLabeler` | application | `BuiltinCip` (in application; the port exists so a host can replace it) |
 | `PngDecoder` | domain | `EmbeddedPngDecoder` |
+| `Rasterizer` | application | `ResvgRasterizer` (resvg over the SVG export, bundled fonts only; P39) |
 | `Interrupt` | domain | Deadline and cancel flags supplied by application |
 
 ## One operation surface
@@ -135,6 +136,8 @@ where the browser measures text. Each new kind of drawn object would have to be 
 twice and compared.
 
 **Status (2026-12-08):** P38 is done with documented limits (docs/verification/p38-completion.md): steps 1 and 3 below are delivered for scene graphics, images and the label marks and plain Et display; the font engine (P38b3) and general vector output have no open owning row; clip and layers moved to P36.
+
+**PNG (P39 S1, 2026-12-08):** the PNG export rasterizes the SVG the export already writes, through the application's `Rasterizer` port (`crates/application/src/raster.rs`), implemented in providers with resvg and four bundled OFL fonts; no second painter and no system fonts.
 
 **Plan (track T3, started 2026-12-07; order approved by the user):** the Rust layout
 becomes the single source for new object kinds. Text-bearing atom, bond and label geometry

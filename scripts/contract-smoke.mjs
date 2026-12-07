@@ -1773,6 +1773,30 @@ try {
       const svgImported = await both((id) => request('op-svg-import', 'document.import', {
         document_id: id, expected_revision: 1, format: 'svg', source: svgAccepted.result.content }))
       assert.deepEqual([svgImported.outcome, svgImported.diagnostics[0].code], ['error', 'unsupported_format'])
+      // PNG picture export (P39): the same drawing rasterized with the bundled fonts. For this drawing the labels are
+      // plain sans-serif at weights 400 and 500, both bundled, so the PNG reports the SVG losses unchanged. both()
+      // compares the whole replies, PNG bytes included.
+      const pngParameters = { format: 'png', dpi: 144, background: 'white' }
+      const pngRefused = await both((id) => request('op-png-refused', 'document.export', { ...pngParameters, document_id: id }))
+      assert.deepEqual([pngRefused.outcome, pngRefused.diagnostics[0].code], ['error', 'loss_consent_required'])
+      assert.deepEqual(pngRefused.diagnostics[0].details.features, ['label_typography'], JSON.stringify(pngRefused.diagnostics[0].details))
+      const pngAccepted = await both((id) => request('op-png-accepted', 'document.export', {
+        ...pngParameters, document_id: id, accepted_losses: pngRefused.diagnostics[0].details.loss_digest }))
+      assert.deepEqual(
+        [pngAccepted.outcome, pngAccepted.model_id, pngAccepted.result.media_type, pngAccepted.result.background,
+          pngAccepted.result.dpi, pngAccepted.result.font_bundle],
+        ['partial', 'chemifree-png-1', 'image/png', 'white', 144, 'chemifree-raster-fonts-1'])
+      assert.deepEqual(pngAccepted.loss_report, svgAccepted.loss_report, 'the PNG reports the SVG losses unchanged: same codes, paths and consent')
+      const png = Buffer.from(pngAccepted.result.content, 'base64')
+      assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+      assert.deepEqual(
+        [png.readUInt32BE(16), png.readUInt32BE(20)],
+        [Math.ceil(svgAccepted.result.view_box.width * 144 / 72), Math.ceil(svgAccepted.result.view_box.height * 144 / 72)])
+      assert.deepEqual([pngAccepted.result.width_px, pngAccepted.result.height_px], [png.readUInt32BE(16), png.readUInt32BE(20)])
+      const pngImported = await both((id) => request('op-png-import', 'document.import', {
+        document_id: id, expected_revision: 1, format: 'png', source: pngAccepted.result.content }))
+      assert.deepEqual([pngImported.outcome, pngImported.diagnostics[0].code], ['error', 'unsupported_format'])
+      // The PNG exports are read-only too: the SVG and PNG exports and the refused imports change neither graph nor history.
       const svgAfter = await both((id) => request('op-svg-after', 'document.snapshot', { document_id: id }))
       assert.deepEqual(svgAfter.result, svgBefore.result, 'the exports and the refused import change neither graph nor history')
       httpDoc = outerHttp

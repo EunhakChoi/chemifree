@@ -13,6 +13,7 @@ use super::interchange::{
     InterchangeExportResult, InterchangeMapping, InterchangePreviewResult, InterchangeReadResult,
 };
 use super::layout::LayoutResult;
+use super::png::PngExportResult;
 use super::render_scene::RenderSceneResult;
 use super::scene_clipboard::{ClipboardSceneCopyResult, ClipboardScenePasteResult};
 use super::selection_scope::SelectionScopeResult;
@@ -186,6 +187,9 @@ pub enum OperationResult {
     SmilesExport(Box<SmilesExportResult>),
     /// `document.export` with `format: "svg"`: a bounded SVG drawing and its document snapshot.
     SvgExport(Box<SvgExportResult>),
+    /// `document.export` with `format: "png"`: the SVG drawing rasterized as a PNG, and its
+    /// document snapshot.
+    PngExport(Box<PngExportResult>),
     /// `chem.validate`: inspection and the exact document snapshot it used.
     Valence(Box<ValenceResult>),
     /// `chem.properties` over one immutable document snapshot.

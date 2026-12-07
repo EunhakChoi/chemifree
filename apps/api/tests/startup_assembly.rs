@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 /// Past the one-hour age at which the stores prune an abandoned temporary.
 const STALE_AGE: Duration = Duration::from_secs(2 * 60 * 60);
 /// The `format_conversion` label with every codec attached.
-const ALL_CODECS_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES and SVG subsets";
+const ALL_CODECS_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES, SVG and PNG subsets";
 /// The stderr line for a partial optional InChI registration.
 const INCHI_REFUSAL: &str = "Optional InChI provider unavailable (inchi_registration_invalid): Optional InChI registration requires --inchi-library, --inchi-version (1.07.5), and --inchi-sha256 together.";
 
