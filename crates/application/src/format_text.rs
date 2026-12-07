@@ -38,6 +38,8 @@ pub(crate) struct Connected {
     /// The most bytes of CDX the interchange codec accepts.
     pub interchange_binary_limit: Option<usize>,
     pub smiles: Option<SmilesLimits>,
+    /// Whether a PNG rasterizer is connected. PNG is listed beside SVG, never without a codec.
+    pub raster: bool,
 }
 
 /// The wording for the `format_conversion` capability and the `document.import` and
@@ -52,7 +54,8 @@ pub(crate) struct FormatText {
 
 impl FormatText {
     /// `None` when no format codec is connected: the static wording then applies. The bounded
-    /// SVG drawing needs no codec of its own, but it is listed only beside one.
+    /// SVG drawing and its PNG picture need no codec of their own, but they are listed only
+    /// beside one.
     pub(crate) fn new(connected: Connected) -> Option<Self> {
         let mut names = Vec::new();
         let mut read_write = Vec::new();
@@ -96,11 +99,16 @@ impl FormatText {
             "Read and write {} with explicit losses.",
             list(&read_write)
         )];
-        // Added after the codec check, so SVG alone never replaces the static wording. A codec
-        // name always precedes it, so the label is plural.
+        // Added after the codec check, so SVG and PNG alone never replace the static wording. A
+        // codec name always precedes it, so the label is plural.
         names.push("SVG".to_owned());
         export.push("a bounded SVG drawing of atoms, bonds, scene graphics, PNG images and captions in a bounded character set (format svg, export only) with accepted_losses consent needed only for the losses that require it".to_owned());
         sentences.push("Write a bounded SVG drawing of atoms, bonds, scene graphics, PNG images and captions in a bounded character set (export only) with accepted_losses consent needed only for the losses that require it.".to_owned());
+        if connected.raster {
+            names.push("PNG".to_owned());
+            export.push("a PNG picture of that drawing rasterized with bundled fonts (format png, export only, base64 over JSON, 72 to 600 dpi) with the same accepted_losses consent and its own font losses".to_owned());
+            sentences.push("Write a PNG picture of the same drawing rasterized with bundled fonts (export only, base64 over JSON) under the same consent rule.".to_owned());
+        }
         sentences.push(format!(
             "{}; other formats are unsupported.",
             refused.join("; ")

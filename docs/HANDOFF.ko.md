@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P39 S1: PNG 내보내기 (HTTP·CLI)
+
+사용자 결정(2026-12-08, 조언자 불일치를 사용자가 정함): 래스터화는 resvg 0.50으로 지금의 SVG 내보내기를 그대로 그린다(Opus 의견). 글꼴은 서비스에 함께 넣는다. sans-serif는 Geist Regular·Medium(웹이 쓰고 글자 표를 잰 글꼴), serif·monospace는 Liberation Serif·Mono Regular이고 모두 OFL-1.1이다. 시스템 글꼴은 쓰지 않는다. 구성: 애플리케이션 포트 `Rasterizer`(`crates/application/src/raster.rs`), providers 구현 `ResvgRasterizer`(`crates/providers/src/raster.rs`, `include_bytes!` 글꼴 네 개, `data:`가 아닌 이미지 href는 아무것도 그리지 않고 파일을 읽지 않음), host 연결, 연산 `crates/application/src/operations/png.rs`·`png_losses.rs`, 그린 글자 목록 `svg/text_runs.rs`. resvg의 `raster-images` 기능을 켜서 문서의 PNG 이미지도 그린다(gif·image-webp·zune-jpeg가 딸려 옴, MIT/Apache). 매개변수는 dpi 72–600(기본 96)과 background transparent·white다. 한 변 16,384px나 면적 67,108,864px를 넘으면 할당 전에 `png_too_large`, 빈 그림은 `png_empty_drawing`이다. 응답 전체는 8 MiB(MCP 응답 한도) 안이어야 하고 넘으면 `png_too_large`, 래스터화기가 없으면 `unsupported`(`png_rasterizer_unavailable`)다. 손실은 같은 스냅샷의 SVG 손실 + `raster_font_substituted`(동의 불필요; 없는 굵기·기울임, 글자별 대체 글꼴) + `raster_glyph_missing`(동의 필요)이고, digest는 PNG 바이트를 포함한다. MCP 내보내기 도구가 png·dpi·background를 받는다. 모델 `chemifree-png-1`, 글꼴 묶음 `chemifree-raster-fonts-1`. 시험: `crates/providers/tests/raster_png.rs`(픽셀·IHDR·배경·이미지·글꼴 선택·대체·고정 checksum), `crates/application/tests/png_export.rs`, conformance `png-export-drawing`·`png-export-refused`(127개), contract-smoke의 HTTP=CLI PNG 왕복. 한계: 고정 checksum은 resvg 0.50·tiny-skia 0.12·x86_64에 묶이고, 최대 크기에서 268 MB 픽셀 버퍼를 요청 스레드에서 쓰며 시간 제한·취소는 없다. 다음: P39 S2(웹 내려받기, 클립보드 이미지 복사).
+
 ## P38 마감 기록 (T3)
 
 P38(공통 장면 renderer와 SVG export)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-08, P82 S6 선례의 기록 PR). 납품 PR은 #225·#226·#232·#244·#247과 T3의 #305–#310이다. 마지막 코드 납품은 #310(병합 `64d3749e`, main CI 47864516406 성공)이다. 근거와 한계는 `docs/verification/p38-completion.md`에 있다. 읽은 방식은 이렇다. '공통 renderer'는 Rust 배치(`render.scene`)가 그래픽·이미지를 SVG와 웹에 함께 그리는 것이고, 글자 기하는 TS에 두고 parity로 묶는다. 'transform'은 선택 변환과 이미지 방향이다. 'clip·레이어'는 P36으로 넘겼다(조언자 일치). glyph·Unicode 대조는 글꼴 엔진(P38b3)이 필요해 하지 않았다. 추적 변경: CODEC-06.rest·RENDER-01.rest·STYLE-01.rest의 후속에서 P38을 빼고, 글꼴 엔진과 일반 벡터 출력은 맡는 열린 행이 없다고 적었다. RENDER-01.svg-export 요약도 T3 납품을 반영했다. 요구사항 상태는 바뀌지 않는다. M1 설명과 T3 트랙 설명도 고쳤다. 다음: PNG(P39). 시작할 때 Opus·Sonnet이 래스터화 crate(예: resvg/tiny-skia)를 라이선스·크기·글꼴 처리로 비교하고, 일치하면 진행한다(사용자 결정).
@@ -1314,7 +1318,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 125개(passed 125: accept 91·reject 34, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 127개(passed 127: accept 92·reject 35, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 

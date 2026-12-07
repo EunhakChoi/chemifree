@@ -30,6 +30,8 @@ mod layout;
 mod layout_apply;
 mod molfile;
 mod molfile_layout;
+mod png;
+mod png_losses;
 mod render_scene;
 mod reply;
 mod scene_clipboard;

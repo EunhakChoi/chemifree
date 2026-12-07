@@ -419,7 +419,7 @@ fn object_id(object: &SceneObjectView) -> &str {
 /// The IDs bracketed in ascending ID order (`[a1, a4]`), or `None` when there are none. An ID is a
 /// kind's prefix and a serial with no leading zeros, so of two IDs of one kind the shorter one has
 /// the smaller serial; the text only breaks ties between equal lengths.
-fn id_list(mut ids: Vec<&str>) -> Option<String> {
+pub(crate) fn id_list(mut ids: Vec<&str>) -> Option<String> {
     if ids.is_empty() {
         return None;
     }

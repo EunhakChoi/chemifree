@@ -11,6 +11,7 @@ use std::path::Path;
 use chemifree_application::Application;
 use chemifree_providers::interchange_codec::LocalInterchangeCodec;
 use chemifree_providers::png_image::EmbeddedPngDecoder;
+use chemifree_providers::raster::ResvgRasterizer;
 use chemifree_providers::{
     FileDocumentRepository, FilePreferenceStore, LocalCapabilities, OpenSmilesCodec, V2000Codec,
     configure_selected_registry,
@@ -55,10 +56,10 @@ impl LocalStores {
     }
 }
 
-/// Connects the embedded PNG decoder, the interchange codec, the CTfile codec, the SMILES codec
-/// and the file preferences in `stores`. It performs no I/O and prunes nothing. It sets no
-/// user-selected DATA registry, no optional InChI provider, no compute limits and no concurrency
-/// limit; a caller adds those with the `Application` builders.
+/// Connects the embedded PNG decoder, the interchange codec, the CTfile codec, the SMILES codec,
+/// the PNG rasterizer with its bundled fonts and the file preferences in `stores`. It performs no
+/// I/O and prunes nothing. It sets no user-selected DATA registry, no optional InChI provider, no
+/// compute limits and no concurrency limit; a caller adds those with the `Application` builders.
 #[must_use]
 pub fn local_application(stores: LocalStores) -> LocalApplication {
     Application::new(LocalCapabilities, stores.documents)
@@ -66,6 +67,7 @@ pub fn local_application(stores: LocalStores) -> LocalApplication {
         .with_interchange_codec(LocalInterchangeCodec)
         .with_ctfile_codec(V2000Codec)
         .with_smiles_codec(OpenSmilesCodec)
+        .with_rasterizer(ResvgRasterizer::new())
         .with_preferences(stores.preferences)
 }
 
@@ -95,8 +97,9 @@ mod tests {
 
     /// Two hours: older than the hour after which the stores prune an abandoned temporary.
     const STALE_AGE: Duration = Duration::from_secs(2 * 60 * 60);
-    /// The `format_conversion` label with every codec that `local_application` attaches.
-    const ALL_CODECS_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES and SVG subsets";
+    /// The `format_conversion` label with every codec and the PNG rasterizer that
+    /// `local_application` attaches.
+    const ALL_CODECS_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES, SVG and PNG subsets";
     /// The largest `time_limit_ms` that the default compute limits accept.
     const DEFAULT_MAX_TIME_MS: u64 = 8_000;
 

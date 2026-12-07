@@ -238,12 +238,12 @@ pub struct ChemPropertiesArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentExportArgs {
-    /// The format, required: `smiles`, `svg`, `cdxml`, `cdx`, `mol`, `sdf`, `mol-v2000` or `mol-v3000`. The last two
-    /// are MOL in the named dialect. For `cdx`, `result.content` is the binary file in canonical base64; the other
-    /// formats are text.
+    /// The format, required: `smiles`, `svg`, `png`, `cdxml`, `cdx`, `mol`, `sdf`, `mol-v2000` or `mol-v3000`. The last
+    /// two are MOL in the named dialect. For `cdx` and `png`, `result.content` is the binary file in canonical base64;
+    /// the other formats are text.
     pub format: String,
-    /// The document to export, required for `smiles`, `svg`, `cdxml` and `cdx`. The CDXML and CDX exports take a
-    /// document only; the rich-tree form, with `document` and `original`, is not exposed.
+    /// The document to export, required for `smiles`, `svg`, `png`, `cdxml` and `cdx`. The CDXML and CDX exports
+    /// take a document only; the rich-tree form, with `document` and `original`, is not exposed.
     pub document_id: Option<String>,
     /// The documents to write, for `mol`, `sdf`, `mol-v2000` and `mol-v3000`: each an object with `document_id` and
     /// optionally `fields`, as docs/CONTRACT.md describes them under MOL and SDF. It is sent as given.
@@ -255,6 +255,11 @@ pub struct DocumentExportArgs {
     pub ctab: Option<String>,
     /// The `loss_digest` of an earlier refusal, which accepts the losses that the refusal showed.
     pub accepted_losses: Option<String>,
+    /// The resolution of a `png` export in dots per inch: a number from 72 to 600. Omitted, the server's default of
+    /// 96 applies. Other formats refuse this field.
+    pub dpi: Option<f64>,
+    /// The background of a `png` export: `transparent` (the default) or `white`. Other formats refuse this field.
+    pub background: Option<String>,
     /// The time limit of a `smiles` export in milliseconds: an integer, where 0 is always exceeded and returns a
     /// `time_limit` error. Omitted, the server's default of 5000 applies; above the server's maximum of 8000 the
     /// call is refused. Other formats refuse this field.
@@ -412,6 +417,8 @@ fn export_call(args: DocumentExportArgs) -> OperationCall {
             ("style", args.style.map(Value::from)),
             ("ctab", args.ctab.map(Value::from)),
             ("accepted_losses", args.accepted_losses.map(Value::from)),
+            ("dpi", args.dpi.map(Value::from)),
+            ("background", args.background.map(Value::from)),
             ("time_limit_ms", args.time_limit_ms.map(Value::from)),
         ]),
         request_id: args.request_id,
@@ -509,7 +516,7 @@ impl ChemifreeServer {
     }
 
     #[tool(
-        description = "Export a document of the running Chemifree server (operation document.export), in these bounded formats: SMILES (format smiles, with style recorded or canonical), SVG (svg), CDXML or CDX (cdxml, cdx) for the document named by document_id, or MOL or SDF (mol, sdf, mol-v2000, mol-v3000) from records. result.content holds the export as text, except for cdx: there it is the binary .cdx file in canonical base64 (standard alphabet, padded), so decode it to bytes before writing a .cdx file. Read-only: nothing is saved or changed, and the export describes the current snapshot, which includes unsaved edits. Losses that need consent come back as an error reply with a loss_digest and no content; call again with the same arguments and accepted_losses set to that digest.",
+        description = "Export a document of the running Chemifree server (operation document.export), in these bounded formats: SMILES (format smiles, with style recorded or canonical), SVG (svg), a PNG picture of that drawing (png, with optional dpi and background), CDXML or CDX (cdxml, cdx) for the document named by document_id, or MOL or SDF (mol, sdf, mol-v2000, mol-v3000) from records. result.content holds the export as text, except for cdx and png: there it is the binary .cdx or .png file in canonical base64 (standard alphabet, padded), so decode it to bytes before writing the file. Read-only: nothing is saved or changed, and the export describes the current snapshot, which includes unsaved edits. Losses that need consent come back as an error reply with a loss_digest and no content; call again with the same arguments and accepted_losses set to that digest.",
         annotations(read_only_hint = true, destructive_hint = false)
     )]
     pub async fn chemifree_document_export(

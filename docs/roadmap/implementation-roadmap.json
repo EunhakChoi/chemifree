@@ -1629,7 +1629,7 @@
    "acceptance": "크기·투명도·font fallback·선명도·빈 문서·큰 이미지 한도를 검사한다. 벡터 결과와 raster 결과의 비교 기준을 구분한다.",
    "kind": "core",
    "id": "P39",
-   "status": "planned",
+   "status": "in_progress",
    "layers": [
     "presentation",
     "logic",
@@ -1637,7 +1637,8 @@
    ],
    "depends_on": [
     "P38"
-   ]
+   ],
+   "note": "S1(2026-12-08, 사용자 결정: resvg로 SVG를 래스터화, Geist + Liberation Serif/Mono OFL-1.1 글꼴을 서비스에 포함): document.export format png를 HTTP·CLI에 냈다. SVG 내보내기를 그대로 래스터화하고(두 번째 painter 없음), 시스템 글꼴은 쓰지 않는다. dpi 72–600(기본 96), 배경 transparent·white, 한 변 16,384px·면적 67,108,864px 초과와 빈 그림은 할당 전에 거절, 응답 전체 8 MiB 한도. 손실은 SVG 손실 + raster_font_substituted(동의 불필요) + raster_glyph_missing(동의 필요). 모델 chemifree-png-1, 글꼴 묶음 chemifree-raster-fonts-1. 남은 것: 웹 내려받기, 클립보드 이미지 복사, crop, 다른 raster 형식."
   },
   {
    "phase": "editor",

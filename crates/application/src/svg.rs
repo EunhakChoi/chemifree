@@ -9,6 +9,8 @@
 //! which the parity fixture compares with the web code. `render.scene` returns it, with its view
 //! box, through `layout_and_view_box`.
 //!
+//! `text_runs` lists the drawn text for the PNG export's font checks (P39 S1).
+//!
 //! An Et display labelled `Et` under labels in plain type is drawn as the canvas draws it (T3 R3b,
 //! `draws_abbreviation`). Not drawn: every other abbreviation display, fragment displays, captions
 //! outside the drawn character set, caption underlines (`caption.rs`), groups, stereo perception
@@ -23,6 +25,7 @@ mod geometry;
 mod label;
 mod losses;
 mod scene;
+mod text_runs;
 mod writer;
 
 use std::borrow::Cow;
@@ -35,8 +38,9 @@ use crate::{AbbreviationView, BondView, DocumentView, SceneObjectView};
 pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
 pub use label::{AtomLabel, ChunkAnchor, LabelDot, LabelMark, LabelRun, MarkRole};
-pub(crate) use losses::{layout_gaps, svg_losses};
+pub(crate) use losses::{id_list, layout_gaps, svg_losses};
 pub use scene::{GraphicMark, ObjectLayout};
+pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
 pub const SVG_MODEL: &str = "chemifree-svg-6";
@@ -366,9 +370,19 @@ pub fn layout_and_view_box(view: &DocumentView) -> (DrawingLayout, ViewBox) {
 pub fn render_drawing(view: &DocumentView) -> SvgDrawing {
     let (layout, view_box) = layout_and_view_box(view);
     SvgDrawing {
-        content: writer::document(view, &layout, view_box),
+        content: write_document(view, &layout, view_box),
         view_box,
     }
+}
+
+/// The SVG text of `view`, drawn from `layout` and `view_box` as `layout_and_view_box` returned
+/// them for the same `view`. A caller that needs the layout as well draws it once this way.
+pub(crate) fn write_document(
+    view: &DocumentView,
+    layout: &DrawingLayout,
+    view_box: ViewBox,
+) -> String {
+    writer::document(view, layout, view_box)
 }
 
 /// The view box of a drawing (`viewBox`): the union of every drawn atom's point grown by the reach

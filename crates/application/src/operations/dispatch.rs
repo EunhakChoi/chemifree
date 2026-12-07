@@ -20,6 +20,7 @@ use super::clipboard::{CopyParameters, PasteParameters};
 use super::inchi::InchiParameters;
 use super::layout::LayoutParameters;
 use super::molfile::{CtExportParameters, CtImportParameters, ct_format_alias};
+use super::png::PngExportParameters;
 use super::render_scene::RenderSceneParameters;
 use super::reply::{
     ClosedResult, Diagnostic, DocumentResult, FoldedHydrogen, IdentityComparison, IdentityResult,
@@ -536,6 +537,11 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     "SVG is written by document.export only; it cannot be imported.",
                     Map::new(),
                 )),
+                Backend::Png => known.invalid(diagnostic(
+                    "unsupported_format",
+                    "PNG is written by document.export only; it cannot be imported.",
+                    Map::new(),
+                )),
                 Backend::NotConnected(provider) => known.invalid(not_connected(provider)),
             },
             Op::DocumentExport => match self.format_backend(&parameters_value) {
@@ -556,6 +562,10 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 }
                 Backend::Svg => match parameters::<SvgExportParameters>(parameters_value) {
                     Ok(p) => self.svg_export(known, p),
+                    Err(invalid) => known.invalid(invalid),
+                },
+                Backend::Png => match parameters::<PngExportParameters>(parameters_value) {
+                    Ok(p) => self.png_export(known, p),
                     Err(invalid) => known.invalid(invalid),
                 },
                 Backend::NotConnected(provider) => known.invalid(not_connected(provider)),
