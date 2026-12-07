@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## 추적 연산 이름 분리 (P82 뒤 정리)
+
+`docs/traceability/requirements.json`의 `operations`는 명세 operations.json의 이름만 담는다고 정의돼 있는데, #115부터 Chemifree에만 있는 연산 이름 8개(chem.stereo, chem.cip, document.clipboard_* 4개, document.template_replace·_plan)가 들어가 명세 비교(`CHEMIFREE_SPEC_DIR`)가 9건 실패했다(CI는 명세 없이 돌아 드러나지 않았음). 독립 조언자 둘(Opus, Sonnet)의 일치 의견대로 이 이름들을 새 선택 필드 `catalog_operations`로 옮기고, 검사가 명세 없이도 그 이름을 `crates/domain/src/operation.rs`의 연산 ID와 대조한다(형태·중복·겹침 규칙 포함). 명세 비교는 0건이 됐다. CI는 명세 없이 돌기 때문에 같은 어긋남이 다시 생겨도 CI가 잡지 못한다. 추적 파일을 고칠 때는 로컬에서 `CHEMIFREE_SPEC_DIR`로 명세 비교를 한 번 돌린다(명세 위치: private/SESSION_CONTEXT.ko.md). 시험 6개 추가(52→58), 변이 13개. 같은 정리에서: 샌드박스 러너가 매 실행 복사본 안에서 merge-base 대비 바뀐 파일과 미추적 파일을 touch해 공유 빌드 캐시의 시각 기반 재사용을 막고(로컬 도구, 저장소 밖), 병합된 원격 브랜치 `docs/relax-input-and-review-policy`를 지웠다. 병합 없이 닫힌 PR 브랜치 22개와 PR 없는 `feat/p22-cdxml-batch3`은 소유·완료가 불확실해 남긴다. 사용자 결정 대기: 이슈 #106에 P41 종료 댓글을 남길지, T3 시작.
+
 ## P82·P41 완료 기록 (T2 끝)
 
 P82(로컬 MCP 도구·리소스 어댑터)는 문서화한 범위 안에서 끝났다(2026-12-07): S1 #294, S2 #295, S5 #296, S4 #297·#299·#300·#301, S3 #302, S6(이 기록). '요약/상세 결과'는 사용자 결정(2026-12-06)으로 요약 줄과 전체 `structuredContent`로 충족했다. '등록 연산 제공'은 플래너의 읽기다: 모든 연산을 카탈로그로 찾을 수 있고, 실행 가능한 연산마다 도구가 있거나 `NOT_EXPOSED`에 이유가 있다(시험이 강제). 사용자가 원하면 도구를 더 열 수 있다. 한계(맡은 열린 행 없음): `NOT_EXPOSED` 15개 연산, 다른 이름 저장·이름 바꾸기·삭제·복구·`discard_unsaved`·선택, 분석 도구 인자의 손 작성 스키마, 웹 응답 guard(S4 D8), 리소스 구독, 실제 client 검사(`npm run test:mcp`)는 `npm run check` 밖(CI 브라우저 job과 로컬 실행). 마지막 코드 납품 #302 `bd84fb08`, main CI run 47696503089 성공. 근거: `docs/verification/p82-completion.md`.

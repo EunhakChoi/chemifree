@@ -14,6 +14,8 @@ import {
   checkInputs,
   deriveStatus,
   loadInputs,
+  operationCatalogIds,
+  readOperationCatalog,
   reachableScripts,
   rootFrom,
   totalsLine,
@@ -153,6 +155,76 @@ test('a requirement without parts is refused', () => {
   const inputs = base()
   requirement(inputs, 'CHEM-01').parts = []
   expectProblem(inputs, /CHEM-01: has no parts/)
+})
+
+test('catalog_operations names are operation ids of the catalog', () => {
+  const inputs = base()
+  requirement(inputs, 'OPS-01').catalog_operations = ['chem.nonexistent']
+  expectProblem(inputs, /^OPS-01: catalog operation chem\.nonexistent is not in crates\/domain\/src\/operation\.rs$/)
+})
+
+test('catalog_operations must be a non-empty list of names', () => {
+  for (const value of ['chem.stereo', [], ['chem.stereo', 1], null]) {
+    const inputs = base()
+    requirement(inputs, 'OPS-01').catalog_operations = value
+    expectProblem(inputs, /^OPS-01: catalog_operations must be a non-empty list of names$/)
+  }
+})
+
+test('catalog_operations lists each name once', () => {
+  const inputs = base()
+  requirement(inputs, 'OPS-01').catalog_operations = ['chem.cip', 'chem.cip']
+  expectProblem(inputs, /^OPS-01: catalog_operations repeats chem\.cip$/)
+})
+
+test('a name is an operation or a catalog operation, not both', () => {
+  const inputs = base()
+  requirement(inputs, 'CHEM-01').catalog_operations = ['chem.properties']
+  expectProblem(inputs, /^CHEM-01: chem\.properties is in both operations and catalog_operations$/)
+})
+
+test('the operation catalog is the as_str arms of impl OperationId', () => {
+  const operationImpl = `impl OperationId {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::DocumentCreate => "document.create",
+            Self::ChemStereo => "chem.stereo"
+        }
+    }
+}
+`
+  const executionImpl = `impl Execution {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Executable => "executable",
+        }
+    }
+}
+`
+  assert.deepEqual(operationCatalogIds(`${operationImpl}\n${executionImpl}`), ['document.create', 'chem.stereo'])
+  assert.deepEqual(operationCatalogIds(executionImpl), [])
+  assert.deepEqual(operationCatalogIds(`impl OperationId {\n}\n\n${executionImpl}`), [])
+  // A closing brace of as_str or of the impl at another indent still ends it, so the next impl's
+  // strings are never read as operation ids.
+  const tabbed = operationImpl.replace('\n    }\n}', '\n\t}\n}')
+  assert.deepEqual(operationCatalogIds(`${tabbed}\n${executionImpl}`), ['document.create', 'chem.stereo'])
+  const unclosed = operationImpl.replace('\n    }\n}\n', '\n')
+  assert.deepEqual(operationCatalogIds(`${unclosed}\n${executionImpl}`), ['document.create', 'chem.stereo'])
+})
+
+test('the operation catalog file must be readable and name operation ids', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'chemifree-catalog-'))
+  try {
+    const file = path.join(dir, 'operation.rs')
+    assert.match(readOperationCatalog(file).error, /ENOENT/)
+    writeFileSync(file, 'impl Execution {}\n')
+    assert.deepEqual(readOperationCatalog(file), { error: 'no operation ids were found in impl OperationId' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+  const unreadable = base()
+  unreadable.operationCatalog = { error: 'ENOENT' }
+  expectProblem(unreadable, /^crates\/domain\/src\/operation\.rs: ENOENT$/)
 })
 
 test('exactly one catch-all part', () => {

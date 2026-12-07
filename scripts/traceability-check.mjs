@@ -1,5 +1,7 @@
 // Checks the requirement and declaration traceability files against the roadmap, the
-// conformance suite and its recorded run, npm scripts, and (with CHEMIFREE_SPEC_DIR) the spec.
+// conformance suite and its recorded run, npm scripts, the operation ids in
+// crates/domain/src/operation.rs (for catalog_operations), and (with CHEMIFREE_SPEC_DIR) the spec,
+// which is compared for operations names only.
 //
 // What a pass establishes is exactly the list of rules in checkInputs(); see
 // docs/TRACEABILITY.ko.md. It does not establish that a status judgement is right, that a
@@ -21,6 +23,7 @@ export const STATUSES = [
 ]
 export const TOTALS_PREFIX = '현재 집계:'
 const HANDOFF_DOC = 'docs/HANDOFF.ko.md'
+const OPERATION_CATALOG = 'crates/domain/src/operation.rs'
 export const TOTALS_DOCS = ['docs/TRACEABILITY.ko.md', HANDOFF_DOC]
 const PARTIAL_PHRASE = '이 커밋 기준 partial 요구사항은 '
 const PARTIAL_LIST_END = '이고'
@@ -51,7 +54,7 @@ const RESULT_FIELDS = [
 ]
 const SHA256 = /^[0-9a-f]{64}$/
 const SCRIPT_NAME = /^[A-Za-z0-9:_.@/-]+$/
-const REQUIREMENT_FIELDS = ['id', 'domain', 'summary', 'operations', 'status', 'parts']
+const REQUIREMENT_FIELDS = ['id', 'domain', 'summary', 'operations', 'catalog_operations', 'status', 'parts']
 const REQUIREMENT_ID = /^[A-Z]+-[0-9]{2}$/
 const ROADMAP_ID = /^[A-Z][0-9]{1,3}$/
 
@@ -100,6 +103,41 @@ function readJson(file) {
   }
 }
 
+/**
+ * The operation ids of crates/domain/src/operation.rs: the string literals of the `Self::X => "a.b"`
+ * arms of `as_str` in `impl OperationId`. The file's other enums have an `as_str` too, and their
+ * strings are not operation ids.
+ */
+export function operationCatalogIds(source) {
+  const lines = source.split(/\r?\n/)
+  const implStart = lines.indexOf('impl OperationId {')
+  const ids = []
+  if (implStart === -1) return ids
+  let inAsStr = false
+  for (const line of lines.slice(implStart + 1)) {
+    if (!inAsStr) {
+      if (line === '}') break
+      inAsStr = /^\s*pub const fn as_str\(self\)/.test(line)
+    } else if (/^\s{0,4}\}\s*$/.test(line) || /^impl\b/.test(line)) {
+      // The end of as_str or of the impl at any indent up to its own, or a later impl: whatever
+      // follows belongs to other enums, whose as_str strings are not operation ids.
+      break
+    } else {
+      const arm = /^\s*Self::\w+ => "([^"]+)",?$/.exec(line)
+      if (arm) ids.push(arm[1])
+    }
+  }
+  return ids
+}
+
+/** The catalog's operation ids, or why they cannot be used: the file is unreadable or names none. */
+export function readOperationCatalog(file) {
+  const { text, error } = readText(file)
+  if (error) return { error }
+  const ids = operationCatalogIds(text)
+  return ids.length > 0 ? { ids } : { error: 'no operation ids were found in impl OperationId' }
+}
+
 /** Reads every input once. Nothing here decides whether a rule holds. */
 export function loadInputs(root = ROOT, env = process.env) {
   const at = (relative) => path.join(root, relative)
@@ -109,6 +147,7 @@ export function loadInputs(root = ROOT, env = process.env) {
     roadmap: readJson(at('docs/roadmap/implementation-roadmap.json')),
     packageJson: readJson(at('package.json')),
     suite: readJson(at('conformance/suite.json')),
+    operationCatalog: readOperationCatalog(at(OPERATION_CATALOG)),
     cases: [],
     record: readText(at('docs/verification/conformance-report.json')),
     fresh: readText(at('target/conformance/report.json')),
@@ -355,6 +394,7 @@ export function checkInputs(inputs) {
     'docs/roadmap/implementation-roadmap.json': inputs.roadmap,
     'package.json': inputs.packageJson,
     'conformance/suite.json': inputs.suite,
+    [OPERATION_CATALOG]: inputs.operationCatalog,
   })) {
     if (input.error) fail(`${name}: ${input.error}`)
   }
@@ -569,6 +609,9 @@ function checkRequirements(inputs, context) {
     if (!Array.isArray(requirement.operations) || !requirement.operations.every((name) => typeof name === 'string')) {
       fail(`${rid}: operations must be a list of names`)
     }
+    if (requirement.catalog_operations !== undefined) {
+      checkCatalogOperations(rid, requirement, inputs.operationCatalog.ids, fail)
+    }
     if (!STATUSES.includes(requirement.status)) fail(`${rid}: unknown status ${requirement.status}`)
     const parts = arrayOr(requirement.parts)
     if (parts.length === 0) {
@@ -586,6 +629,26 @@ function checkRequirements(inputs, context) {
     }
   }
   return ids
+}
+
+/**
+ * catalog_operations, when present, is a non-empty list of distinct names. None of its names may
+ * also be in operations, and each must be an operation id of the catalog. The spec does not list
+ * these names, so this rule holds without CHEMIFREE_SPEC_DIR.
+ */
+function checkCatalogOperations(rid, requirement, catalogIds, fail) {
+  const names = requirement.catalog_operations
+  if (!Array.isArray(names) || names.length === 0 || !names.every((name) => typeof name === 'string')) {
+    fail(`${rid}: catalog_operations must be a non-empty list of names`)
+    return
+  }
+  const repeated = names.filter((name, index) => names.indexOf(name) !== index)
+  for (const name of new Set(repeated)) fail(`${rid}: catalog_operations repeats ${name}`)
+  const operations = arrayOr(requirement.operations)
+  for (const name of new Set(names)) {
+    if (operations.includes(name)) fail(`${rid}: ${name} is in both operations and catalog_operations`)
+    if (!catalogIds.includes(name)) fail(`${rid}: catalog operation ${name} is not in ${OPERATION_CATALOG}`)
+  }
 }
 
 function checkPart(rid, part, context) {

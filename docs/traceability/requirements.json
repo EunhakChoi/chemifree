@@ -269,7 +269,9 @@
       "summary": "Drawn stereo marks, chemical configuration, CIP labels and enhanced stereo groups are kept apart.",
       "operations": [
         "document.transaction",
-        "chem.validate",
+        "chem.validate"
+      ],
+      "catalog_operations": [
         "chem.stereo",
         "chem.cip"
       ],
@@ -1060,7 +1062,9 @@
       "domain": "document",
       "summary": "Selections and containment determine exactly which objects a move, delete or clean-up affects.",
       "operations": [
-        "document.transaction",
+        "document.transaction"
+      ],
+      "catalog_operations": [
         "document.clipboard_copy",
         "document.clipboard_paste",
         "document.clipboard_scene_copy",
@@ -1584,9 +1588,11 @@
       "summary": "Stereo group labels, partitions and omissions are handled per format.",
       "operations": [
         "chem.validate",
-        "chem.stereo",
         "document.transaction",
         "document.export"
+      ],
+      "catalog_operations": [
+        "chem.stereo"
       ],
       "status": "partial",
       "parts": [
