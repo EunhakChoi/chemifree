@@ -1,6 +1,6 @@
 import { API_VERSION } from '@/lib/contract'
 import type { DocumentView, Position } from '@/lib/document-contract/model'
-import { distinct, isCount, isFiniteNumber, isRecord } from '@/lib/document-contract/guards'
+import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 import type { DocumentResponse } from '@/lib/document-contract/responses'
 import { documentResponse } from '@/lib/document-contract/transport'
 
@@ -73,10 +73,6 @@ interface LayoutDiagnostics {
   notImplemented: string | null
 }
 
-function isStrings(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
-}
-
 export function sameLayoutRequest(a: LayoutRequest, b: LayoutRequest): boolean {
   return a.documentId === b.documentId && a.instance === b.instance && a.scope === b.scope &&
     sameStrings(a.atoms, b.atoms) && sameStrings(a.bonds, b.bonds)
@@ -99,8 +95,7 @@ export function layoutMovedCount(preview: LayoutPreview): number {
  * otherwise `documentResponse` throws.
  */
 export function readLayoutPreview(value: unknown, request: LayoutRequest): LayoutPreview | null {
-  if (!isRecord(value) || value.outcome !== 'ok' || value.model_id !== LAYOUT_MODEL ||
-      (value.loss_report !== undefined && !(Array.isArray(value.loss_report) && value.loss_report.length === 0))) {
+  if (!isRecord(value) || value.outcome !== 'ok' || value.model_id !== LAYOUT_MODEL || !hasNoLosses(value.loss_report)) {
     return null
   }
   const result = value.result
@@ -202,14 +197,6 @@ function readOverlap(item: Record<string, unknown>, atoms: ReadonlySet<string>):
   }
   if (count < pairs.length) return null
   return { pairs, count }
-}
-
-/** Reads one point of `before` or `after`, or null when it is not a finite point. */
-function readPoint(value: unknown): Position | null {
-  if (!isRecord(value)) return null
-  const x = value.x
-  const y = value.y
-  return isFiniteNumber(x) && isFiniteNumber(y) ? { x, y } : null
 }
 
 /** One position per layout atom, in the order of `atoms`. */

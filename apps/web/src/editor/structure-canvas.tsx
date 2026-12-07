@@ -766,12 +766,10 @@ export function StructureCanvas({
       return
     }
     if (gesture.kind === 'endpoint') {
-      if (!dragged || tool !== 'select' || !graphicEndpointCurrent(document, selection, gesture)) return
       const points = graphicEndpointPoints(gesture, point)
-      if (points && onGraphicPoints) {
-        onGraphicPoints({ ...gesture.edit, points })
-        setHeld({ kind: 'endpoint', documentId: document.id, revision: document.revision, graphic: gesture.edit.graphic, points })
-      }
+      if (!dragged || tool !== 'select' || !graphicEndpointCurrent(document, selection, gesture) || !points || !onGraphicPoints) return
+      onGraphicPoints({ ...gesture.edit, points })
+      setHeld({ kind: 'endpoint', documentId: document.id, revision: document.revision, graphic: gesture.edit.graphic, points })
       return
     }
     if (gesture.kind === 'attach') {
@@ -789,10 +787,12 @@ export function StructureCanvas({
     }
     const commands = gestureCommands(gesture, point, dragged)
     if (commands.length > 0) {
-      onCommands(commands, gesture.kind === 'move' ? gesture.selected : undefined)
       if (gesture.kind === 'move') {
-        setHeld({ kind: 'move', documentId: document.id, revision: document.revision, objects: gesture.scope.objects,
-          delta: { x: round(point.x - gesture.start.x), y: round(point.y - gesture.start.y) } })
+        const delta = { x: round(point.x - gesture.start.x), y: round(point.y - gesture.start.y) }
+        onCommands(commands, gesture.selected)
+        setHeld({ kind: 'move', documentId: document.id, revision: document.revision, objects: gesture.scope.objects, delta })
+      } else {
+        onCommands(commands)
       }
     }
   }
@@ -959,6 +959,14 @@ export function StructureCanvas({
     return false
   }
   /**
+   * The move of a document object (a graphic when `graphic`, else an image): the move preview's delta when the
+   * preview moves it, else the held move's delta; null when neither moves it.
+   */
+  const moveDelta = (id: string, graphic: boolean): Position | null => {
+    if (preview?.kind === 'move' && (graphic ? preview.scope.graphics : preview.scope.objects).has(id)) return preview.delta
+    return holding?.kind === 'move' && holding.objects.has(id) ? holding.delta : null
+  }
+  /**
    * A document graphic's ink: the endpoint preview (graphic-marks.ts) while an endpoint drag is in
    * progress or held after its release, else its layout, moved by a move preview or a held move;
    * no marks until the layout has it.
@@ -970,16 +978,14 @@ export function StructureCanvas({
     if (holding?.kind === 'endpoint' && holding.graphic.id === object.id) return graphicMarks({ ...holding.graphic, points: holding.points }, settingsOf(document).line_width_pt)
     const laid = laidOut?.graphics.get(object.id)
     if (!laid) return { width: settingsOf(document).line_width_pt, marks: [] }
-    const delta = preview?.kind === 'move' && preview.scope.graphics.has(object.id) ? preview.delta
-      : holding?.kind === 'move' && holding.objects.has(object.id) ? holding.delta : null
+    const delta = moveDelta(object.id, true)
     return delta ? translatedGraphicLayout(laid, delta) : laid
   }
   /** A document image's rectangle: its layout, moved by a move preview or a held move; null until the layout has it. */
   const imageBox = (id: string): ImageLayout | null => {
     const laid = laidOut?.images.get(id)
     if (!laid) return null
-    const delta = preview?.kind === 'move' && preview.scope.objects.has(id) ? preview.delta
-      : holding?.kind === 'move' && holding.objects.has(id) ? holding.delta : null
+    const delta = moveDelta(id, false)
     return delta ? translatedImageLayout(laid, delta) : laid
   }
   // Derived per document, not per render: pointer moves re-render the canvas.

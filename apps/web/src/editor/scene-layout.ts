@@ -55,7 +55,11 @@ type SceneReply = { kind: 'ok'; scene: RenderScene } | { kind: 'failed'; message
 
 const EMPTY: SceneLayoutState = { layout: null, failure: null }
 
-/** Whether the drawing has a graphic or an image; only then is `render.scene` asked for. */
+/**
+ * Whether the drawing has a graphic or an image; only then is `render.scene` asked for. The kinds (graphic, image)
+ * are the ones the web paints from `render.scene` (docs/CONTRACT.md, the `render.scene` row; docs/ARCHITECTURE.md,
+ * "## Rendering"), and they must change with them.
+ */
 export function wantsSceneLayout(document: DocumentView): boolean {
   return document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image') ?? false
 }
@@ -63,6 +67,11 @@ export function wantsSceneLayout(document: DocumentView): boolean {
 /** Whether two snapshot keys name the same revision of the same document from the same service process. */
 function sameKey(a: SceneSnapshotKey, b: SceneSnapshotKey): boolean {
   return a.documentId === b.documentId && a.revision === b.revision && a.generation === b.generation
+}
+
+/** Whether a snapshot entry belongs to the drawing on screen; a missing entry belongs to none. */
+function onScreen(entry: SceneSnapshotKey | null, document: DocumentView): entry is SceneSnapshotKey {
+  return entry !== null && entry.documentId === document.id
 }
 
 /** The graphics and images of an answer, by object id. The other objects stay in the TypeScript geometry. */
@@ -119,7 +128,9 @@ export class SceneLayoutRunner {
 
   /** The source of the render; asks for the snapshot on screen when it is not the one asked for. */
   update(source: SceneLayoutSource) {
+    const unchanged = source.document === this.source.document && source.generation === this.source.generation
     this.source = source
+    if (unchanged) return
     this.pump()
   }
 
@@ -146,7 +157,7 @@ export class SceneLayoutRunner {
     }
     if (this.inFlight !== null && this.inFlight.documentId !== document.id) this.retire()
     // A document switch drops the layout and the failure of the document that was on screen before.
-    if ([this.state.layout, this.state.failure].some((entry) => entry !== null && entry.documentId !== document.id)) {
+    if ([this.state.layout, this.state.failure].some((entry) => entry !== null && !onScreen(entry, document))) {
       this.set(EMPTY)
     }
     const wanted: SceneSnapshotKey = { documentId: document.id, revision: document.revision, generation }
@@ -190,7 +201,7 @@ export class SceneLayoutRunner {
 
 /** The layout to paint for the drawing on screen: the last answered layout, when it belongs to the same document. */
 export function paintedLayout(state: SceneLayoutState, document: DocumentView): LaidOutScene | null {
-  return state.layout !== null && state.layout.documentId === document.id ? state.layout : null
+  return onScreen(state.layout, document) ? state.layout : null
 }
 
 /**
@@ -203,7 +214,7 @@ export function shownFailure(
   generation: number,
 ): { message: string; layoutShown: boolean } | null {
   const failure = state.failure
-  if (failure === null || failure.documentId !== document.id || failure.revision !== document.revision || failure.generation !== generation) {
+  if (!onScreen(failure, document) || failure.revision !== document.revision || failure.generation !== generation) {
     return null
   }
   return { message: failure.message, layoutShown: paintedLayout(state, document) !== null }
@@ -227,35 +238,26 @@ export function translatedImageLayout(image: ImageLayout, delta: Position): Imag
 
 /** One mark moved by `delta`. Every point is copied, so the mark that was given is not changed. */
 function translatedMark(mark: GraphicMark, delta: Position): GraphicMark {
+  const move = (point: Position): Position => ({ x: point.x + delta.x, y: point.y + delta.y })
+  // `map` keeps the length of a tuple, which is what the casts on the head and cubic points rely on.
   switch (mark.shape) {
     case 'line':
       return { shape: 'line', x1: mark.x1 + delta.x, y1: mark.y1 + delta.y, x2: mark.x2 + delta.x, y2: mark.y2 + delta.y }
-    case 'head': {
-      const [tip, left, right] = mark.points
-      return { shape: 'head', points: [movedPoint(tip, delta), movedPoint(left, delta), movedPoint(right, delta)] }
-    }
+    case 'head':
+      return { shape: 'head', points: mark.points.map(move) as [Position, Position, Position] }
     case 'rect':
       return { shape: 'rect', x: mark.x + delta.x, y: mark.y + delta.y, width: mark.width, height: mark.height }
     case 'ellipse':
       return { shape: 'ellipse', cx: mark.cx + delta.x, cy: mark.cy + delta.y, rx: mark.rx, ry: mark.ry }
     case 'polygon':
-      return { shape: 'polygon', points: mark.points.map((point) => movedPoint(point, delta)) }
-    case 'cubic': {
-      const [start, control1, control2, end] = mark.points
-      return {
-        shape: 'cubic',
-        points: [movedPoint(start, delta), movedPoint(control1, delta), movedPoint(control2, delta), movedPoint(end, delta)],
-      }
-    }
+      return { shape: 'polygon', points: mark.points.map(move) }
+    case 'cubic':
+      return { shape: 'cubic', points: mark.points.map(move) as [Position, Position, Position, Position] }
     default: {
       const unhandled: never = mark
       throw new Error(`Unhandled graphic mark: ${JSON.stringify(unhandled)}`)
     }
   }
-}
-
-function movedPoint(point: Position, delta: Position): Position {
-  return { x: point.x + delta.x, y: point.y + delta.y }
 }
 
 /**
@@ -270,7 +272,7 @@ export type HeldPreview =
 export function settledRevision(state: SceneLayoutState, document: DocumentView): number | null {
   let settled: number | null = null
   for (const entry of [state.layout, state.failure]) {
-    if (entry !== null && entry.documentId === document.id && (settled === null || entry.revision > settled)) settled = entry.revision
+    if (onScreen(entry, document) && (settled === null || entry.revision > settled)) settled = entry.revision
   }
   return settled
 }
