@@ -5,8 +5,10 @@ import { appendSplinePoint, splineDraftCurrent, splinePoints, SPLINE_POINT_NAMES
 import { PolygonDraftControls } from '@/components/polygon-draft-controls'
 import { appendPolygonVertex, polygonDraftCurrent, polygonVerticesValid, type PolygonCreation } from '@/editor/polygon'
 import { graphicMarks } from '@/editor/graphic-marks'
+import { SceneGraphic } from '@/editor/scene-graphic'
+import { heldPreviewActive, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, type HeldPreview, type ImageLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
-import { translatedGraphicObject, translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
+import { translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
 import { compactDisplaysIn, abbreviationTargets, compactView, ethylLabel } from '@/editor/abbreviation'
 import type { SceneGraphicShape, RingPattern, RingSize } from '@/lib/document-contract'
 import { Fragment, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
@@ -18,7 +20,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Field, FieldLabel } from '@/components/ui/field'
 import { marqueeSelection, sceneOnlySelection, selectionGeometry, selectionMove, type SelectionGeometry } from '@/editor/selection-geometry'
 import { useCanvasViewport } from '@/hooks/use-canvas-viewport'
-import { placements, sameDrawnContent, settingsOf, type AtomView, type Command, type DocumentView, type LabelFont, type Position, type SceneObject } from '@/lib/document-contract'
+import { useSceneLayout } from '@/hooks/use-scene-layout'
+import { placements, sameDrawnContent, settingsOf, type AtomView, type Command, type DocumentView, type GraphicMark, type LabelFont, type Position, type SceneObject } from '@/lib/document-contract'
 import { placeNewAtoms, placedView, placementAt } from '@/editor/placement'
 import { clickBond, drawBond, type BondEnd, type DrawnOrder } from '@/editor/bond-gestures'
 import { AgreementRings } from '@/editor/agreement-rings'
@@ -43,7 +46,6 @@ import {
   distance,
   drawingStrokes,
   freeNeighborPosition,
-  graphicUnderlay,
   hitTest,
   leaningRight,
   placementFrame,
@@ -234,6 +236,7 @@ export function StructureCanvas({
   const setDrag = (next: Drag | null) => { drag.current = next }
   const [interacting, setInteracting] = useState(false)
   const [preview, setPreview] = useState<Preview>(null)
+  const [held, setHeld] = useState<HeldPreview | null>(null)
   const graphicDraftContext = JSON.stringify([document.id, document.revision, tool, graphicShape, serviceGeneration])
   const [draftContext, setDraftContext] = useState(graphicDraftContext)
   const [splineDraft, setSplineDraft] = useState<SplineCreation | null>(null)
@@ -245,6 +248,15 @@ export function StructureCanvas({
   const activePolygon = polygonDraft && tool === 'graphic' && polygonDraftCurrent(document, graphicShape, serviceGeneration, polygonDraft) ? polygonDraft : null
   const [hover, setHover] = useState<Located | null>(null)
   const selectedGeometry = selectionGeometry(document, selection, activePlacement)
+  const sceneLayout = useSceneLayout(document, serviceGeneration)
+  // The last layout of this document, also while a newer one is pending (never another document's).
+  const laidOut = paintedLayout(sceneLayout, document)
+  const layoutFailure = shownFailure(sceneLayout, document, serviceGeneration)
+  // A released move or endpoint drag stays drawn until the layout of a newer revision arrives or
+  // fails; with no edit pending and the revision unchanged (nothing was changed) it ends at once.
+  const heldActive = held !== null && heldPreviewActive(held, document, settledRevision(sceneLayout, document), disabled)
+  if (held !== null && !heldActive) setHeld(null)
+  const holding = heldActive ? held : null
   const [captionMeasurement, setCaptionMeasurement] = useState<CaptionMeasurement | null>(null)
   // An equal document keeps its measurement: an adopted autosave reply must not unmount caption hit boxes.
   const measured = useMemo(() => captionMeasurementFor(captionMeasurement, document), [captionMeasurement, document])
@@ -756,7 +768,10 @@ export function StructureCanvas({
     if (gesture.kind === 'endpoint') {
       if (!dragged || tool !== 'select' || !graphicEndpointCurrent(document, selection, gesture)) return
       const points = graphicEndpointPoints(gesture, point)
-      if (points) onGraphicPoints?.({ ...gesture.edit, points })
+      if (points && onGraphicPoints) {
+        onGraphicPoints({ ...gesture.edit, points })
+        setHeld({ kind: 'endpoint', documentId: document.id, revision: document.revision, graphic: gesture.edit.graphic, points })
+      }
       return
     }
     if (gesture.kind === 'attach') {
@@ -773,7 +788,13 @@ export function StructureCanvas({
       return
     }
     const commands = gestureCommands(gesture, point, dragged)
-    if (commands.length > 0) onCommands(commands, gesture.kind === 'move' ? gesture.selected : undefined)
+    if (commands.length > 0) {
+      onCommands(commands, gesture.kind === 'move' ? gesture.selected : undefined)
+      if (gesture.kind === 'move') {
+        setHeld({ kind: 'move', documentId: document.id, revision: document.revision, objects: gesture.scope.objects,
+          delta: { x: round(point.x - gesture.start.x), y: round(point.y - gesture.start.y) } })
+      }
+    }
   }
 
   /**
@@ -937,6 +958,30 @@ export function StructureCanvas({
     }
     return false
   }
+  /**
+   * A document graphic's ink: the endpoint preview (graphic-marks.ts) while an endpoint drag is in
+   * progress or held after its release, else its layout, moved by a move preview or a held move;
+   * no marks until the layout has it.
+   */
+  const graphicInk = (object: Extract<SceneObject, { kind: 'graphic' }>): { width: number; marks: readonly GraphicMark[] } => {
+    if (endpointPreview?.gesture.edit.graphic.id === object.id) {
+      return graphicMarks({ ...endpointPreview.gesture.edit.graphic, points: endpointPreview.points }, settingsOf(document).line_width_pt)
+    }
+    if (holding?.kind === 'endpoint' && holding.graphic.id === object.id) return graphicMarks({ ...holding.graphic, points: holding.points }, settingsOf(document).line_width_pt)
+    const laid = laidOut?.graphics.get(object.id)
+    if (!laid) return { width: settingsOf(document).line_width_pt, marks: [] }
+    const delta = preview?.kind === 'move' && preview.scope.graphics.has(object.id) ? preview.delta
+      : holding?.kind === 'move' && holding.objects.has(object.id) ? holding.delta : null
+    return delta ? translatedGraphicLayout(laid, delta) : laid
+  }
+  /** A document image's rectangle: its layout, moved by a move preview or a held move; null until the layout has it. */
+  const imageBox = (id: string): ImageLayout | null => {
+    const laid = laidOut?.images.get(id)
+    if (!laid) return null
+    const delta = preview?.kind === 'move' && preview.scope.objects.has(id) ? preview.delta
+      : holding?.kind === 'move' && holding.objects.has(id) ? holding.delta : null
+    return delta ? translatedImageLayout(laid, delta) : laid
+  }
   // Derived per document, not per render: pointer moves re-render the canvas.
   const shadowRuns = useMemo(() => shadowRunsFrom(sceneObjects, drawings), [sceneObjects, drawings])
   const drawInstance = (drawing: Drawing) => (
@@ -1033,6 +1078,7 @@ export function StructureCanvas({
         </Field>
       )}
       <p className="text-xs text-muted-foreground" role="status">Atom and bond movement: {activePlacement ?? (document.scene ? 'choose a placement' : 'drawing')}. Graph edits affect every placement. Switching placement clears atom and bond selection.</p>
+      {layoutFailure && <p className="text-xs text-muted-foreground" role="status" data-scene-layout-failure="">{sceneLayoutFailureText(layoutFailure)}</p>}
       <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-lg bg-card ring-1 ring-border">
     <svg
       ref={svgRef}
@@ -1040,6 +1086,7 @@ export function StructureCanvas({
       data-structure-canvas=""
       data-caption-bounds-ready={captionBoundsReady}
       data-caption-measured-view-box={measured?.viewBox}
+      data-scene-layout-revision={laidOut?.revision}
       aria-label={`${document.title}: ${document.atoms.length} atoms and ${document.bonds.length} bonds`}
       viewBox={canvasViewBox}
       data-viewport-scale={viewport.scale}
@@ -1065,8 +1112,7 @@ export function StructureCanvas({
       {sceneObjects ? sceneObjects.map((object) => {
         if (object.kind === 'group') return null
         if (object.kind === 'image') return (
-          <SceneImage key={object.id} object={object} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
-            delta={preview?.kind === 'move' && preview.scope.objects.has(object.id) ? preview.delta : undefined}
+          <SceneImage key={object.id} object={object} box={imageBox(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
             onPointerDown={(event) => {
               if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
               event.stopPropagation()
@@ -1084,30 +1130,33 @@ export function StructureCanvas({
               if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
             }} />
         )
-        if (object.kind === 'graphic') return (
-          <SceneGraphic key={object.id} object={endpointPreview?.gesture.edit.graphic.id === object.id ? { ...endpointPreview.gesture.edit.graphic, points: endpointPreview.points } : preview?.kind === 'move' && preview.scope.graphics.has(object.id) ? translatedGraphicObject(object, preview.delta) : object} selected={sceneSelected(object)} lineWidth={settingsOf(document).line_width_pt} unitsPerPixel={unitsPerPixel} onPointerDown={(event) => {
-            if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-            event.stopPropagation()
-            const point = toDocument(event)
-            if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-          }} />
-        )
+        if (object.kind === 'graphic') {
+          const ink = graphicInk(object)
+          return (
+            <SceneGraphic key={object.id} id={object.id} width={ink.width} marks={ink.marks} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={(event) => {
+              if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
+              event.stopPropagation()
+              const point = toDocument(event)
+              if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
+            }} />
+          )
+        }
         const drawing = drawings.find((item) => item.id === object.id)
         return drawing ? paintInstance(drawing) : null
       }) : drawings.map(paintInstance)}
       {activeSpline && <g data-editor-overlay="" data-spline-draft="" pointerEvents="none">
-        {activeSplinePoints && <SceneGraphic object={{ kind: 'graphic', id: 'spline-preview', parent: null, shape: 'spline', points: activeSplinePoints }} selected={false} lineWidth={settingsOf(document).line_width_pt} unitsPerPixel={unitsPerPixel} />}
+        {activeSplinePoints && <SceneGraphic id="spline-preview" {...graphicMarks({ kind: 'graphic', id: 'spline-preview', parent: null, shape: 'spline', points: activeSplinePoints }, settingsOf(document).line_width_pt)} selected={false} unitsPerPixel={unitsPerPixel} />}
         <polyline points={activeSpline.points.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" className="stroke-muted-foreground" strokeWidth={unitsPerPixel} strokeDasharray={`${3 * unitsPerPixel} ${3 * unitsPerPixel}`} />
         {activeSpline.points.map((point, index) => <circle key={index} data-spline-draft-point={index} cx={point.x} cy={point.y} r={3 * unitsPerPixel} className="fill-primary" role="img" aria-label={`Draft spline ${SPLINE_POINT_NAMES[index]}`} />)}
       </g>}
       {activePolygon && <g data-editor-overlay="" data-polygon-draft="" pointerEvents="none">
         {activePolygon.vertices.length >= 3
-          ? <SceneGraphic object={{ kind: 'graphic', id: 'polygon-preview', parent: null, shape: 'polygon', points: activePolygon.vertices }} selected={false} lineWidth={settingsOf(document).line_width_pt} unitsPerPixel={unitsPerPixel} />
+          ? <SceneGraphic id="polygon-preview" {...graphicMarks({ kind: 'graphic', id: 'polygon-preview', parent: null, shape: 'polygon', points: activePolygon.vertices }, settingsOf(document).line_width_pt)} selected={false} unitsPerPixel={unitsPerPixel} />
           : <polyline points={activePolygon.vertices.map((point) => `${point.x},${point.y}`).join(' ')} fill="none" className="stroke-foreground" strokeWidth={settingsOf(document).line_width_pt} />}
         {activePolygon.vertices.map((point, index) => <circle key={index} data-polygon-draft-vertex={index} cx={point.x} cy={point.y} r={3 * unitsPerPixel} className="fill-primary" role="img" aria-label={`Draft polygon vertex ${index + 1}`} />)}
       </g>}
       {graphicPreview && <g data-editor-overlay="" data-graphic-create-preview={graphicPreview.shape} pointerEvents="none">
-        <SceneGraphic object={{ kind: 'graphic', id: 'preview', parent: null, shape: graphicPreview.shape, points: graphicPreview.points }} selected={false} lineWidth={settingsOf(document).line_width_pt} unitsPerPixel={unitsPerPixel} />
+        <SceneGraphic id="preview" {...graphicMarks({ kind: 'graphic', id: 'preview', parent: null, shape: graphicPreview.shape, points: graphicPreview.points }, settingsOf(document).line_width_pt)} selected={false} unitsPerPixel={unitsPerPixel} />
       </g>}
       {endpointGraphic && <g data-editor-overlay="" aria-label={`Endpoints of ${endpointGraphic.shape} ${endpointGraphic.id}`}>
         {([0, 1] as const).map((endpoint) => {
@@ -1156,90 +1205,6 @@ export function StructureCanvas({
       </div>
       <p id="canvas-view-help" className="text-xs text-muted-foreground">Ctrl/⌘ + wheel: zoom at pointer. Focus canvas: +/− zoom, 0 reset, F fit, arrows pan. Hold Space or middle-drag to pan; Pan view (H) also works with touch. View changes are not saved. Select: Shift-click toggles; drag empty canvas to select atom centers in the active placement and fully contained graphics. Shift-drag adds to the selection. Select whole placements and groups in Scene.</p>
     </div>
-  )
-}
-
-function SceneGraphic({ object, selected, lineWidth: documentLineWidth, unitsPerPixel, onPointerDown }: {
-  object: Extract<SceneObject, { kind: 'graphic' }>
-  selected: boolean
-  lineWidth: number
-  unitsPerPixel: number
-  onPointerDown?: (event: PointerEvent<SVGGElement>) => void
-}) {
-  const { width: lineWidth, marks } = graphicMarks(object, documentLineWidth)
-  const hitWidth = Math.max(10 * unitsPerPixel, lineWidth)
-  const underlay = graphicUnderlay(lineWidth, unitsPerPixel)
-  return (
-    <g data-scene-object={object.id} onPointerDown={onPointerDown} strokeLinecap="round" strokeLinejoin="round">
-      {marks.map((mark, index) => {
-        switch (mark.shape) {
-          case 'cubic': {
-            const [p0, c1, c2, p3] = mark.points
-            const d = `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${p3.x} ${p3.y}`
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                <path d={d} fill="none" stroke="transparent" strokeWidth={hitWidth} />
-                {selected && <path d={d} fill="none" className="stroke-primary/40" strokeWidth={underlay} />}
-                <path d={d} fill="none" className="stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          case 'polygon': {
-            const points = mark.points.map((point) => `${point.x},${point.y}`).join(' ')
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                <polygon points={points} fill="none" stroke="transparent" strokeWidth={hitWidth} />
-                {selected && <polygon points={points} fill="none" className="stroke-primary/40" strokeWidth={underlay} />}
-                <polygon points={points} fill="none" className="stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          case 'rect': {
-            const box = { x: mark.x, y: mark.y, width: mark.width, height: mark.height }
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                <rect {...box} fill="none" stroke="transparent" strokeWidth={hitWidth} />
-                {selected && <rect {...box} fill="none" className="stroke-primary/40" strokeWidth={underlay} />}
-                <rect {...box} fill="none" className="stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          case 'ellipse': {
-            const box = { cx: mark.cx, cy: mark.cy, rx: mark.rx, ry: mark.ry }
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                <ellipse {...box} fill="none" stroke="transparent" strokeWidth={hitWidth} />
-                {selected && <ellipse {...box} fill="none" className="stroke-primary/40" strokeWidth={underlay} />}
-                <ellipse {...box} fill="none" className="stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          case 'line': {
-            const ends = { x1: mark.x1, y1: mark.y1, x2: mark.x2, y2: mark.y2 }
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                <line {...ends} stroke="transparent" strokeWidth={hitWidth} />
-                {selected && <line {...ends} className="stroke-primary/40" strokeWidth={underlay} />}
-                <line {...ends} className="stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          case 'head': {
-            const points = mark.points.map((point) => `${point.x},${point.y}`).join(' ')
-            return (
-              <Fragment key={`${index}:${mark.shape}`}>
-                {selected && <polygon points={points} className="fill-primary/40 stroke-primary/40" strokeWidth={underlay} />}
-                <polygon points={points} className="fill-foreground stroke-foreground" strokeWidth={lineWidth} />
-              </Fragment>
-            )
-          }
-          default: {
-            const unhandled: never = mark
-            throw new Error(`Unhandled graphic mark ${JSON.stringify(unhandled)}`)
-          }
-        }
-      })}
-    </g>
   )
 }
 

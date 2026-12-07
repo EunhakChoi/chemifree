@@ -1,15 +1,6 @@
 import type { GraphicObject } from '@/editor/graphic-points'
 import { graphicLineWidth } from '@/editor/graphic-line-width'
-import type { Position } from '@/lib/document-contract'
-
-/** One piece of ink of a scene graphic, in pt, as plain numbers; the renderer formats them into attributes. */
-export type GraphicMark =
-  | { shape: 'line'; x1: number; y1: number; x2: number; y2: number }
-  | { shape: 'head'; points: [Position, Position, Position] }
-  | { shape: 'rect'; x: number; y: number; width: number; height: number }
-  | { shape: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
-  | { shape: 'polygon'; points: Position[] }
-  | { shape: 'cubic'; points: [Position, Position, Position, Position] }
+import type { GraphicMark, Position } from '@/lib/document-contract'
 
 /**
  * The effective stroke width and the ink of a scene graphic, computed from its stored points alone.

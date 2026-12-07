@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## T3 R2: 웹이 그래픽·이미지를 `render.scene` 배치로 그림
+
+웹 캔버스가 장면 그래픽(선·사각형·타원·화살표·다각형·3차 스플라인)과 PNG 이미지를 TS 기하 대신 `render.scene` 배치로 그린다. 원자·결합·라벨·캡션은 TS 그대로다. 구성: 계약 읽기 `apps/web/src/lib/document-contract/render-scene.ts`(엄격, 알 수 없는 필드 무시, 알 수 없는 객체 종류·표시 모양 거절), 실행기 `apps/web/src/editor/scene-layout.ts`(문서 id·revision·서비스 세대로 한 번씩 요청, 화면 스냅샷과 맞지 않는 응답은 버림, 문서 전환 시 초기화), 훅 `hooks/use-scene-layout.ts`, 그리는 쪽 `editor/scene-graphic.tsx`. 결정(독립 조언자 둘 일치): 그래픽·이미지가 있는 스냅샷만 요청하고 없으면 배치·실패 상태를 지운다; 실패는 'Atom and bond movement' 줄 뒤의 `role=status` 줄 "Graphics and images could not be laid out (…)."; `graphic-marks.ts`는 생성 미리보기와 선·화살표·사각형·타원 끝점 드래그 미리보기에만 남고, 놓은 뒤에는 새 revision의 배치가 오거나 실패할 때까지 미리보기를 유지한다. 이동 드래그는 마지막 배치를 옮겨 보여 준다. `translatedGraphicObject`는 지웠다. 검사: 새 client 검사 2개(`web-render-scene-`, `web-scene-layout-client-check.mjs`, `test:client`에 연결), 그래픽·이미지 브라우저 검사 11개와 브라우저 smoke를 샌드박스 안 시스템 Chrome으로 통과. 한계: 새 그래픽은 render.scene 왕복 뒤에 보인다; 배치 대기 중인 객체를 다시 끌면 첫 이동만큼 잠시 돌아갔다가 배치가 오면 맞춰진다; 그래픽과 함께 옮긴 캡션은 놓은 뒤 트랜잭션 왕복 동안 원래 자리로 보인다(기존 동작); 화살촉 꼭짓점은 Rust와 TS가 1e-6 이내로만 같다.
+
 ## T3 R1: `render.scene` 실행 (T3 시작)
 
 사용자 요청으로 T3(편집기 출력)를 시작했다(2026-12-07). 순서는 독립 조언자 둘(Opus, Sonnet)의 계획을 합친 lead 제안을 사용자가 승인한 것이다: `render.scene` → 웹이 그래픽·이미지를 `render.scene`으로 그림 → Rust 배치 빈틈(라디칼·부착점·약어·조각 표시) → 잘라내기·레이어·이미지 회전으로 P38 마감(한계 포함) → PNG(P39) → 페이지·PDF(P40) → P36 → P37. 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. 나중에 정할 것: P38b3 일정·글꼴, 래스터/PDF crate와 라이선스, P40의 페이지 의미, P36 마감 기호 범위, P37 3D 좌표 저장.

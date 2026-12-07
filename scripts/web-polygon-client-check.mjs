@@ -5,7 +5,7 @@ import {sceneCutSource,sceneCutCopy} from './lib/scene-cut-fixture.mjs'
 register('./lib/web-alias-hooks.mjs',import.meta.url)
 const {isDocumentResponse}=await import('../apps/web/src/lib/document-contract.ts')
 const {appendPolygonVertex,polygonCreationCommands,polygonDraftCurrent,polygonVerticesCommands,polygonVerticesValid}=await import('../apps/web/src/editor/polygon.ts')
-const {graphicPointsCommands,selectedGraphic,translatedGraphicObject}=await import('../apps/web/src/editor/graphic-points.ts')
+const {graphicPointsCommands,selectedGraphic}=await import('../apps/web/src/editor/graphic-points.ts')
 const {marqueeSelection,selectionTransform}=await import('../apps/web/src/editor/selection-geometry.ts')
 const {graphicCreationCommands}=await import('../apps/web/src/editor/graphic-creation.ts')
 const {sceneClipboardCopyMatches,sceneClipboardGraphicStyles,sceneClipboardPasteMapping}=await import('../apps/web/src/lib/scene-clipboard-contract.ts')
@@ -32,7 +32,6 @@ test('polygon editing is atomic, captured, no-op aware; legacy endpoints never t
  assert.deepEqual(polygonVerticesCommands(doc,edit),[{op:'update_polygon_vertices',object:polygon.id,vertices:next}]);assert.equal(polygonVerticesCommands(doc,{...edit,vertices:vertices}),null)
  for(const change of [(d)=>d.revision++,(d)=>d.id='other',(d)=>d.scene.objects.find((o)=>o.id===polygon.id).points.pop(),(d)=>d.scene.objects=d.scene.objects.filter((o)=>o.id!==polygon.id)]){const d=structuredClone(doc);change(d);assert.equal(polygonVerticesCommands(d,edit),null)}
  assert.equal(graphicPointsCommands(doc,{...edit,points:next}),null);assert.equal(selectedGraphic(doc,new Set([polygon.id])),null)
- const moved=translatedGraphicObject(polygon,{x:12,y:-5});assert.deepEqual(moved.points,vertices.map((p)=>({x:p.x+12,y:p.y-5})));assert.equal(moved.line_width_pt,10);assert.deepEqual(polygon.points,vertices)
 })
 test('v5 polygon copy retains every vertex and width; legacy profiles and malformed cardinality refuse',()=>{
  for(const width of [null,.1,10]){const v=fixture(width);assert.equal(matches(v),true);assert.deepEqual(sceneClipboardGraphicStyles(JSON.stringify(v.payload))[0],{id:'s6',shape:'polygon',lineWidth:width});for(const version of [2,3,4]){const p=structuredClone(v.payload);p.version=version;if(version===2)for(const o of p.objects)delete o.line_width_pt;assert.equal(sceneClipboardGraphicStyles(JSON.stringify(p)),null)}}

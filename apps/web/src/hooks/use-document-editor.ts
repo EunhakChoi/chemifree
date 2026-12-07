@@ -42,6 +42,7 @@ import {
   type SettingsSource,
   type TrashListResponse,
 } from '@/lib/document-contract'
+import { documentClient as client } from '@/lib/document-client'
 import { sendMark, type DeriveOutcome, type MarkGesture } from '@/editor/mark-gestures'
 import type { CtabChoice } from '@/lib/ct-conversion'
 import { resolutionCommands, resolutionStatus, type Resolution } from '@/editor/stereo-agreement'
@@ -157,8 +158,6 @@ function requireCutEligible(copy: NativeClipboardCopy) {
     throw new ApiError('clipboard_cut_references', 'Scene references target this fragment. Remove those references before Cut, or use Copy.', 0)
   }
 }
-
-const client = new DocumentClient()
 
 /**
  * The view to show when an autosave reply describes the revision already on screen. The reply

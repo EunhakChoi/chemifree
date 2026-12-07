@@ -34,6 +34,7 @@ import {
   LAYOUT_MODEL, LayoutRefusal, readLayoutApplyDiagnostics, readLayoutPreview,
   type LayoutApplied, type LayoutPreview, type LayoutRequest,
 } from '@/lib/document-contract/layout'
+import { readRenderScene, type RenderScene } from '@/lib/document-contract/render-scene'
 import {
   MAX_CLIPBOARD_MOL_BYTES, MAX_CLIPBOARD_SMILES_BYTES, clipboardIncompatible, clipboardId, clipboardMappings,
   clipboardPayloadIds, clipboardReply, clipboardSelection, clipboardTextFits, operationDataReply, sameClipboardIds,
@@ -1622,6 +1623,24 @@ export class DocumentClient {
       throw new ApiError('incompatible_response', 'The local service returned an incompatible layout edit.', 200)
     }
     return { response, unchanged: read.unchanged, overlap: read.overlap }
+  }
+
+  /**
+   * `render.scene`: the read-only layout of the whole document, as data (CONTRACT.md operation
+   * table). The reply is used only when it is exactly what the service sends for `documentId`.
+   */
+  async renderScene(documentId: string): Promise<RenderScene> {
+    const value = await this.write('/api/v1/operations', {
+      contract: 1, request_id: requestId(), profile: 'preserve-semantics', operation: 'render.scene',
+      parameters: { document_id: documentId },
+    }, 'reload')
+    const { code, message } = firstDiagnostic(value)
+    if (!isRecord(value) || value.outcome !== 'ok') {
+      throw new ApiError(code ?? 'scene_unavailable', message ?? 'The local service could not lay out the drawing.', 200)
+    }
+    const scene = readRenderScene(value, documentId)
+    if (scene === null) throw new ApiError('incompatible_response', 'The local service returned an incompatible scene layout.', 200)
+    return scene
   }
 
   async list(query?: ListQuery): Promise<DocumentListResponse> {

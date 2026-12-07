@@ -140,8 +140,11 @@ stays in TypeScript until the font engine (P38b3), because the Rust layout measu
 an advance table where the browser measures it.
 
 1. `render.scene` returns the layout (`DrawingLayout`) as data (done in T3 R1,
-   `crates/application/src/operations/render_scene.rs`); next, the web paints graphics and
-   images from it, which Rust already lays out exactly as the web does. The web still runs no
+   `crates/application/src/operations/render_scene.rs`), and the web canvas paints scene
+   graphics and images from it (T3 R2: `apps/web/src/editor/scene-layout.ts`,
+   `hooks/use-scene-layout.ts`, `editor/scene-graphic.tsx`), asking only for snapshots that hold
+   a graphic or an image. `editor/graphic-marks.ts` stays only for creation previews and the
+   endpoint-drag preview of a selected line, arrow, rectangle or ellipse. The web still runs no
    Rust: it receives data.
 2. New object kinds are laid out only in Rust.
 3. The existing TypeScript atom, bond and label geometry is frozen at its current scope
