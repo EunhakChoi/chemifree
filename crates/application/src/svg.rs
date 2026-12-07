@@ -33,7 +33,7 @@ use crate::{DocumentView, SceneObjectView};
 pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
 pub use label::{AtomLabel, LabelRun};
-pub(crate) use losses::svg_losses;
+pub(crate) use losses::{layout_gaps, svg_losses};
 pub use scene::{GraphicMark, ObjectLayout};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.

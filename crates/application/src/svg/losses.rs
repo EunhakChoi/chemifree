@@ -31,8 +31,20 @@ use crate::{
 /// the features has no losses.
 #[must_use]
 pub(crate) fn svg_losses(view: &DocumentView) -> Vec<Loss> {
+    chemical_graph(view)
+        .into_iter()
+        .chain(layout_gaps(view))
+        .collect()
+}
+
+/// The losses that describe what the drawing layout itself leaves out: every row of
+/// [`svg_losses`] but `chemical_graph`, which says only that an SVG file keeps no graph as data
+/// (the layout does carry the atoms and bonds). `render.scene` reports their features as
+/// `not_laid_out`. Some rows (title, selection) are file content rather than drawing; they stay
+/// here until a layout needs them split out.
+#[must_use]
+pub(crate) fn layout_gaps(view: &DocumentView) -> Vec<Loss> {
     [
-        chemical_graph(view),
         title(view),
         selection(view),
         scene_references(view),

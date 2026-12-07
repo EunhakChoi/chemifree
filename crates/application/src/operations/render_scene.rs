@@ -10,10 +10,6 @@ use super::{Known, OperationResponse, OperationResult, Outcome, failure};
 use crate::svg::{self, ADVANCE_TABLE_ID, DrawingLayout, SCENE_MODEL, ViewBox};
 use crate::{Application, CapabilityCatalog, DocumentRepository};
 
-/// The SVG loss that names nothing missing from the layout: the atoms and bonds are laid out,
-/// and the loss says only that an SVG file does not keep the graph as data.
-const LAID_OUT_GRAPH: &str = "chemical_graph";
-
 /// The `render.scene` parameters: the whole document, and nothing else.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,7 +17,8 @@ pub(super) struct RenderSceneParameters {
     document_id: String,
 }
 
-/// The working copy a scene was laid out from.
+/// The working copy a scene was laid out from: deliberately its id and revision only, not the
+/// whole document that `document.export` echoes, since the layout already describes the drawing.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SceneSnapshot {
     pub document_id: String,
@@ -67,10 +64,9 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         };
         let view = &snapshot.document;
         let (layout, view_box) = svg::layout_and_view_box(view);
-        let not_laid_out: Vec<String> = svg::svg_losses(view)
+        let not_laid_out: Vec<String> = svg::layout_gaps(view)
             .into_iter()
             .map(|loss| loss.feature)
-            .filter(|feature| feature != LAID_OUT_GRAPH)
             .collect();
         let revision = view.revision;
         let result = RenderSceneResult {
