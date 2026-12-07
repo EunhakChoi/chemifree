@@ -21,8 +21,9 @@ use serde_json::{Value, json};
 mod svg_goldens;
 
 use svg_goldens::{
-    bond_order_commands, caption_commands, chain_commands, graphics_only_commands, label_commands,
-    monospace_commands, scene_graphics_commands, scene_image_commands, serif_commands,
+    attachment_point_commands, bond_order_commands, caption_commands, chain_commands,
+    graphics_only_commands, label_commands, marks_hydrogens_left_commands, monospace_commands,
+    radical_commands, scene_graphics_commands, scene_image_commands, serif_commands,
     stereo_mark_commands, two_instance_commands,
 };
 
@@ -161,6 +162,12 @@ fn cases() -> Result<Vec<Case>, Box<dyn Error>> {
         ("scene-image", Some(scene_image_commands())),
         ("graphics-only", Some(graphics_only_commands())),
         ("captions", Some(caption_commands())),
+        ("radicals", Some(radical_commands())),
+        ("attachment-points", Some(attachment_point_commands())),
+        (
+            "marks-hydrogens-left",
+            Some(marks_hydrogens_left_commands()),
+        ),
     ])
 }
 
@@ -239,7 +246,7 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
 
         let reply = scene(&application, "scene", &id);
         assert_eq!(reply["outcome"], "ok", "{name}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-scene-1", "{name}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-scene-2", "{name}: {reply}");
         assert_eq!(reply["model_id"], SCENE_MODEL, "{name}: {reply}");
         assert_eq!(reply["document_revision"], revision, "{name}: {reply}");
         assert_eq!(reply["loss_report"], json!([]), "{name}: {reply}");
@@ -443,18 +450,20 @@ fn not_laid_out_names_the_svg_losses_but_not_the_graph() -> TestResult {
     let directory = tempfile::tempdir()?;
     let application = exporting_app(directory.path());
     let id = create(&application)?;
-    let radical_carbon_and_oxygen = json!([
+    // Bold labels are the one layout loss left here: the layout draws the radical dot.
+    let bold_radical_carbon_and_oxygen = json!([
         {"op": "add_atom", "element": "C", "position": {"x": 0, "y": 0}, "radical": "doublet"},
         {"op": "add_atom", "element": "O", "position": {"x": 26, "y": 15},
          "bond_to": {"atom": "a1", "order": "single"}},
+        {"op": "update_settings", "label_weight": "bold"},
     ]);
-    transact(&application, &id, radical_carbon_and_oxygen);
+    transact(&application, &id, bold_radical_carbon_and_oxygen);
     let reply = scene(&application, "scene", &id);
     assert_eq!(reply["outcome"], "ok", "a scene asks no consent: {reply}");
     assert_eq!(reply["loss_report"], json!([]), "{reply}");
     assert_eq!(
         reply["result"]["not_laid_out"],
-        json!(["radical_mark"]),
+        json!(["label_typography"]),
         "{reply}"
     );
 
@@ -473,20 +482,20 @@ fn not_laid_out_names_the_svg_losses_but_not_the_graph() -> TestResult {
     let exported = svg_export_losses(&application, &id)?;
     assert_eq!(
         exported,
-        ["chemical_graph", "radical_mark"],
+        ["chemical_graph", "label_typography"],
         "the export also reports the graph"
     );
     Ok(())
 }
 
 #[test]
-fn the_svg_model_is_unchanged() {
+fn the_svg_and_scene_model_ids_are_pinned() {
     assert_eq!(
-        SVG_MODEL, "chemifree-svg-3",
+        SVG_MODEL, "chemifree-svg-4",
         "the SVG markup version changes with its goldens"
     );
     assert_eq!(
-        SCENE_MODEL, "chemifree-scene-1",
+        SCENE_MODEL, "chemifree-scene-2",
         "the scene layout has a version of its own"
     );
     assert_ne!(

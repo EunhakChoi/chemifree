@@ -194,3 +194,38 @@ pub fn caption_commands() -> Value {
         ]}
     ])
 }
+
+/// A carbon of each radical kind (sans-serif, 12 pt): a doublet bonded to an oxygen above it, so
+/// the bond is trimmed at the dots, then a singlet, a triplet and an unknown radical.
+pub fn radical_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"C","position":{"x":0,"y":0},"radical":"doublet"},
+        {"op":"add_atom","element":"O","position":{"x":0,"y":-30},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"C","position":{"x":30,"y":0},"radical":"singlet"},
+        {"op":"add_atom","element":"C","position":{"x":60,"y":0},"radical":"triplet"},
+        {"op":"add_atom","element":"C","position":{"x":90,"y":0},"radical":"unknown"}
+    ])
+}
+
+/// Attachment points in a serif face at 18 pt: a nitrogen with three, bonded to a carbon below it,
+/// and an oxygen with a triplet radical and two attachment points.
+pub fn attachment_point_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"N","position":{"x":0,"y":0},"attachment_points":[1,2,3]},
+        {"op":"add_atom","element":"C","position":{"x":0,"y":40},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"O","position":{"x":50,"y":0},"radical":"triplet","attachment_points":[1,4]},
+        {"op":"update_settings","label_font":"serif","label_size_pt":18}
+    ])
+}
+
+/// Marks beside hydrogens drawn on the left, in a monospace face at 9 pt: a nitrogen with two
+/// stated hydrogens, an unknown radical and attachment point 2, whose bond leans right, and an
+/// oxygen with a doublet radical.
+pub fn marks_hydrogens_left_commands() -> Value {
+    json!([
+        {"op":"add_atom","element":"N","position":{"x":0,"y":0},"hydrogens":{"mode":"specified","count":2},"radical":"unknown","attachment_points":[2]},
+        {"op":"add_atom","element":"C","position":{"x":26,"y":0},"bond_to":{"atom":"a1","order":"single"}},
+        {"op":"add_atom","element":"O","position":{"x":26,"y":30},"radical":"doublet","bond_to":{"atom":"a2","order":"single"}},
+        {"op":"update_settings","label_font":"monospace","label_size_pt":9}
+    ])
+}

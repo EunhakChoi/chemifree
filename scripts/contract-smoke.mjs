@@ -1730,7 +1730,7 @@ try {
     await both((id) => request('op-close', 'document.close', { document_id: id }))
 
     {
-      // SVG drawing export (P38a). A radical dot is a loss the picture does not draw, so the first
+      // SVG drawing export (P38a). The radical dot is drawn; bold labels are a loss the picture does not draw, so the first
       // export asks for consent with its digest. The accepted export is partial because the atoms
       // are a picture, not a machine-readable graph. both() compares whole replies, so the content
       // and the digest also agree between HTTP and the CLI.
@@ -1745,6 +1745,7 @@ try {
         commands: [
           { op: 'add_atom', element: 'C', position: { x: 0, y: 0 }, radical: 'doublet' },
           { op: 'add_atom', element: 'O', position: { x: 26, y: 15 }, bond_to: { atom: 'a1', order: 'single' } },
+          { op: 'update_settings', label_weight: 'bold' },
         ],
       })
       assert.equal((await both(svgDraw)).document_revision, 1)
@@ -1752,7 +1753,7 @@ try {
       const svgRefused = await both((id) => request('op-svg-refused', 'document.export', { format: 'svg', document_id: id }))
       assert.deepEqual(
         [svgRefused.outcome, svgRefused.diagnostics[0].code, svgRefused.diagnostics[0].details.features],
-        ['error', 'loss_consent_required', ['radical_mark']])
+        ['error', 'loss_consent_required', ['label_typography']])
       const lossDigest = svgRefused.diagnostics[0].details.loss_digest
       const svgAccepted = await both((id) => request('op-svg-accepted', 'document.export', {
         format: 'svg', document_id: id, accepted_losses: lossDigest }))
@@ -1763,9 +1764,10 @@ try {
       const scene = await both((id) => request('op-render-scene', 'render.scene', { document_id: id }))
       assert.deepEqual(
         [scene.outcome, scene.model_id, scene.result.model, scene.result.font_table, scene.result.snapshot.revision],
-        ['ok', 'chemifree-scene-1', 'chemifree-scene-1', svgAccepted.result.font_table, 1])
+        ['ok', 'chemifree-scene-2', 'chemifree-scene-2', svgAccepted.result.font_table, 1])
       assert.deepEqual(scene.result.view_box, svgAccepted.result.view_box, 'the scene and the SVG share one view box')
-      assert.ok(scene.result.not_laid_out.includes('radical_mark'), JSON.stringify(scene.result.not_laid_out))
+      assert.ok(scene.result.not_laid_out.includes('label_typography'), JSON.stringify(scene.result.not_laid_out))
+      assert.ok(!scene.result.not_laid_out.includes('radical_mark'), 'the radical dot is laid out')
       assert.ok(!scene.result.not_laid_out.includes('chemical_graph'), 'the graph is laid out')
       // An SVG is written by document.export only: importing the one just written is refused.
       const svgImported = await both((id) => request('op-svg-import', 'document.import', {

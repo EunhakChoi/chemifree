@@ -4,6 +4,7 @@
 // label modules, in the order structure-canvas.tsx draws them, and compares the two. Both sides round
 // stroke coordinates to the hundredth and a tie can round one step apart, so strokes agree within
 // 0.011; label and atom numbers within 1e-6; texts, weights, shapes, patterns, counts and ids exactly.
+// Each label's radical dots and marks (the ? of an unknown radical and the attachment points) are compared as part of it.
 // It only reads the fixture. The web is run without browser label metrics, as the Rust renderer is.
 // Each case's paint list (`objects`, P38b1) is compared too: kinds and ids exactly; graphic marks and image
 // rectangles within 1e-6 (a graphic's numbers are copied or computed without the rounding bonds' strokes need).
@@ -29,7 +30,7 @@ const NUMBER_TOLERANCE=1e-6
 // Compared exactly whatever their type: texts, font weights, shape and pattern names, counts.
 const EXACT_KEYS=new Set(['shape','pattern','text','weight','halfWaves'])
 // The golden documents in the order the Rust fixture lists them.
-const CASE_NAMES=['chain-bare-vertices','bond-orders','stereo-marks','labels','settings-wide-serif','monospace-small','two-instances','scene-object-order','empty','scene-graphics','scene-image','graphics-only','captions']
+const CASE_NAMES=['chain-bare-vertices','bond-orders','stereo-marks','labels','settings-wide-serif','monospace-small','two-instances','scene-object-order','empty','scene-graphics','scene-image','graphics-only','captions','radicals','attachment-points','marks-hydrogens-left']
 
 // The order structure-canvas.tsx draws the placements in: sorted by where their objects stand in
 // scene.objects. An instance without an object comes first, as indexOf gives it -1.
@@ -42,11 +43,17 @@ function drawingOrder(document){
 
 // The label fields the Rust renderer records (`AtomLabel` in svg/label.rs): the offset of the label's
 // chunk, its runs, the chunk's box, and the box of the whole label, which clips bonds. The web lays a
-// label out as one chunk that holds every run in reading order.
+// label out as one chunk that holds every run in reading order. Its marks (the ? of an unknown radical and
+// the attachment points: role, anchor, offset, runs and box) and its radical dots (centre, radius and whether
+// hollow) are recorded under the same keys. Their numbers agree within the number tolerance; role, anchor and
+// hollow are not numbers, so they agree exactly.
+const runRecord=({shift,size,text,weight})=>({shift,size,text,weight})
 function labelRecord(label){
  assert.equal(label.chunks.length,1,'a web label is one chunk of runs')
  const [chunk]=label.chunks
- return {x:chunk.x,runs:chunk.runs.map(({shift,size,text,weight})=>({shift,size,text,weight})),chunkBox:chunk.box,box:label.box}
+ return {x:chunk.x,runs:chunk.runs.map(runRecord),chunkBox:chunk.box,box:label.box,
+  marks:label.marks.map((mark)=>({role:mark.role,anchor:mark.anchor,x:mark.x,y:mark.y,runs:mark.runs.map(runRecord),box:mark.box})),
+  dots:label.dots.map(({dx,dy,radius,hollow})=>({dx,dy,radius,hollow}))}
 }
 
 // The web's layout of a document, instance by instance in drawing order, in the shape of the Rust
@@ -173,21 +180,12 @@ function assertObjectsAgree(document,expected){
  }
 }
 
-// P38a1 draws neither radical dots nor attachment points, so a parity case has neither.
-function assertPlainAtoms(document){
- for(const atom of document.atoms){
-  assert.equal(atom.radical,'none',`${atom.id}: a radical is not drawn in P38a1`)
-  assert.deepEqual(atom.attachment_points,[],`${atom.id}: attachment points are not drawn in P38a1`)
- }
-}
-
-test('the parity fixture holds the thirteen golden documents in order',()=>{
+test('the parity fixture holds the sixteen golden documents in order',()=>{
  assert.deepEqual(fixture.cases.map((testCase)=>testCase.name),CASE_NAMES)
 })
 
 for(const testCase of fixture.cases){
  test(`${testCase.name}: the web layout is the Rust layout`,()=>{
-  assertPlainAtoms(testCase.document)
   assertLayoutAgrees(webLayout(testCase.document),testCase.layout.instances)
  })
  test(`${testCase.name}: the web paint list is the Rust paint list`,()=>{

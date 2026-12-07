@@ -1,6 +1,7 @@
 //! The label of an atom (`atomLabel` and `layout` in `apps/web/src/editor/label.ts`), in normal
 //! typography: upright, weight 500 for the symbol and `H`, weight 400 for the small runs. Radical
-//! dots, the `?` of an unknown radical and attachment points are not drawn and are not in the box.
+//! dots, the `?` of an unknown radical and the attachment-point mark are laid out as `layout` in
+//! label.ts lays them out, and they are in the label box.
 //! Bold, italic, underline, outline and shadow are drawn as normal typography; P38a2 reports them
 //! as a loss.
 
@@ -30,6 +31,22 @@ const COUNT_SHIFT: f64 = 4.0;
 const SCRIPT_SHIFT: f64 = -5.0;
 /// The minus sign the canvas writes for a negative charge (`chargeText`).
 const MINUS_SIGN: char = '\u{2212}';
+/// The size of the `?` of an unknown radical and of the attachment-point mark (`MARK_SIZE`).
+const MARK_SIZE: f64 = 7.0;
+/// The weight of the marks: the default 400 of `run`, whatever the weight of the label.
+const MARK_WEIGHT: u16 = 400;
+/// The radius of a radical dot at the built-in size (`DOT_RADIUS`).
+const DOT_RADIUS: f64 = 1.4;
+/// The gap between a radical dot and the top of the symbol's box: the `- 1` of `dotY` in label.ts.
+const DOT_GAP: f64 = 1.0;
+/// The x of each dot of a singlet or a triplet, on either side of the atom (`dx` in `layout`).
+const DOT_PAIR_OFFSET: f64 = 2.4;
+/// The x of the dot of an unknown radical (`dx` in `layout`).
+const UNKNOWN_DOT_DX: f64 = -2.0;
+/// The x of the `?` of an unknown radical, where its chunk starts (`0.5` in `layout`).
+const UNKNOWN_MARK_X: f64 = 0.5;
+/// How far a dot's box reaches past the dot's radius on each side (`dotBoxes`).
+const DOT_MARGIN: f64 = 0.5;
 
 /// How the labels of a drawing are set: the font, the label size in pt, and which carbons are
 /// labelled (the parts of `LabelStyle` that the export reads from the document's settings).
@@ -50,9 +67,54 @@ pub struct LabelRun {
     pub weight: u16,
 }
 
-/// The label of one atom at one size (`AtomLabel` in label.ts, without its radical and attachment
-/// marks). The text is centred at `x` from the atom and at the atom's height. `chunk_box` is the
-/// box the text reserves and `bounds` the label box with its padding; both are relative to the atom.
+/// Where a chunk of text sits along x from its anchor: starting at it, or centred on it
+/// (`LabelChunk.anchor` in label.ts). A label never ends its text at its anchor, so label.ts's
+/// `end` is not modelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChunkAnchor {
+    /// The text starts at its anchor.
+    Start,
+    /// The text is centred on its anchor.
+    Middle,
+}
+
+/// What a small text mark stands for (`LabelChunk.role` of a mark in label.ts).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MarkRole {
+    /// The `?` of a radical stated as unknown.
+    Radical,
+    /// The attachment points of an atom.
+    Attachment,
+}
+
+/// A small text mark of a label, relative to the atom: the `?` of an unknown radical or the
+/// attachment points. `bounds` is the box the mark reserves, as `chunk_box` is for the symbol.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LabelMark {
+    pub role: MarkRole,
+    pub anchor: ChunkAnchor,
+    pub x: f64,
+    pub y: f64,
+    pub runs: Vec<LabelRun>,
+    #[serde(rename = "box")]
+    pub bounds: LabelBox,
+}
+
+/// A radical dot, relative to the atom: a circle of `radius` centred at (`dx`, `dy`) (`LabelDot` in
+/// label.ts). A `hollow` dot is the ring of a triplet's dot.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct LabelDot {
+    pub dx: f64,
+    pub dy: f64,
+    pub radius: f64,
+    pub hollow: bool,
+}
+
+/// The label of one atom at one size (`AtomLabel` in label.ts). The text is centred at `x` from the
+/// atom and at the atom's height. `chunk_box` is the box the text reserves and `bounds` the label
+/// box with its padding, which also encloses `marks` and `dots`; all are relative to the atom.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AtomLabel {
     pub x: f64,
@@ -61,6 +123,10 @@ pub struct AtomLabel {
     pub chunk_box: LabelBox,
     #[serde(rename = "box")]
     pub bounds: LabelBox,
+    /// Small text marks: the attachment points, and a radical stated as unknown.
+    pub marks: Vec<LabelMark>,
+    /// The radical dots, above the symbol.
+    pub dots: Vec<LabelDot>,
 }
 
 /// Whether an atom is labelled (`showsLabel`). With the default carbon labels a bonded carbon that
@@ -143,13 +209,21 @@ pub(super) fn atom_label(
 }
 
 /// The label of `atom` at the built-in size (`layout`): the symbol, centred on the atom, with the
-/// hydrogens, isotope and charge beside it.
+/// hydrogens, isotope and charge beside it, and the radical dots and marks around it.
 fn layout(atom: &AtomView, hydrogens_left: bool, face: LabelFontDto) -> AtomLabel {
     let symbol = match (atom.kind, &atom.query) {
         (AtomKindView::Query, Some(query)) => canvas_query_label(query),
         _ => atom.element.clone(),
     };
     let symbol_run = run(&symbol, LABEL_SIZE, 0.0, SYMBOL_WEIGHT);
+    // The symbol's reserved box, centred on the atom: radical dots go above it, marks below it.
+    let symbol_box = chunk_box(
+        std::slice::from_ref(&symbol_run),
+        face,
+        ChunkAnchor::Middle,
+        0.0,
+        0.0,
+    );
     let hydrogens = hydrogen_runs(atom.hydrogens);
     let (mut before, mut after) = if hydrogens_left {
         (hydrogens, Vec::new())
@@ -174,8 +248,58 @@ fn layout(atom: &AtomView, hydrogens_left: bool, face: LabelFontDto) -> AtomLabe
     let mut runs = before;
     runs.push(symbol_run);
     runs.extend(after);
-    let reserved = chunk_box(&runs, face, centre);
-    let content = geometry::union(&[reserved]);
+    let reserved = chunk_box(&runs, face, ChunkAnchor::Middle, centre, 0.0);
+
+    let dot_y = symbol_box.y - DOT_RADIUS - DOT_GAP;
+    let dot = |dx: f64, hollow: bool| LabelDot {
+        dx,
+        dy: dot_y,
+        radius: DOT_RADIUS,
+        hollow,
+    };
+    let mut dots: Vec<LabelDot> = Vec::new();
+    let mut marks: Vec<LabelMark> = Vec::new();
+    match atom.radical {
+        RadicalDto::None => {}
+        RadicalDto::Doublet => dots.push(dot(0.0, false)),
+        RadicalDto::Singlet | RadicalDto::Triplet => {
+            let hollow = atom.radical == RadicalDto::Triplet;
+            dots.extend([dot(-DOT_PAIR_OFFSET, hollow), dot(DOT_PAIR_OFFSET, hollow)])
+        }
+        RadicalDto::Unknown => {
+            dots.push(dot(UNKNOWN_DOT_DX, false));
+            marks.push(mark(
+                MarkRole::Radical,
+                ChunkAnchor::Start,
+                UNKNOWN_MARK_X,
+                dot_y,
+                "?",
+                face,
+            ));
+        }
+    }
+    if !atom.attachment_points.is_empty() {
+        let below = symbol_box.y + symbol_box.height + font::HALF_HEIGHT * MARK_SIZE;
+        let points: Vec<String> = atom.attachment_points.iter().map(u8::to_string).collect();
+        marks.push(mark(
+            MarkRole::Attachment,
+            ChunkAnchor::Middle,
+            0.0,
+            below,
+            &format!("ap{}", points.join(",")),
+            face,
+        ));
+    }
+
+    let mut boxes = vec![reserved];
+    boxes.extend(marks.iter().map(|item| item.bounds));
+    boxes.extend(dots.iter().map(|item| LabelBox {
+        x: item.dx - DOT_RADIUS - DOT_MARGIN,
+        y: item.dy - DOT_RADIUS - DOT_MARGIN,
+        width: 2.0 * DOT_RADIUS + 1.0,
+        height: 2.0 * DOT_RADIUS + 1.0,
+    }));
+    let content = geometry::union(&boxes);
     AtomLabel {
         x: centre,
         runs,
@@ -186,6 +310,8 @@ fn layout(atom: &AtomView, hydrogens_left: bool, face: LabelFontDto) -> AtomLabe
             width: content.width + 2.0 * PADDING,
             height: content.height + 2.0 * PADDING,
         },
+        marks,
+        dots,
     }
 }
 
@@ -215,6 +341,28 @@ fn run(text: &str, size: f64, shift: f64, weight: u16) -> LabelRun {
     }
 }
 
+/// A small text mark of `text` at (`x`, `y`), in the weight of `MARK_WEIGHT` whatever the label's
+/// weight: a chunk of one `run` in label.ts.
+fn mark(
+    role: MarkRole,
+    anchor: ChunkAnchor,
+    x: f64,
+    y: f64,
+    text: &str,
+    face: LabelFontDto,
+) -> LabelMark {
+    let runs = vec![run(text, MARK_SIZE, 0.0, MARK_WEIGHT)];
+    let bounds = chunk_box(&runs, face, anchor, x, y);
+    LabelMark {
+        role,
+        anchor,
+        x,
+        y,
+        runs,
+        bounds,
+    }
+}
+
 /// The advance of `runs` in `face`, each at its own size, summed from the first run to the last.
 fn runs_advance(runs: &[LabelRun], face: LabelFontDto) -> f64 {
     runs.iter().fold(0.0, |total, item| {
@@ -222,9 +370,16 @@ fn runs_advance(runs: &[LabelRun], face: LabelFontDto) -> f64 {
     })
 }
 
-/// The box a centred chunk of `runs` reserves (`chunk`, normal path): its advance centred on `x`,
-/// a height from each run's shift and half height, and the font's overhang at both ends.
-fn chunk_box(runs: &[LabelRun], face: LabelFontDto, x: f64) -> LabelBox {
+/// The box a chunk of `runs` reserves (`chunk`, normal path): its advance laid out from `x` by
+/// `anchor`, a height from each run's shift and half height, and the font's overhang at both ends.
+/// The chunk is anchored at (`x`, `y`), and its runs are shifted from `y`.
+fn chunk_box(
+    runs: &[LabelRun],
+    face: LabelFontDto,
+    anchor: ChunkAnchor,
+    x: f64,
+    y: f64,
+) -> LabelBox {
     let advance = runs_advance(runs, face);
     let overhang = runs.iter().fold(0.0, |most, item| {
         f64::max(most, font::overhang(face) * item.size)
@@ -235,9 +390,13 @@ fn chunk_box(runs: &[LabelRun], face: LabelFontDto, x: f64) -> LabelBox {
     let bottom = runs.iter().fold(f64::NEG_INFINITY, |most, item| {
         f64::max(most, item.shift + font::HALF_HEIGHT * item.size)
     });
+    let start = match anchor {
+        ChunkAnchor::Start => x,
+        ChunkAnchor::Middle => x - advance / 2.0,
+    };
     LabelBox {
-        x: x - advance / 2.0 - overhang,
-        y: top,
+        x: start - overhang,
+        y: y + top,
         width: advance + overhang + overhang,
         height: bottom - top,
     }
@@ -245,20 +404,80 @@ fn chunk_box(runs: &[LabelRun], face: LabelFontDto, x: f64) -> LabelBox {
 
 /// `label` with every length in it multiplied by `factor` (`scaled`).
 fn scaled(label: AtomLabel, factor: f64) -> AtomLabel {
+    let AtomLabel {
+        x,
+        runs,
+        chunk_box,
+        bounds,
+        marks,
+        dots,
+    } = label;
     AtomLabel {
-        x: label.x * factor,
-        runs: label
-            .runs
-            .into_iter()
-            .map(|item| LabelRun {
-                text: item.text,
-                size: item.size * factor,
-                shift: item.shift * factor,
-                weight: item.weight,
-            })
-            .collect(),
-        chunk_box: scale_box(label.chunk_box, factor),
-        bounds: scale_box(label.bounds, factor),
+        x: x * factor,
+        runs: runs.into_iter().map(|item| item.scaled(factor)).collect(),
+        chunk_box: scale_box(chunk_box, factor),
+        bounds: scale_box(bounds, factor),
+        marks: marks.into_iter().map(|item| item.scaled(factor)).collect(),
+        dots: dots.into_iter().map(|item| item.scaled(factor)).collect(),
+    }
+}
+
+// Each `scaled` destructures without `..`, so a new length field cannot be left unscaled silently.
+impl LabelRun {
+    /// This run with its size and its shift multiplied by `factor`.
+    fn scaled(self, factor: f64) -> Self {
+        let Self {
+            text,
+            size,
+            shift,
+            weight,
+        } = self;
+        Self {
+            text,
+            size: size * factor,
+            shift: shift * factor,
+            weight,
+        }
+    }
+}
+
+impl LabelMark {
+    /// This mark with its position, runs and box multiplied by `factor`.
+    fn scaled(self, factor: f64) -> Self {
+        let Self {
+            role,
+            anchor,
+            x,
+            y,
+            runs,
+            bounds,
+        } = self;
+        Self {
+            role,
+            anchor,
+            x: x * factor,
+            y: y * factor,
+            runs: runs.into_iter().map(|item| item.scaled(factor)).collect(),
+            bounds: scale_box(bounds, factor),
+        }
+    }
+}
+
+impl LabelDot {
+    /// This dot with its offsets and radius multiplied by `factor`.
+    fn scaled(self, factor: f64) -> Self {
+        let Self {
+            dx,
+            dy,
+            radius,
+            hollow,
+        } = self;
+        Self {
+            dx: dx * factor,
+            dy: dy * factor,
+            radius: radius * factor,
+            hollow,
+        }
     }
 }
 

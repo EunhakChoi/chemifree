@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use super::caption;
 use super::font;
 use super::geometry::{self, PathStep, Pattern, Point, Stroke};
-use super::label::AtomLabel;
+use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
 use crate::{DocumentView, SceneObjectView};
 
@@ -192,13 +192,21 @@ fn stroke_element(stroke: &Stroke) -> String {
     }
 }
 
-/// One atom's label as a text element centred at `at` (`ChunkText`). Each run is a `tspan` whose
-/// `dy` is its shift less the shift of the run before it, since SVG shifts are relative; a zero
-/// `dy` is left out.
-fn text_element(at: Point, label: &AtomLabel) -> String {
+/// The `text-anchor` value of a chunk's anchor.
+fn anchor_value(anchor: ChunkAnchor) -> &'static str {
+    match anchor {
+        ChunkAnchor::Start => "start",
+        ChunkAnchor::Middle => "middle",
+    }
+}
+
+/// One chunk of text as a text element anchored at (`x`, `y`) (`ChunkText`). Each run is a `tspan`
+/// whose `dy` is its shift less the shift of the run before it, since SVG shifts are relative; a
+/// zero `dy` is left out.
+fn chunk_text(x: f64, y: f64, anchor: ChunkAnchor, runs: &[LabelRun]) -> String {
     let mut tspans: Vec<String> = Vec::new();
     let mut previous = 0.0;
-    for item in &label.runs {
+    for item in runs {
         let shift = geometry::round2(item.shift);
         let step = shift - previous;
         previous = shift;
@@ -215,16 +223,62 @@ fn text_element(at: Point, label: &AtomLabel) -> String {
         ));
     }
     format!(
-        r##"<text x="{}" y="{}" text-anchor="middle" dominant-baseline="central" xml:space="preserve">{}</text>"##,
-        number(at.x + label.x),
-        number(at.y),
+        r##"<text x="{}" y="{}" text-anchor="{}" dominant-baseline="central" xml:space="preserve">{}</text>"##,
+        number(x),
+        number(y),
+        anchor_value(anchor),
         tspans.concat()
     )
 }
 
+/// The main text of one atom's label, centred at `at`: its symbol with any hydrogens, isotope and
+/// charge. The marks and radical dots of the label are written by `label_elements`.
+fn text_element(at: Point, label: &AtomLabel) -> String {
+    chunk_text(at.x + label.x, at.y, ChunkAnchor::Middle, &label.runs)
+}
+
+/// One radical dot as a circle of its radius, centred at `at` plus the dot's offset. A hollow dot
+/// is a ring with no fill and a stroke of `round(radius * 3 / 7)`, as `AtomMark` draws it in
+/// `structure-canvas.tsx`; a filled dot takes the fill of its label group.
+fn dot_element(at: Point, dot: &LabelDot) -> String {
+    let centre = format!(
+        r#"cx="{}" cy="{}" r="{}""#,
+        number(at.x + dot.dx),
+        number(at.y + dot.dy),
+        number(dot.radius)
+    );
+    if dot.hollow {
+        format!(
+            r##"<circle {centre} fill="none" stroke="#000000" stroke-width="{}"/>"##,
+            number(dot.radius * 3.0 / 7.0)
+        )
+    } else {
+        format!("<circle {centre}/>")
+    }
+}
+
+/// The elements of one atom's label in paint order, as `AtomMark` in `structure-canvas.tsx` paints
+/// them: the main text, then each mark, then each radical dot.
+fn label_elements(at: Point, label: &AtomLabel) -> Vec<String> {
+    let mut elements = vec![text_element(at, label)];
+    for mark in &label.marks {
+        elements.push(chunk_text(
+            at.x + mark.x,
+            at.y + mark.y,
+            mark.anchor,
+            &mark.runs,
+        ));
+    }
+    for dot in &label.dots {
+        elements.push(dot_element(at, dot));
+    }
+    elements
+}
+
 /// One instance as a group: its bonds' strokes in the order of `view.bonds`, in a group with the
-/// stroke style, and its labels in the order of `view.atoms`, in a group with the label font. A
-/// group is written only when it has something in it.
+/// stroke style, and its labels in the order of `view.atoms`, each with its marks and radical dots
+/// (`label_elements`), in a group with the label font. A group is written only when it has
+/// something in it.
 fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) -> Vec<String> {
     let strokes: Vec<String> = view
         .bonds
@@ -233,14 +287,15 @@ fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) 
         .flatten()
         .map(stroke_element)
         .collect();
-    let texts: Vec<String> = view
+    let label_markup: Vec<String> = view
         .atoms
         .iter()
         .filter_map(|atom| {
             let label = instance.labels.get(&atom.id)?;
             let at = instance.atoms.get(&atom.id)?;
-            Some(text_element(*at, label))
+            Some(label_elements(*at, label))
         })
+        .flatten()
         .collect();
     let mut lines = vec!["<g>".to_owned()];
     if !strokes.is_empty() {
@@ -251,9 +306,9 @@ fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) 
         lines.extend(strokes);
         lines.push("</g>".to_owned());
     }
-    if !texts.is_empty() {
+    if !label_markup.is_empty() {
         lines.push(format!(r##"<g fill="#000000" font-family="{family}">"##));
-        lines.extend(texts);
+        lines.extend(label_markup);
         lines.push("</g>".to_owned());
     }
     lines.push("</g>".to_owned());
@@ -502,6 +557,8 @@ mod tests {
             runs: vec![run(text, 12.0, 0.0, 400)],
             chunk_box: bounds,
             bounds,
+            marks: Vec::new(),
+            dots: Vec::new(),
         };
         let fragment = text_element(Point { x: 0.0, y: 0.0 }, &label);
         roxmltree::Document::parse(&fragment).unwrap_or_else(|error| {
@@ -549,6 +606,8 @@ mod tests {
             ],
             chunk_box: bounds,
             bounds,
+            marks: Vec::new(),
+            dots: Vec::new(),
         };
         assert_eq!(
             text_element(Point { x: 10.0, y: 20.0 }, &label),

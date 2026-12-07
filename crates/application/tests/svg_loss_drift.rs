@@ -93,11 +93,10 @@ fn base_transaction() -> Value {
 
 /// The rows, in the order the report lists them.
 ///
-/// The radical and attachment-point rows on the oxygen check that a state the label does not show
-/// leaves the content alone. The `radical-on-carbon` and `attachment-point-on-carbon` rows use a
-/// bonded bare carbon: a recorded radical or attachment point makes the renderer label that carbon,
-/// so their content changes. The `bold-on-bare-carbons` row changes the oxygen to a carbon, so no
-/// atom is labelled and bold reaches no drawn text.
+/// The radical and attachment-point rows on the oxygen check that the dots and marks are drawn.
+/// The `radical-on-carbon` and `attachment-point-on-carbon` rows check that such a state labels a
+/// bonded bare carbon. The `bold-on-bare-carbons` row changes the oxygen to a carbon, so no atom is
+/// labelled and bold reaches no drawn text.
 ///
 /// No row sets a crossed mark on a single bond. `set_bond_mark` and `update_bond` both validate the
 /// bond and refuse a mark that does not fit its order (`stereo_mark_bond_order`), so no transaction
@@ -117,6 +116,14 @@ fn table() -> Vec<Row> {
         drawn_row(
             "isotope",
             json!([{"op": "update_atom", "atom": "a4", "isotope": 18}]),
+        ),
+        drawn_row(
+            "radical",
+            json!([{"op": "update_atom", "atom": "a4", "radical": "doublet"}]),
+        ),
+        drawn_row(
+            "attachment-point",
+            json!([{"op": "update_atom", "atom": "a4", "attachment_points": [1]}]),
         ),
         drawn_row(
             "bond-order",
@@ -210,18 +217,6 @@ fn table() -> Vec<Row> {
             ]),
         ),
         // Not drawn: the content is byte-identical and the named losses appear.
-        dropped_row(
-            "radical",
-            json!([{"op": "update_atom", "atom": "a4", "radical": "doublet"}]),
-            &["chemical_graph", "radical_mark"],
-            &["radical_mark"],
-        ),
-        dropped_row(
-            "attachment-point",
-            json!([{"op": "update_atom", "atom": "a4", "attachment_points": [1]}]),
-            &["chemical_graph", "attachment_point_mark"],
-            &["attachment_point_mark"],
-        ),
         // A caption with a character outside the drawn set is not drawn, so the content is
         // byte-identical and only the caption loss appears. The character is 漢 (U+6F22).
         dropped_row(
@@ -375,26 +370,16 @@ fn table() -> Vec<Row> {
             features: &["chemical_graph", "zero_length_bond"],
             consent: NONE,
         },
-        // Label-rule rows: a bonded bare carbon with a recorded radical or attachment point shows
-        // its label, so the content changes.
-        Row {
-            name: "radical-on-carbon",
-            transaction: json!({"commands": [
-                {"op": "update_atom", "atom": "a1", "radical": "doublet"}
-            ]}),
-            drawn: true,
-            features: &["chemical_graph", "radical_mark"],
-            consent: &["radical_mark"],
-        },
-        Row {
-            name: "attachment-point-on-carbon",
-            transaction: json!({"commands": [
-                {"op": "update_atom", "atom": "a1", "attachment_points": [1]}
-            ]}),
-            drawn: true,
-            features: &["chemical_graph", "attachment_point_mark"],
-            consent: &["attachment_point_mark"],
-        },
+        // A bonded bare carbon with a recorded radical or attachment point shows its label and its
+        // marks, so the content changes and no loss appears.
+        drawn_row(
+            "radical-on-carbon",
+            json!([{"op": "update_atom", "atom": "a1", "radical": "doublet"}]),
+        ),
+        drawn_row(
+            "attachment-point-on-carbon",
+            json!([{"op": "update_atom", "atom": "a1", "attachment_points": [1]}]),
+        ),
         // The oxygen of the base becomes a carbon, so every atom is a bare carbon and no label is
         // drawn. Bold reaches no drawn text, so no label_typography loss appears. The content
         // changes, because the oxygen label is gone.
@@ -657,7 +642,7 @@ fn the_underline_flag_alone_changes_no_drawn_byte() {
 }
 
 /// The loss report lists features in the order `svg_losses` gives them. This document states
-/// sixteen of the table's seventeen features. The seventeenth, `stereo_mark`, sits between
+/// fourteen of the table's fifteen features. The fifteenth, `stereo_mark`, sits between
 /// `zero_length_bond` and `stereo_configuration` and is absent: no transaction can state a mark
 /// that its bond's order does not draw, so no document built from transactions reaches it (see
 /// `table`).
@@ -676,8 +661,6 @@ fn the_loss_report_lists_the_reachable_features_in_the_documented_order() {
                 {"op": "group", "objects": ["s2", "s3"]},
                 {"op": "rename", "title": "Drift fixture"},
                 {"op": "update_settings", "label_weight": "bold"},
-                {"op": "update_atom", "atom": "a4", "radical": "doublet"},
-                {"op": "update_atom", "atom": "a7", "attachment_points": [1]},
                 {"op": "add_atom", "query": {"kind": "list", "elements": ["N", "O", "S", "P"]},
                     "position": {"x": 0, "y": 120}},
                 {"op": "set_atom_configuration", "atom": "a2",
@@ -702,8 +685,6 @@ fn the_loss_report_lists_the_reachable_features_in_the_documented_order() {
             "scene_references",
             "scene_group",
             "label_typography",
-            "radical_mark",
-            "attachment_point_mark",
             "query_label_truncated",
             "query_bond_expression",
             "zero_length_bond",
@@ -715,12 +696,10 @@ fn the_loss_report_lists_the_reachable_features_in_the_documented_order() {
         ],
         consent: &[
             "abbreviation_display",
-            "attachment_point_mark",
             "caption",
             "caption_underline",
             "label_typography",
             "query_label_truncated",
-            "radical_mark",
             "stereo_configuration",
             "stereo_group",
         ],

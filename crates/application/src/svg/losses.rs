@@ -3,7 +3,7 @@
 //! feature, in the fixed order below, and each one is `dropped`. A feature found at several IDs
 //! lists them in ascending ID order.
 //!
-//! The table has 17 features. Scene graphics and images are drawn, so they are not reported. A
+//! The table has 15 features. Scene graphics and images are drawn, so they are not reported. A
 //! caption outside the drawn character set is not drawn and needs consent, and the underline of a
 //! drawn caption is not drawn and needs consent. A scene group has no ink of its own, and scene
 //! references are not drawn or kept; neither needs consent.
@@ -24,7 +24,7 @@ use super::label::{self, SHOWN_QUERY_ELEMENTS};
 use super::{placement_positions, placements};
 use crate::{
     BondView, DEFAULT_TITLE, DocumentView, LabelStyleDto, LabelWeightDto, Loss, LossConsent,
-    LossDisposition, QueryDto, RadicalDto, SceneObjectView, SemanticImpact,
+    LossDisposition, QueryDto, SceneObjectView, SemanticImpact,
 };
 
 /// The losses of drawing `view` as SVG, in the fixed feature order. A document that states none of
@@ -50,8 +50,6 @@ pub(crate) fn layout_gaps(view: &DocumentView) -> Vec<Loss> {
         scene_references(view),
         scene_groups(view),
         label_typography(view),
-        radical_marks(view),
-        attachment_point_marks(view),
         query_labels_truncated(view),
         query_bond_expressions(view),
         zero_length_bonds(view),
@@ -167,42 +165,6 @@ fn any_atom_is_labelled(view: &DocumentView) -> bool {
     view.atoms.iter().any(|atom| {
         let degree = degrees.get(&atom.id).copied().unwrap_or(0);
         label::shows_label(atom, degree, view.settings.carbon_labels)
-    })
-}
-
-fn radical_marks(view: &DocumentView) -> Option<Loss> {
-    let atoms: Vec<&str> = view
-        .atoms
-        .iter()
-        .filter(|atom| atom.radical != RadicalDto::None)
-        .map(|atom| atom.id.as_str())
-        .collect();
-    id_list(atoms).map(|list| {
-        loss(
-            "radical_mark",
-            format!("document.atoms{list}"),
-            SemanticImpact::Chemistry,
-            LossConsent::Required,
-            "Radical dots are not drawn.",
-        )
-    })
-}
-
-fn attachment_point_marks(view: &DocumentView) -> Option<Loss> {
-    let atoms: Vec<&str> = view
-        .atoms
-        .iter()
-        .filter(|atom| !atom.attachment_points.is_empty())
-        .map(|atom| atom.id.as_str())
-        .collect();
-    id_list(atoms).map(|list| {
-        loss(
-            "attachment_point_mark",
-            format!("document.atoms{list}"),
-            SemanticImpact::Chemistry,
-            LossConsent::Required,
-            "Attachment-point numbers are not drawn.",
-        )
     })
 }
 
@@ -492,8 +454,8 @@ mod tests {
     use crate::{
         AtomKindView, AtomPositionView, AtomView, BondEndDto, BondOrderDto, BondQueryDto,
         CarbonLabelsDto, DisplayUnitDto, HydrogensDto, InstanceView, LabelFontDto, MarkDto,
-        MoleculeView, PageView, PositionView, QueryBondOrderDto, SceneView, SelectionDto,
-        SettingsDto, StereoView,
+        MoleculeView, PageView, PositionView, QueryBondOrderDto, RadicalDto, SceneView,
+        SelectionDto, SettingsDto, StereoView,
     };
 
     #[test]

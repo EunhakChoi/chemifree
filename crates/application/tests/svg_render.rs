@@ -21,9 +21,10 @@ use serde_json::{Value, json};
 mod svg_goldens;
 
 use svg_goldens::{
-    PNG, bond_order_commands, caption_commands, chain_commands, graphics_only_commands,
-    label_commands, monospace_commands, scene_graphics_commands, scene_image_commands,
-    serif_commands, stereo_mark_commands, two_instance_commands,
+    PNG, attachment_point_commands, bond_order_commands, caption_commands, chain_commands,
+    graphics_only_commands, label_commands, marks_hydrogens_left_commands, monospace_commands,
+    radical_commands, scene_graphics_commands, scene_image_commands, serif_commands,
+    stereo_mark_commands, two_instance_commands,
 };
 
 type App = Application<LocalCapabilities, FileDocumentRepository>;
@@ -41,7 +42,8 @@ const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 /// The elements a drawing writes.
 const ELEMENTS: &[&str] = &[
-    "svg", "g", "line", "polyline", "polygon", "path", "rect", "ellipse", "image", "text", "tspan",
+    "svg", "g", "line", "polyline", "polygon", "path", "rect", "ellipse", "circle", "image",
+    "text", "tspan",
 ];
 /// The attributes a drawing writes. `space` is the local name of `xml:space`, and `href` is the
 /// local name of `xlink:href`.
@@ -67,6 +69,7 @@ const ATTRIBUTES: &[&str] = &[
     "y",
     "cx",
     "cy",
+    "r",
     "rx",
     "ry",
     "text-anchor",
@@ -90,6 +93,7 @@ const NUMERIC: &[&str] = &[
     "y",
     "cx",
     "cy",
+    "r",
     "rx",
     "ry",
     "x1",
@@ -200,6 +204,12 @@ fn golden_documents() -> Vec<(&'static str, DocumentView)> {
         ("scene-image", build(scene_image_commands())),
         ("graphics-only", build(graphics_only_commands())),
         ("captions", build(caption_commands())),
+        ("radicals", build(radical_commands())),
+        ("attachment-points", build(attachment_point_commands())),
+        (
+            "marks-hydrogens-left",
+            build(marks_hydrogens_left_commands()),
+        ),
     ]
 }
 
@@ -310,8 +320,9 @@ fn assert_two_decimals(name: &str, element: &str, attribute: &str, value: &str) 
 
 /// Checks one drawing's markup against the structure it documents: well-formed XML, the root and
 /// its size, the allowed elements and attributes, two decimals at most, black or transparent paint
-/// (a caption run's stored colour aside), every drawn point inside the view box, and one text
-/// element per labelled atom and per caption text (a caption's shadow copy adds one).
+/// (a caption run's stored colour aside), every drawn point inside the view box, one text element
+/// per labelled atom, per label mark and per caption text (a caption's shadow copy adds one), and
+/// one circle per radical dot.
 fn check_structure(name: &str, drawing: &SvgDrawing, layout: &DrawingLayout) {
     let content = drawing.content.as_str();
     assert!(
@@ -431,6 +442,21 @@ fn check_structure(name: &str, drawing: &SvgDrawing, layout: &DrawingLayout) {
                     );
                 }
             }
+            "circle" => {
+                let (cx, cy) = (number_attribute(node, "cx"), number_attribute(node, "cy"));
+                let radius = number_attribute(node, "r");
+                for (x, y) in [
+                    (cx - radius, cy),
+                    (cx + radius, cy),
+                    (cx, cy - radius),
+                    (cx, cy + radius),
+                ] {
+                    assert!(
+                        inside(view_box, x, y),
+                        "{name}: a circle extreme ({x}, {y}) lies outside the view box"
+                    );
+                }
+            }
             "text" => {
                 let x = numbers(node.attribute("x").unwrap_or_default())[0];
                 let y = numbers(node.attribute("y").unwrap_or_default())[0];
@@ -462,11 +488,29 @@ fn check_structure(name: &str, drawing: &SvgDrawing, layout: &DrawingLayout) {
             _ => 0,
         })
         .sum();
+    // Each label mark is a text element of its own, and each radical dot is a circle.
+    let marks: usize = layout
+        .instances
+        .iter()
+        .flat_map(|instance| instance.labels.values())
+        .map(|label| label.marks.len())
+        .sum();
+    let dots: usize = layout
+        .instances
+        .iter()
+        .flat_map(|instance| instance.labels.values())
+        .map(|label| label.dots.len())
+        .sum();
+    let circles = document
+        .descendants()
+        .filter(|node| node.is_element() && node.tag_name().name() == "circle")
+        .count();
     assert_eq!(
         texts,
-        labelled + captions,
-        "{name}: one text element per labelled atom and per caption text"
+        labelled + marks + captions,
+        "{name}: one text element per labelled atom, per label mark and per caption text"
     );
+    assert_eq!(circles, dots, "{name}: one circle per radical dot");
     for instance in &layout.instances {
         for (id, label) in &instance.labels {
             let at = instance
