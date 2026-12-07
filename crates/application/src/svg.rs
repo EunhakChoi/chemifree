@@ -9,10 +9,11 @@
 //! which the parity fixture compares with the web code. `render.scene` returns it, with its view
 //! box, through `layout_and_view_box`.
 //!
-//! Not drawn: abbreviation and fragment displays, captions outside the drawn character set,
-//! caption underlines (`caption.rs`), groups, stereo perception (no descriptor is computed; the
-//! stored wedge, hash and wavy marks are drawn), and the bold, italic, underline, outline and
-//! shadow typography of atom labels. The status of each is in
+//! An Et display labelled `Et` under labels in plain type is drawn as the canvas draws it (T3 R3b,
+//! `draws_abbreviation`). Not drawn: every other abbreviation display, fragment displays, captions
+//! outside the drawn character set, caption underlines (`caption.rs`), groups, stereo perception
+//! (no descriptor is computed; the stored wedge, hash and wavy marks are drawn), and the bold,
+//! italic, underline, outline and shadow typography of atom labels. The status of each is in
 //! `docs/verification/p38a1-svg-renderer.md`, and that of captions in
 //! `docs/verification/p38b2-svg-captions.md`.
 
@@ -24,11 +25,12 @@ mod losses;
 mod scene;
 mod writer;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::{DocumentView, SceneObjectView};
+use crate::{AbbreviationView, BondView, DocumentView, SceneObjectView};
 
 pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
@@ -37,12 +39,12 @@ pub(crate) use losses::{layout_gaps, svg_losses};
 pub use scene::{GraphicMark, ObjectLayout};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-4";
+pub const SVG_MODEL: &str = "chemifree-svg-5";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-2";
+pub const SCENE_MODEL: &str = "chemifree-scene-3";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -68,9 +70,10 @@ pub struct SvgDrawing {
 pub struct InstanceLayout {
     /// The instance's id, as the view lists it.
     pub instance: String,
-    /// Each atom's point in this instance.
+    /// Each drawn atom's point in this instance: every atom but the terminal of a drawn Et display.
     pub atoms: BTreeMap<String, Point>,
-    /// Each bond's strokes, in the order they are drawn.
+    /// Each drawn bond's strokes, in the order they are drawn: every bond but those touching a
+    /// hidden terminal.
     pub bonds: BTreeMap<String, Vec<Stroke>>,
     /// The label of each labelled atom.
     pub labels: BTreeMap<String, AtomLabel>,
@@ -153,6 +156,14 @@ fn placement_positions(
         .collect()
 }
 
+/// Whether the drawing draws `display` (T3 R3b): an Et display whose label is exactly `Et`, under
+/// labels in plain type, which is when `compactLabel` in label.ts lays it out from the advance
+/// table. Every other display is drawn as its full graph and reported (`abbreviation_display` in
+/// losses.rs).
+fn draws_abbreviation(view: &DocumentView, display: &AbbreviationView) -> bool {
+    display.display_label == label::ETHYL_TEXT && label::plain_type(&view.settings)
+}
+
 /// The layout of `view`: what `render_drawing` draws, and what the parity fixture stores.
 pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
     let line_width = view.settings.line_width_pt;
@@ -170,21 +181,61 @@ pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
     let instances: Vec<InstanceLayout> = placements(view)
         .into_iter()
         .map(|placement| {
-            let atoms = placement_positions(view, &placement.given);
-            let leaning = geometry::leaning_right(&view.bonds, &atoms);
+            // The Et displays this placement draws, hidden as `compactView` in abbreviation.ts
+            // hides them: each terminal and every bond touching it are left out, and each anchor
+            // carries the Et label. Bond counts and rings stay those of the whole graph, and the
+            // lean and the bond sides are those of the drawn bonds, as in structure-canvas.tsx.
+            let drawn: Vec<&AbbreviationView> = view
+                .abbreviations
+                .iter()
+                .filter(|display| {
+                    display.instance == placement.id && draws_abbreviation(view, display)
+                })
+                .collect();
+            let hidden: BTreeSet<&str> = drawn
+                .iter()
+                .map(|display| display.terminal.as_str())
+                .collect();
+            let anchors: BTreeSet<&str> = drawn
+                .iter()
+                .map(|display| display.anchor.as_str())
+                .collect();
+            let mut atoms = placement_positions(view, &placement.given);
+            atoms.retain(|id, _| !hidden.contains(id.as_str()));
+            // Borrowed as they are when nothing is hidden, the usual case.
+            let shown: Cow<'_, [BondView]> = if hidden.is_empty() {
+                Cow::Borrowed(&view.bonds)
+            } else {
+                Cow::Owned(
+                    view.bonds
+                        .iter()
+                        .filter(|bond| {
+                            !hidden.contains(bond.begin.as_str())
+                                && !hidden.contains(bond.end.as_str())
+                        })
+                        .cloned()
+                        .collect(),
+                )
+            };
+            let leaning = geometry::leaning_right(&shown, &atoms);
             let labels: BTreeMap<String, AtomLabel> = view
                 .atoms
                 .iter()
                 .filter_map(|atom| {
+                    if hidden.contains(atom.id.as_str()) {
+                        return None;
+                    }
+                    if anchors.contains(atom.id.as_str()) {
+                        return Some((atom.id.clone(), label::ethyl_label(style)));
+                    }
                     let degree = degrees.get(&atom.id).copied().unwrap_or(0);
                     let hydrogens_left = leaning.contains(&atom.id);
                     label::atom_label(atom, degree, hydrogens_left, style)
                         .map(|label| (atom.id.clone(), label))
                 })
                 .collect();
-            let sides = geometry::bond_sides(&view.bonds, &atoms, &rings);
-            let bonds = view
-                .bonds
+            let sides = geometry::bond_sides(&shown, &atoms, &rings);
+            let bonds = shown
                 .iter()
                 .filter_map(|bond| {
                     let begin = *atoms.get(&bond.begin)?;

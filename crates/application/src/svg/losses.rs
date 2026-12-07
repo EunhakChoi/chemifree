@@ -13,7 +13,8 @@
 //! (`degrees` in `geometry.rs`), the zero-length test (`is_zero_length` in `geometry.rs`) on each
 //! placement's points (`placements` and `placement_positions` in `svg.rs`), whether an atom is
 //! labelled (`shows_label` in `label.rs`), the number of query elements a label names
-//! (`SHOWN_QUERY_ELEMENTS` in `label.rs`), and whether a caption is drawn (`caption_drawable` in
+//! (`SHOWN_QUERY_ELEMENTS` in `label.rs`), whether an abbreviation display is drawn
+//! (`draws_abbreviation` in `svg.rs`), and whether a caption is drawn (`caption_drawable` in
 //! `caption.rs`).
 
 use std::collections::BTreeMap;
@@ -21,10 +22,10 @@ use std::collections::BTreeMap;
 use super::caption;
 use super::geometry;
 use super::label::{self, SHOWN_QUERY_ELEMENTS};
-use super::{placement_positions, placements};
+use super::{draws_abbreviation, placement_positions, placements};
 use crate::{
-    BondView, DEFAULT_TITLE, DocumentView, LabelStyleDto, LabelWeightDto, Loss, LossConsent,
-    LossDisposition, QueryDto, SceneObjectView, SemanticImpact,
+    BondView, DEFAULT_TITLE, DocumentView, Loss, LossConsent, LossDisposition, QueryDto,
+    SceneObjectView, SemanticImpact,
 };
 
 /// The losses of drawing `view` as SVG, in the fixed feature order. A document that states none of
@@ -133,17 +134,7 @@ fn scene_groups(view: &DocumentView) -> Option<Loss> {
 /// The label styles change only drawn labels, so the loss is reported only when an atom is
 /// labelled.
 fn label_typography(view: &DocumentView) -> Option<Loss> {
-    let settings = &view.settings;
-    let styles: Vec<&str> = [
-        (settings.label_weight == LabelWeightDto::Bold).then_some("bold"),
-        (settings.label_style == LabelStyleDto::Italic).then_some("italic"),
-        settings.label_underline.then_some("underline"),
-        settings.label_outline.then_some("outline"),
-        settings.label_shadow.then_some("shadow"),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+    let styles = label::typography(&view.settings);
     (!styles.is_empty() && any_atom_is_labelled(view)).then(|| {
         loss(
             "label_typography",
@@ -312,10 +303,14 @@ fn stereo_groups(view: &DocumentView) -> Option<Loss> {
     })
 }
 
+/// The displays the drawing does not draw: every fragment display, and every abbreviation display
+/// that `draws_abbreviation` (svg.rs) does not draw. A drawn Et display is not listed; when no
+/// display is left, there is no loss.
 fn abbreviation_displays(view: &DocumentView) -> Option<Loss> {
     let abbreviations: Vec<(&str, &str)> = view
         .abbreviations
         .iter()
+        .filter(|abbreviation| !draws_abbreviation(view, abbreviation))
         .map(|abbreviation| (abbreviation.instance.as_str(), abbreviation.anchor.as_str()))
         .collect();
     let fragments: Vec<(&str, &str)> = view
@@ -453,9 +448,9 @@ mod tests {
     use super::*;
     use crate::{
         AtomKindView, AtomPositionView, AtomView, BondEndDto, BondOrderDto, BondQueryDto,
-        CarbonLabelsDto, DisplayUnitDto, HydrogensDto, InstanceView, LabelFontDto, MarkDto,
-        MoleculeView, PageView, PositionView, QueryBondOrderDto, RadicalDto, SceneView,
-        SelectionDto, SettingsDto, StereoView,
+        CarbonLabelsDto, DisplayUnitDto, HydrogensDto, InstanceView, LabelFontDto, LabelStyleDto,
+        LabelWeightDto, MarkDto, MoleculeView, PageView, PositionView, QueryBondOrderDto,
+        RadicalDto, SceneView, SelectionDto, SettingsDto, StereoView,
     };
 
     #[test]

@@ -5,6 +5,9 @@
 // stroke coordinates to the hundredth and a tie can round one step apart, so strokes agree within
 // 0.011; label and atom numbers within 1e-6; texts, weights, shapes, patterns, counts and ids exactly.
 // Each label's radical dots and marks (the ? of an unknown radical and the attachment points) are compared as part of it.
+// T3 R3b: an Et display labelled Et under labels in plain type is laid out as the canvas lays it out (compactView and
+// ethylLabel in abbreviation.ts) and compared with the Rust layout. Every other display is compared as the full graph
+// the Rust layout draws; its abbreviation_display loss is checked by the Rust tests, since the fixture holds no losses.
 // It only reads the fixture. The web is run without browser label metrics, as the Rust renderer is.
 // Each case's paint list (`objects`, P38b1) is compared too: kinds and ids exactly; graphic marks and image
 // rectangles within 1e-6 (a graphic's numbers are copied or computed without the rounding bonds' strokes need).
@@ -18,7 +21,7 @@ import {test} from 'node:test'
 register('./lib/web-alias-hooks.mjs',import.meta.url)
 const {placements,settingsOf}=await import('../apps/web/src/lib/document-contract.ts')
 const {placedView}=await import('../apps/web/src/editor/placement.ts')
-const {compactDisplaysIn}=await import('../apps/web/src/editor/abbreviation.ts')
+const {abbreviationsIn,compactView,ethylLabel}=await import('../apps/web/src/editor/abbreviation.ts')
 const {atomLabel,labelStyleOf}=await import('../apps/web/src/editor/label.ts')
 const {atomIndex,bondRings,bondSides,bondSpacing,degrees,drawingStrokes,leaningRight}=await import('../apps/web/src/editor/geometry.ts')
 const {graphicMarks}=await import('../apps/web/src/editor/graphic-marks.ts')
@@ -30,7 +33,7 @@ const NUMBER_TOLERANCE=1e-6
 // Compared exactly whatever their type: texts, font weights, shape and pattern names, counts.
 const EXACT_KEYS=new Set(['shape','pattern','text','weight','halfWaves'])
 // The golden documents in the order the Rust fixture lists them.
-const CASE_NAMES=['chain-bare-vertices','bond-orders','stereo-marks','labels','settings-wide-serif','monospace-small','two-instances','scene-object-order','empty','scene-graphics','scene-image','graphics-only','captions','radicals','attachment-points','marks-hydrogens-left']
+const CASE_NAMES=['chain-bare-vertices','bond-orders','stereo-marks','labels','settings-wide-serif','monospace-small','two-instances','scene-object-order','empty','scene-graphics','scene-image','graphics-only','captions','radicals','attachment-points','marks-hydrogens-left','ethyl-display','ethyl-display-serif','ethyl-display-mixed']
 
 // The order structure-canvas.tsx draws the placements in: sorted by where their objects stand in
 // scene.objects. An instance without an object comes first, as indexOf gives it -1.
@@ -56,9 +59,17 @@ function labelRecord(label){
   dots:label.dots.map(({dx,dy,radius,hollow})=>({dx,dy,radius,hollow}))}
 }
 
+// The Et displays of a placement that the Rust layout draws (draws_abbreviation in svg.rs): those labelled exactly Et
+// under a label with no bold, italic, underline, outline or shadow, which is when compactLabel (label.ts) takes its
+// advance-table branch. Every other display is drawn there as its full graph.
+function drawnDisplays(document,style,instance){
+ const plain=style.weight!=='bold'&&style.style!=='italic'&&!style.underline&&!style.outline&&!style.shadow
+ return plain?abbreviationsIn(document,instance).filter((item)=>item.display_label==='Et'):[]
+}
+
 // The web's layout of a document, instance by instance in drawing order, in the shape of the Rust
-// layout_drawing output. It follows `drawings` in structure-canvas.tsx, without the compact view,
-// which P38a1 does not draw.
+// layout_drawing output. It follows `drawings` in structure-canvas.tsx, with the compact view of the drawn Et
+// displays only (drawnDisplays).
 function webLayout(document){
  const settings=settingsOf(document)
  const style=labelStyleOf(settings)
@@ -67,11 +78,14 @@ function webLayout(document){
  const spacing=bondSpacing(lineWidth)
  const rings=bondRings(document)
  return drawingOrder(document).map((placement)=>{
-  assert.deepEqual(compactDisplaysIn(document,placement.id),[],'abbreviation and fragment displays are not drawn in P38a1')
-  const view=placedView(document,placement)
+  const drawn=drawnDisplays(document,style,placement.id)
+  // compactView over the drawn displays alone: it hides each drawn terminal and every bond touching it, and keeps the
+  // full graph of every display the Rust layout does not draw.
+  const view=compactView({...placedView(document,placement),abbreviations:drawn,fragment_displays:[]},placement.id)
+  const anchors=new Set(drawn.map((item)=>item.anchor))
   const atoms=atomIndex(view)
   const left=leaningRight(view)
-  const labels=new Map([...atoms.values()].map((atom)=>[atom.id,atomLabel(atom,counts.get(atom.id)??0,left.has(atom.id),style)]))
+  const labels=new Map([...atoms.values()].map((atom)=>[atom.id,anchors.has(atom.id)?ethylLabel(style,'Et'):atomLabel(atom,counts.get(atom.id)??0,left.has(atom.id),style)]))
   const sides=bondSides(view,atoms,rings)
   return {
    instance:placement.id,
@@ -180,8 +194,19 @@ function assertObjectsAgree(document,expected){
  }
 }
 
-test('the parity fixture holds the sixteen golden documents in order',()=>{
+test('the parity fixture holds the nineteen golden documents in order',()=>{
  assert.deepEqual(fixture.cases.map((testCase)=>testCase.name),CASE_NAMES)
+})
+
+// Each ethyl case draws exactly one Et display, so its comparison above covers a hidden terminal and an Et label.
+const ETHYL_CASES=['ethyl-display','ethyl-display-serif','ethyl-display-mixed']
+test('each ethyl case lays out exactly one Et label',()=>{
+ for(const name of ETHYL_CASES){
+  const testCase=fixture.cases.find((item)=>item.name===name)
+  assert.ok(testCase,`the parity fixture has no ${name} case`)
+  const etLabels=testCase.layout.instances.flatMap((instance)=>Object.values(instance.labels)).filter((label)=>label.runs.length===1&&label.runs[0].text==='Et')
+  assert.equal(etLabels.length,1,`${name}: one Et label`)
+ }
 })
 
 for(const testCase of fixture.cases){

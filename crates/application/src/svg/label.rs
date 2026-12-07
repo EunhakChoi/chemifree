@@ -4,13 +4,16 @@
 //! label.ts lays them out, and they are in the label box.
 //! Bold, italic, underline, outline and shadow are drawn as normal typography; P38a2 reports them
 //! as a loss.
+//! The label of a drawn Et display (T3 R3b) is `ethyl_label`, the advance-table branch of
+//! `compactLabel` in label.ts.
 
 use serde::Serialize;
 
 use super::font;
 use super::geometry::{self, LabelBox};
 use crate::{
-    AtomKindView, AtomView, CarbonLabelsDto, HydrogensDto, LabelFontDto, QueryDto, RadicalDto,
+    AtomKindView, AtomView, CarbonLabelsDto, HydrogensDto, LabelFontDto, LabelStyleDto,
+    LabelWeightDto, QueryDto, RadicalDto, SettingsDto,
 };
 
 /// The built-in label size: a layout is made at it and then scaled (`LABEL_SIZE`).
@@ -47,6 +50,16 @@ const UNKNOWN_DOT_DX: f64 = -2.0;
 const UNKNOWN_MARK_X: f64 = 0.5;
 /// How far a dot's box reaches past the dot's radius on each side (`dotBoxes`).
 const DOT_MARGIN: f64 = 0.5;
+/// The text of the one display label the drawing draws (`compactLabel` in label.ts takes its
+/// advance-table branch only for `Et`).
+pub(super) const ETHYL_TEXT: &str = "Et";
+/// The share of the label size the Et box reaches above the atom (`-style.size * 0.65`).
+const ETHYL_TOP: f64 = 0.65;
+/// The share of the label size the Et box is tall (`style.size * 1.3`).
+const ETHYL_HEIGHT: f64 = 1.3;
+/// How far the Et box reaches past the text's advance on each side, in pt at any size (the `- 1`
+/// and `+ 2` of `compactLabel`).
+const ETHYL_MARGIN: f64 = 1.0;
 
 /// How the labels of a drawing are set: the font, the label size in pt, and which carbons are
 /// labelled (the parts of `LabelStyle` that the export reads from the document's settings).
@@ -206,6 +219,51 @@ pub(super) fn atom_label(
         layout(atom, hydrogens_left, style.font),
         style.size / LABEL_SIZE,
     ))
+}
+
+/// The label styles set in `settings`, by name, in a fixed order: bold, italic, underline,
+/// outline and shadow. The drawing draws none of them (`label_typography` in losses.rs).
+pub(super) fn typography(settings: &SettingsDto) -> Vec<&'static str> {
+    [
+        (settings.label_weight == LabelWeightDto::Bold).then_some("bold"),
+        (settings.label_style == LabelStyleDto::Italic).then_some("italic"),
+        settings.label_underline.then_some("underline"),
+        settings.label_outline.then_some("outline"),
+        settings.label_shadow.then_some("shadow"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// Whether labels are in plain type: no label style is set (`typography`). Only then does
+/// `compactLabel` in label.ts lay out an Et display from the advance table.
+pub(super) fn plain_type(settings: &SettingsDto) -> bool {
+    typography(settings).is_empty()
+}
+
+/// The label of a drawn Et display at its anchor (`compactLabel` in label.ts, its advance-table
+/// branch): `Et` centred on the atom in one run at the label size, shift 0 and weight 500, with no
+/// marks or dots. Its box is the text's advance plus 1 pt on each side, reaching 0.65 of the label
+/// size above the atom and as far below it. The box has no padding, so `chunk_box` and `bounds`
+/// are both that box. It is laid out at the label size, not scaled from the built-in size as
+/// `atom_label` is.
+pub(super) fn ethyl_label(style: LabelStyle) -> AtomLabel {
+    let width = font::text_width(ETHYL_TEXT, style.size, style.font);
+    let bounds = LabelBox {
+        x: -width / 2.0 - ETHYL_MARGIN,
+        y: -style.size * ETHYL_TOP,
+        width: width + 2.0 * ETHYL_MARGIN,
+        height: style.size * ETHYL_HEIGHT,
+    };
+    AtomLabel {
+        x: 0.0,
+        runs: vec![run(ETHYL_TEXT, style.size, 0.0, SYMBOL_WEIGHT)],
+        chunk_box: bounds,
+        bounds,
+        marks: Vec::new(),
+        dots: Vec::new(),
+    }
 }
 
 /// The label of `atom` at the built-in size (`layout`): the symbol, centred on the atom, with the

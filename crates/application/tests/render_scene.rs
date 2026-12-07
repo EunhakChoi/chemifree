@@ -22,6 +22,7 @@ mod svg_goldens;
 
 use svg_goldens::{
     attachment_point_commands, bond_order_commands, caption_commands, chain_commands,
+    ethyl_display_commands, ethyl_display_mixed_commands, ethyl_display_serif_commands,
     graphics_only_commands, label_commands, marks_hydrogens_left_commands, monospace_commands,
     radical_commands, scene_graphics_commands, scene_image_commands, serif_commands,
     stereo_mark_commands, two_instance_commands,
@@ -168,6 +169,9 @@ fn cases() -> Result<Vec<Case>, Box<dyn Error>> {
             "marks-hydrogens-left",
             Some(marks_hydrogens_left_commands()),
         ),
+        ("ethyl-display", Some(ethyl_display_commands())),
+        ("ethyl-display-serif", Some(ethyl_display_serif_commands())),
+        ("ethyl-display-mixed", Some(ethyl_display_mixed_commands())),
     ])
 }
 
@@ -246,7 +250,7 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
 
         let reply = scene(&application, "scene", &id);
         assert_eq!(reply["outcome"], "ok", "{name}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-scene-2", "{name}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-scene-3", "{name}: {reply}");
         assert_eq!(reply["model_id"], SCENE_MODEL, "{name}: {reply}");
         assert_eq!(reply["document_revision"], revision, "{name}: {reply}");
         assert_eq!(reply["loss_report"], json!([]), "{name}: {reply}");
@@ -491,11 +495,11 @@ fn not_laid_out_names_the_svg_losses_but_not_the_graph() -> TestResult {
 #[test]
 fn the_svg_and_scene_model_ids_are_pinned() {
     assert_eq!(
-        SVG_MODEL, "chemifree-svg-4",
+        SVG_MODEL, "chemifree-svg-5",
         "the SVG markup version changes with its goldens"
     );
     assert_eq!(
-        SCENE_MODEL, "chemifree-scene-2",
+        SCENE_MODEL, "chemifree-scene-3",
         "the scene layout has a version of its own"
     );
     assert_ne!(

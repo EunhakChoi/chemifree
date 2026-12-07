@@ -22,6 +22,7 @@ mod svg_goldens;
 
 use svg_goldens::{
     PNG, attachment_point_commands, bond_order_commands, caption_commands, chain_commands,
+    ethyl_display_commands, ethyl_display_mixed_commands, ethyl_display_serif_commands,
     graphics_only_commands, label_commands, marks_hydrogens_left_commands, monospace_commands,
     radical_commands, scene_graphics_commands, scene_image_commands, serif_commands,
     stereo_mark_commands, two_instance_commands,
@@ -210,6 +211,9 @@ fn golden_documents() -> Vec<(&'static str, DocumentView)> {
             "marks-hydrogens-left",
             build(marks_hydrogens_left_commands()),
         ),
+        ("ethyl-display", build(ethyl_display_commands())),
+        ("ethyl-display-serif", build(ethyl_display_serif_commands())),
+        ("ethyl-display-mixed", build(ethyl_display_mixed_commands())),
     ]
 }
 
