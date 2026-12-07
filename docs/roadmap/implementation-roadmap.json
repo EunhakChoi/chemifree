@@ -1584,8 +1584,26 @@
    "acceptance": "고정 폰트·locale에서 glyph·bounds·Unicode·선폭·겹침·다중 장면을 대조하고 파일 생성과 시각 정확성을 따로 판정한다.",
    "kind": "core",
    "id": "P38",
-   "status": "in_progress",
-   "note": "P38 scope so far: P38a1 renderer core (PR #225, merged) and P38a2 bounded SVG drawing export through document.export (format svg, export only, consent-gated losses, svg import refused; PR #226, merged). P38b1 (SVG export of scene graphics: line, rectangle, ellipse, arrow, polygon and cubic spline, each with its own line width, plus PNG images as their stored bytes, in scene order, model chemifree-svg-2) is merged (PR #232). P38b2 (SVG export of captions whose characters are all in a bounded drawn set, as text with generic font families, runs, alignment, colour, outline and shadow; underline is a consent loss; model chemifree-svg-3) is merged (PR #244). Captions outside the drawn set remain a consent loss. A web SVG download panel (preview, consent, chemifree.svg) is merged (PR #247). Open items: text shaping/bounds engine, embedded font and glyph outlines (P38b3, open and unscheduled), clipping, layers, web shared renderer, render.scene, image rotation. General vector output beyond the bounded export is not implemented. Renderer direction (2026-11-10 architecture review; a planning basis, not started): the row asks for a common renderer, but today there are two implementations, the web TypeScript geometry and its Rust port (crates/application/src/svg*), tied by a parity fixture of thirteen golden documents. The plan makes the Rust layout the single source: render.scene returns the layout, the web paints it, new object kinds are laid out only in Rust, and the existing TypeScript atom, bond and label geometry is frozen at its current scope until the font engine (P38b3) lands and it can be moved too. This work heads track T3; milestone M1 judges this row by the current bounded SVG export. See docs/ARCHITECTURE.md. T3 R1(2026-12-07): render.scene이 실행 가능해졌다. SVG 내보내기가 그리는 배치(DrawingLayout)를 데이터로 돌려준다(model chemifree-scene-1, 읽기 전용, document_id만, not_laid_out은 정보). 웹은 아직 그리지 않는다. MCP는 NOT_EXPOSED에 이유를 적었다. T3 R2(2026-12-07): 웹 캔버스가 장면 그래픽(선·사각형·타원·화살표·다각형·스플라인)과 이미지를 render.scene 배치로 그린다. 그래픽·이미지가 있는 스냅샷만 요청하고, 오래된 응답은 버리며, 이동 드래그는 마지막 배치를 옮겨 보여 준다. graphic-marks.ts는 생성 미리보기와 끝점 드래그 미리보기에만 남는다. 실패는 role=status 줄로 알린다. T3 R3a(2026-12-07): Rust 라벨 배치가 라디칼 점·알 수 없는 라디칼의 ?·부착점 표시를 웹(label.ts)과 같게 그리고 라벨 상자에 넣는다. SVG 손실 radical_mark·attachment_point_mark가 없어졌다(15개). 모델 chemifree-svg-4, chemifree-scene-2. 약어·조각 표시는 R3b. T3 R3b(2026-12-07): 라벨이 'Et'인 Et 약어 표시를 라벨 꾸밈이 없을 때 웹과 같게 그린다(앵커에 Et, 끝 원자와 그 결합은 그리지 않음, 경계 결합은 Et 상자에서 자름). 다른 표시(사용자 라벨, 조각 표시, 꾸민 라벨)는 웹이 브라우저 글꼴로 재므로 전체 그래프와 abbreviation_display 동의 손실로 남는다. 모델 chemifree-svg-5, chemifree-scene-3. T3 R4a(2026-12-07, 사용자 결정: 이미지는 90° 단위 회전과 뒤집기만; 잘라내기·레이어는 P36으로): 이미지가 방향(orientation: quarter_turns 0–3, reflected)을 갖고 스냅샷·render.scene·SVG(matrix transform)·웹 캔버스가 그것을 그린다. 아직 모든 이미지는 항등 방향이다(변환·v31 저장은 R4b). 모델 chemifree-svg-6, chemifree-scene-4. T3 R4b(2026-12-08): 네이티브 v31이 이미지 방향을 저장하고(v30은 항등으로 읽음), 이미지를 담은 선택이 90° 배수 회전과 가로·세로 뒤집기를 받는다(상자는 사각형처럼, 방향은 D4 합성). document.transform_plan이 images를 보고하고 웹 회전·뒤집기 컨트롤이 이를 허용한다. 다른 각도는 image_unsupported.",
+   "status": "done",
+   "note": "P38 scope so far: P38a1 renderer core (PR #225, merged) and P38a2 bounded SVG drawing export through document.export (format svg, export only, consent-gated losses, svg import refused; PR #226, merged). P38b1 (SVG export of scene graphics: line, rectangle, ellipse, arrow, polygon and cubic spline, each with its own line width, plus PNG images as their stored bytes, in scene order, model chemifree-svg-2) is merged (PR #232). P38b2 (SVG export of captions whose characters are all in a bounded drawn set, as text with generic font families, runs, alignment, colour, outline and shadow; underline is a consent loss; model chemifree-svg-3) is merged (PR #244). Captions outside the drawn set remain a consent loss. A web SVG download panel (preview, consent, chemifree.svg) is merged (PR #247). Open items before T3 (historical; what remains is in the closing sentence below): text shaping/bounds engine, embedded font and glyph outlines (P38b3, unscheduled), clipping, layers, web shared renderer, render.scene, image rotation. General vector output beyond the bounded export is not implemented. Renderer direction (2026-11-10 architecture review; a planning basis, not started): the row asks for a common renderer, but today there are two implementations, the web TypeScript geometry and its Rust port (crates/application/src/svg*), tied by a parity fixture of thirteen golden documents (nineteen after T3). The plan makes the Rust layout the single source: render.scene returns the layout, the web paints it, new object kinds are laid out only in Rust, and the existing TypeScript atom, bond and label geometry is frozen at its current scope until the font engine (P38b3) lands and it can be moved too. This work heads track T3; milestone M1 judges this row by the current bounded SVG export. See docs/ARCHITECTURE.md. T3 R1(2026-12-07): render.scene이 실행 가능해졌다. SVG 내보내기가 그리는 배치(DrawingLayout)를 데이터로 돌려준다(model chemifree-scene-1, 읽기 전용, document_id만, not_laid_out은 정보). 웹은 아직 그리지 않는다. MCP는 NOT_EXPOSED에 이유를 적었다. T3 R2(2026-12-07): 웹 캔버스가 장면 그래픽(선·사각형·타원·화살표·다각형·스플라인)과 이미지를 render.scene 배치로 그린다. 그래픽·이미지가 있는 스냅샷만 요청하고, 오래된 응답은 버리며, 이동 드래그는 마지막 배치를 옮겨 보여 준다. graphic-marks.ts는 생성 미리보기와 끝점 드래그 미리보기에만 남는다. 실패는 role=status 줄로 알린다. T3 R3a(2026-12-07): Rust 라벨 배치가 라디칼 점·알 수 없는 라디칼의 ?·부착점 표시를 웹(label.ts)과 같게 그리고 라벨 상자에 넣는다. SVG 손실 radical_mark·attachment_point_mark가 없어졌다(15개). 모델 chemifree-svg-4, chemifree-scene-2. 약어·조각 표시는 R3b. T3 R3b(2026-12-07): 라벨이 'Et'인 Et 약어 표시를 라벨 꾸밈이 없을 때 웹과 같게 그린다(앵커에 Et, 끝 원자와 그 결합은 그리지 않음, 경계 결합은 Et 상자에서 자름). 다른 표시(사용자 라벨, 조각 표시, 꾸민 라벨)는 웹이 브라우저 글꼴로 재므로 전체 그래프와 abbreviation_display 동의 손실로 남는다. 모델 chemifree-svg-5, chemifree-scene-3. T3 R4a(2026-12-07, 사용자 결정: 이미지는 90° 단위 회전과 뒤집기만; 잘라내기·레이어는 P36으로): 이미지가 방향(orientation: quarter_turns 0–3, reflected)을 갖고 스냅샷·render.scene·SVG(matrix transform)·웹 캔버스가 그것을 그린다. 아직 모든 이미지는 항등 방향이다(변환·v31 저장은 R4b). 모델 chemifree-svg-6, chemifree-scene-4. T3 R4b(2026-12-08): 네이티브 v31이 이미지 방향을 저장하고(v30은 항등으로 읽음), 이미지를 담은 선택이 90° 배수 회전과 가로·세로 뒤집기를 받는다(상자는 사각형처럼, 방향은 D4 합성). document.transform_plan이 images를 보고하고 웹 회전·뒤집기 컨트롤이 이를 허용한다. 다른 각도는 image_unsupported. P38 마감(2026-12-08, 문서화한 한계와 함께; 근거 docs/verification/p38-completion.md): 공통 배치(render.scene)가 SVG 내보내기와 웹의 그래픽·이미지 그리기를 함께 맡고, 이미지 방향(90° 단위 회전·뒤집기)이 납품됐다. 남은 것: 글꼴 엔진(문자 shaping·bounds·글꼴 포함·glyph 윤곽, P38b3, 맡는 열린 행 없음)과 그에 따른 고정 글꼴·locale glyph·Unicode 대조, 원자·결합·라벨 글자 기하의 TS 동결(parity로 묶임), 사용자 라벨 Et·조각 표시(P38b3까지 손실), 잘라내기·레이어(P36으로 넘김), 임의 각도 이미지 회전, 일반 벡터 출력.",
+   "delivered": {
+    "prs": [
+     225,
+     226,
+     232,
+     244,
+     247,
+     305,
+     306,
+     307,
+     308,
+     309,
+     310
+    ],
+    "merge_commit": "64d3749ea0db73d7a59217c767fd2ab773f025fa",
+    "main_ci": "https://github.com/EunhakChoi/chemifree/actions/runs/47864516406",
+    "note": "P38a1(#225 renderer core), P38a2(#226 SVG 내보내기), P38b1(#232 장면 그래픽·이미지), P38b2(#244 캡션), 웹 SVG 패널(#247), T3 R1(#305 render.scene), R2(#306 웹이 그래픽·이미지를 render.scene으로 그림), R3a(#307 라디칼·부착점 표시), R3b(#308 Et 표시), R4a(#309 이미지 방향 모델·그리기), R4b(#310 이미지 90° 단위 회전·뒤집기, 네이티브 v31)로 문서화한 범위 안에서 완료했다. merge_commit·main_ci는 마지막 코드 납품(#310) 기준이다. 수락 기준별 근거와 남은 한계: docs/verification/p38-completion.md."
+   },
    "layers": [
     "presentation",
     "logic",
@@ -3712,7 +3730,7 @@
     "P48",
     "P87"
    ],
-   "meaning": "기본 화학·구조 파일·입체·실용 편집 흐름. 전체 기능 완료와 구분한다. P38 게이트는 현재의 bounded SVG export(P38a·P38b)로 판정한다(2026-11-10 tracks). P38 행은 그 뒤에도 in_progress로 남으며 트랙 T3에서 마감한다."
+   "meaning": "기본 화학·구조 파일·입체·실용 편집 흐름. 전체 기능 완료와 구분한다. P38 게이트는 현재의 bounded SVG export(P38a·P38b)로 판정한다(2026-11-10 tracks). P38 행은 트랙 T3에서 문서화한 한계와 함께 마감했다(2026-12-08)."
   },
   {
    "id": "M2",
@@ -4669,7 +4687,7 @@
      "P37"
     ],
     "pr_estimate": "22–38",
-    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다."
+    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. R4는 사용자 결정으로 이미지 90° 단위 회전·뒤집기만 하고(잘라내기·레이어는 P36으로), P38은 2026-12-08 문서화한 한계와 함께 끝났다(#305–#310). 다음은 PNG(P39)이며 래스터화 crate는 시작할 때 조언자 둘이 비교한다."
    },
    {
     "id": "T4",

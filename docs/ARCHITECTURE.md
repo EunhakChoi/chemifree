@@ -134,6 +134,8 @@ label (radical dots and attachment marks since T3 R3a, the plain `Et` display si
 where the browser measures text. Each new kind of drawn object would have to be implemented
 twice and compared.
 
+**Status (2026-12-08):** P38 is done with documented limits (docs/verification/p38-completion.md): steps 1 and 3 below are delivered for scene graphics, images and the label marks and plain Et display; the font engine (P38b3) and general vector output have no open owning row; clip and layers moved to P36.
+
 **Plan (track T3, started 2026-12-07; order approved by the user):** the Rust layout
 becomes the single source for new object kinds. Text-bearing atom, bond and label geometry
 stays in TypeScript until the font engine (P38b3), because the Rust layout measures text from
