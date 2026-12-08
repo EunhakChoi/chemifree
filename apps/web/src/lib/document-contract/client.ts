@@ -1,4 +1,5 @@
 import { API_VERSION } from '@/lib/contract'
+import { MAX_PNG_DPI, MIN_PNG_DPI, parsePngBackground } from '@/lib/png-export'
 import { sceneClipboardCopyMatches, sceneClipboardCutHasIncoming, sceneClipboardCutMatches, sceneClipboardPasteMapping } from '@/lib/scene-clipboard-contract'
 import { CIP_MODEL, readCipFailure, readCipReply, type CipScope } from '@/lib/cip-contract'
 import { ctabParameters, DEFAULT_CTAB, writtenDialectMatches, type CtabChoice } from '@/lib/ct-conversion'
@@ -46,10 +47,10 @@ import {
 } from '@/lib/document-contract/editing'
 import {
   ConsentRequired, ctReply, drawingExportReply, interchangeReply, isCanonicalBase64, isCtSourceRecord,
-  isDrawingExportLoss, isInterchangeMapping, isSmilesSpan, smilesReply, svgViewBox,
+  isDrawingExportLoss, isInterchangeMapping, isPngContent, isPngPixelCount, isSmilesSpan, PNG_EXPORT_MODEL, smilesReply, svgViewBox,
   type CtFormat, type CtImport, type CtLoss, type CtPreview, type InterchangeChoice, type InterchangeExport,
-  type InterchangeFormat, type InterchangeInput, type InterchangePreview, type SmilesExport, type SmilesImport,
-  type SmilesPreview, type SmilesStyle, type SvgExport,
+  type InterchangeFormat, type InterchangeInput, type InterchangePreview, type PngExport, type PngExportSettings,
+  type SmilesExport, type SmilesImport, type SmilesPreview, type SmilesStyle, type SvgExport,
 } from '@/lib/document-contract/interchange'
 import {
   GATEWAY_STATUSES, OUTCOME_CHECKS, OUTCOME_CHECK_INTERVAL_MS, PREFERENCES_PATH, TIMEOUT_MS, documentPath,
@@ -1170,6 +1171,44 @@ export class DocumentClient {
     return {
       content: result.content, media_type: 'image/svg+xml', view_box: viewBox,
       font_table: result.font_table, model, snapshot, losses: reply.losses,
+    }
+  }
+
+  /** Writes the editable drawing as a PNG picture of its SVG drawing, rasterized by the service with bundled fonts. It cannot be imported back. */
+  async exportPng(documentId: string, settings: PngExportSettings, acceptedLosses?: string): Promise<PngExport> {
+    if (acceptedLosses !== undefined && !/^[a-f0-9]{64}$/.test(acceptedLosses)) {
+      throw new ApiError('invalid_request', 'The export loss consent digest is invalid.', 0)
+    }
+    const { dpi, background } = settings
+    if (!Number.isFinite(dpi) || dpi < MIN_PNG_DPI || dpi > MAX_PNG_DPI || parsePngBackground(background) === null) {
+      throw new ApiError('invalid_request', 'The PNG resolution must be from 72 to 600 dpi and the background transparent or white.', 0)
+    }
+    const request = requestId()
+    const reply = drawingExportReply(await this.write('/api/v1/operations', {
+      contract: 1, request_id: request, profile: 'preserve-semantics', operation: 'document.export',
+      parameters: {
+        format: 'png', document_id: documentId, dpi, background,
+        ...(acceptedLosses === undefined ? {} : { accepted_losses: acceptedLosses }),
+      },
+    }, 'reload'), request)
+    const { result, model } = reply
+    const viewBox = svgViewBox(result.view_box)
+    if (!isPngContent(result.content) || result.media_type !== 'image/png' || viewBox === undefined ||
+        typeof result.font_table !== 'string' || result.font_table.length === 0 ||
+        !isPngPixelCount(result.width_px) || !isPngPixelCount(result.height_px) ||
+        result.dpi !== dpi || result.background !== background ||
+        typeof result.font_bundle !== 'string' || result.font_bundle.length === 0 ||
+        model !== PNG_EXPORT_MODEL || !isRecord(result.snapshot)) {
+      throw new ApiError('incompatible_response', 'The service returned an invalid PNG drawing export.', 200)
+    }
+    const snapshot = DocumentClient.document({ api_version: API_VERSION, ...result.snapshot }).document
+    if (snapshot.id !== documentId || snapshot.revision !== reply.revision) {
+      throw new ApiError('incompatible_response', 'The export used a different drawing or revision.', 200)
+    }
+    return {
+      content: result.content, media_type: 'image/png', view_box: viewBox,
+      font_table: result.font_table, width_px: result.width_px, height_px: result.height_px,
+      dpi, background, font_bundle: result.font_bundle, model: PNG_EXPORT_MODEL, snapshot, losses: reply.losses,
     }
   }
 

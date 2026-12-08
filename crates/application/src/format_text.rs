@@ -107,7 +107,7 @@ impl FormatText {
         if connected.raster {
             names.push("PNG".to_owned());
             export.push("a PNG picture of that drawing rasterized with bundled fonts (format png, export only, base64 over JSON, 72 to 600 dpi) with the same accepted_losses consent and its own font losses".to_owned());
-            sentences.push("Write a PNG picture of the same drawing rasterized with bundled fonts (export only, base64 over JSON) under the same consent rule.".to_owned());
+            sentences.push("Write a PNG picture of the same drawing rasterized with bundled fonts (export only, base64 over JSON) under the same consent rule; other raster formats (JPEG, GIF, BMP, TIFF and WebP) are unsupported.".to_owned());
         }
         sentences.push(format!(
             "{}; other formats are unsupported.",

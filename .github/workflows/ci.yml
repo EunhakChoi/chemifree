@@ -146,6 +146,8 @@ jobs:
         run: npm run test:browser:label-underline
       - name: Unicode caption form, canvas and native roundtrip
         run: npm run test:browser:caption
+      - name: PNG picture export panel, consent and image copy
+        run: npm run test:browser:png-export
       - name: Independent ring insertion and uncertain outcome recovery
         run: npm run test:browser:ring
       - name: Attached carbon rings and ordinary stereo clearing

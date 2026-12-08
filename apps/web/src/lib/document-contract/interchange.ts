@@ -49,6 +49,31 @@ export interface SvgExport {
   losses: CtLoss[]
 }
 
+/** The background of a PNG picture: transparent (the default) or white. */
+export type PngBackground = 'transparent' | 'white'
+
+/** The picture settings a PNG export is requested with. The loss digest covers both. */
+export interface PngExportSettings {
+  dpi: number
+  background: PngBackground
+}
+
+/** A PNG picture of the SVG drawing, bound to the exact snapshot and settings the service drew. `content` is canonical base64. */
+export interface PngExport {
+  content: string
+  media_type: 'image/png'
+  view_box: SvgViewBox
+  font_table: string
+  width_px: number
+  height_px: number
+  dpi: number
+  background: PngBackground
+  font_bundle: string
+  model: string
+  snapshot: DocumentView
+  losses: CtLoss[]
+}
+
 export interface InterchangeInput {
   format: InterchangeFormat
   source: string
@@ -310,6 +335,26 @@ export function isCanonicalBase64(value: string): boolean {
     // Invalid padding and unused padding bits must not reach the download decoder.
     return false
   }
+}
+
+/** The model id of the PNG drawing export (P39 S1). */
+export const PNG_EXPORT_MODEL = 'chemifree-png-1'
+
+/** The largest side of a PNG picture, in px (the service's resource policy). */
+export const MAX_PNG_EXPORT_EDGE_PX = 16_384
+
+const PNG_SIGNATURE = '\x89PNG\r\n\x1a\n'
+
+/** True for canonical base64 whose bytes start with the PNG signature. The service checks the rest of the file. */
+export function isPngContent(value: unknown): value is string {
+  // 12 base64 characters hold the 8 signature bytes; a shorter text cannot hold them.
+  return typeof value === 'string' && isCanonicalBase64(value) && value.length >= 12 &&
+    atob(value.slice(0, 12)).startsWith(PNG_SIGNATURE)
+}
+
+/** True for a whole pixel count from 1 to MAX_PNG_EXPORT_EDGE_PX. */
+export function isPngPixelCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_PNG_EXPORT_EDGE_PX
 }
 
 export function drawingExportReply(value: unknown, request: string): {

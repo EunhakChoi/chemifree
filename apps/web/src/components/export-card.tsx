@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from 'react'
 
 import { CtExportFlow } from '@/components/ctfile-panel'
 import { InterchangeExportFlow } from '@/components/interchange-export-panel'
+import { PngExportFlow } from '@/components/png-export-panel'
 import { SmilesExportFlow } from '@/components/smiles-panel'
 import { SvgExportFlow } from '@/components/svg-export-panel'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -41,6 +42,8 @@ export function ExportCard({ document, editor }: { document: DocumentView; edito
         return <InterchangeExportFlow key={format} document={document} editor={editor} format={format} />
       case 'svg':
         return <SvgExportFlow key="svg" document={document} editor={editor} />
+      case 'png':
+        return <PngExportFlow key="png" document={document} editor={editor} />
     }
   }
 

@@ -1638,7 +1638,7 @@
    "depends_on": [
     "P38"
    ],
-   "note": "S1(2026-12-08, 사용자 결정: resvg로 SVG를 래스터화, Geist + Liberation Serif/Mono OFL-1.1 글꼴을 서비스에 포함): document.export format png를 HTTP·CLI에 냈다. SVG 내보내기를 그대로 래스터화하고(두 번째 painter 없음), 시스템 글꼴은 쓰지 않는다. dpi 72–600(기본 96), 배경 transparent·white, 한 변 16,384px·면적 67,108,864px 초과와 빈 그림은 할당 전에 거절, 응답 전체 8 MiB 한도. 손실은 SVG 손실 + raster_font_substituted(동의 불필요) + raster_glyph_missing(동의 필요). 모델 chemifree-png-1, 글꼴 묶음 chemifree-raster-fonts-1. 남은 것: 웹 내려받기, 클립보드 이미지 복사, crop, 다른 raster 형식."
+   "note": "S1(2026-12-08, 사용자 결정: resvg로 SVG를 래스터화, Geist + Liberation Serif/Mono OFL-1.1 글꼴을 서비스에 포함): document.export format png를 HTTP·CLI에 냈다. SVG 내보내기를 그대로 래스터화하고(두 번째 painter 없음), 시스템 글꼴은 쓰지 않는다. dpi 72–600(기본 96), 배경 transparent·white, 한 변 16,384px·면적 67,108,864px 초과와 빈 그림은 할당 전에 거절, 응답 전체 8 MiB 한도. 손실은 SVG 손실 + raster_font_substituted(동의 불필요) + raster_glyph_missing(동의 필요). 모델 chemifree-png-1, 글꼴 묶음 chemifree-raster-fonts-1. 남은 것: 웹 내려받기, 클립보드 이미지 복사, crop, 다른 raster 형식. S2(2026-12-08, 조언자 일치·사용자 결정: crop·선택 내보내기는 만들지 않고 P40으로): 웹 Export 카드에 PNG picture(dpi·배경, 미리보기, 동의, chemifree.png 내려받기)와 Copy PNG image(준비·동의된 그림 전체를 ClipboardItem으로, 안 되면 Download 안내)를 넣었다. jpeg·jpg·gif·bmp·tiff·tif·webp는 unsupported_format으로 거절한다."
   },
   {
    "phase": "editor",

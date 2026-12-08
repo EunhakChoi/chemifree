@@ -346,6 +346,18 @@ fn catalog_of(application: &App) -> TestResult<Value> {
     Ok(serde_json::to_value(application.capabilities())?)
 }
 
+/// Asserts that `reply` refuses `format` as an unsupported format: its first diagnostic has the
+/// code `unsupported_format`, the outcome is `error` and there is no result. The request id names
+/// the operation, so a failure message shows whether the export or the import was refused.
+fn assert_unsupported_format(format: &str, reply: &Value) {
+    assert_eq!(
+        reply["diagnostics"][0]["code"], "unsupported_format",
+        "{format}: {reply}"
+    );
+    assert_eq!(reply["outcome"], "error", "{format}: {reply}");
+    assert!(reply["result"].is_null(), "{format}: {reply}");
+}
+
 #[test]
 fn a_drawing_exports_a_png_with_its_svg_view_box_losses_and_defaults() -> TestResult {
     let (application, _directory, id) = setup(real)?;
@@ -669,23 +681,32 @@ fn importing_png_is_unsupported_and_leaves_the_revision_unchanged() -> TestResul
 }
 
 #[test]
-fn other_raster_formats_stay_refused_as_invalid_requests() -> TestResult {
+fn other_raster_formats_are_refused_as_unsupported_formats() -> TestResult {
     let (application, _directory, id) = setup(real)?;
     transact(&application, &id, 0, &chain())?;
-    for format in ["jpeg", "webp", "gif", "bmp", "tiff"] {
-        let reply = call(
+    let before = snapshot(&application, &id)?;
+    for format in ["jpeg", "jpg", "gif", "bmp", "tiff", "tif", "webp"] {
+        let exported = call(
             &application,
-            format,
+            &format!("export-{format}"),
             "document.export",
             json!({"format":format,"document_id":id}),
         )?;
-        assert_eq!(
-            reply["diagnostics"][0]["code"], "invalid_request",
-            "{format}: {reply}"
-        );
-        assert_eq!(reply["outcome"], "error", "{format}: {reply}");
-        assert!(reply["result"].is_null(), "{format}: {reply}");
+        assert_unsupported_format(format, &exported);
+        // The expected revision is the current one, so only the format can refuse the import.
+        let imported = call(
+            &application,
+            &format!("import-{format}"),
+            "document.import",
+            json!({"document_id":id,"expected_revision":1,"format":format,"source":PNG,"preview":true}),
+        )?;
+        assert_unsupported_format(format, &imported);
     }
+    assert_eq!(
+        snapshot(&application, &id)?,
+        before,
+        "a refused raster format changes nothing"
+    );
     Ok(())
 }
 
@@ -919,7 +940,7 @@ fn the_wording_lists_png_beside_svg_only_with_a_rasterizer() -> TestResult {
     assert_eq!(label, "MOL/SDF, SVG and PNG subsets", "{label}");
     assert!(
         description.contains(
-            "Write a PNG picture of the same drawing rasterized with bundled fonts (export only, base64 over JSON) under the same consent rule."
+            "Write a PNG picture of the same drawing rasterized with bundled fonts (export only, base64 over JSON) under the same consent rule; other raster formats (JPEG, GIF, BMP, TIFF and WebP) are unsupported."
         ),
         "{description}"
     );
@@ -948,6 +969,10 @@ fn the_wording_lists_png_beside_svg_only_with_a_rasterizer() -> TestResult {
     assert_eq!(label, "MOL/SDF and SVG subsets", "{label}");
     assert!(
         !description.contains("Write a PNG picture"),
+        "{description}"
+    );
+    assert!(
+        !description.contains("other raster formats"),
         "{description}"
     );
     assert!(
