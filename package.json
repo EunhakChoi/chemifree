@@ -42,6 +42,7 @@
     "test:browser:scene-order": "node scripts/web-scene-order-check.mjs",
     "test:browser:selection-rotation": "node scripts/web-selection-rotation-check.mjs",
     "test:browser:graphic-line-width": "node scripts/web-graphic-line-width-check.mjs",
+    "test:browser:graphic-arrow": "node scripts/web-graphic-arrow-check.mjs",
     "test:browser:embedded-image": "node scripts/web-image-check.mjs",
     "test:browser:graphic-spline": "node scripts/web-spline-check.mjs",
     "test:browser:graphic-polygon": "node scripts/web-polygon-check.mjs",

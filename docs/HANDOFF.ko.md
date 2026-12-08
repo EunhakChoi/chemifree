@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S1b: 웹 화살표 조절
+
+graphic 패널에 화살표·spline 하나가 선택되면 Arrow appearance 폼이 나온다(`apps/web/src/components/graphic-arrow-form.tsx`, 명령 작성은 `apps/web/src/editor/graphic-arrow.ts`). Start head·End head select와 화살표에만 Variant select가 있고, 그래픽이 실제로 그리는 모양(null이면 화살표는 끝에 full 머리, spline은 머리 없음)에서 시작한다. single이 아닌 variant를 고르면 양 끝이 none이 되고 머리 select가 꺼진다. Apply arrow는 명시 화살표 하나를 `set_graphic_arrow`로 보내고(기본 모양과 같아도 보냄), Use default appearance는 null을 보낸다. 누를 때의 문서·revision·그래픽을 지켜서 앞선 revision 뒤 대기 편집은 취소되고, 재시작된 서비스에는 재생하지 않는다. 계약·모델 변화 없음. 시험: `scripts/web-graphic-arrow-client-check.mjs`에 명령 작성 시험을 더했고, 새 브라우저 시험 `npm run test:browser:graphic-arrow`(CI 단계 추가)가 폼 표시 조건, 머리·variant 적용과 그림, undo/redo, 기본 모양, spline, 대기 편집 취소, v33 저장·재열기를 본다. 다음: S2(색·점선·채움, v34, clipboard v8).
+
 ## P36 S1a: 화살표 머리와 variant
 
 P36 마감 계획(2026-12-09, 조언자 일치·사용자 결정)은 로드맵 P36 note에 있다: clip은 이미지 crop만, 레이어는 기존 z-order, 화살표는 반응 역할 없음, 스타일은 색·점선·채움, 과학 기호는 REA 분석(전하·원 안 전하·라디칼/전자쌍·dagger, 오비탈 s·p·dxy·dz2·hybrid 독자 설계)을 따른다. S1a는 사용자 결정(끝마다 머리 + 직선 variant)대로 `set_graphic_arrow`와 graphic `arrow` 필드(`{start, end, variant}` 또는 null)를 넣었다. 머리는 none·full·half_left·half_right·open, variant는 single·equilibrium·retrosynthetic·resonance다. spline은 single만, variant가 single이 아니면 양 끝은 none이고, 어기면 `graphic_arrow_invalid`, 화살표·spline이 아닌 graphic은 `graphic_command_mismatch`다. null은 예전 그림과 바이트가 같다. 배치는 Rust `svg/scene.rs`(새 `open_head` 표시, `chemifree-svg-7`·`chemifree-scene-6`)이고 웹은 render.scene을 그리며 미리보기 기하가 같다. 네이티브 v33(v1–32는 키 금지, v34 거절), scene clipboard v7(화살표가 있을 때만; 붙여 넣은 잘못된 화살표는 `clipboard_scene_fragment_invalid`). 화살표는 화학·반응·codec이 읽지 않는다. 시험: `crates/application/tests/graphic_arrow.rs` 외 domain·provider·clipboard·svg 시험, 웹 client check, parity fixture는 null arrow 키 9개만 더했다. 다음: S1b(웹 화살표 조절).

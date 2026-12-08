@@ -177,3 +177,51 @@ test('an endpoint drag previews the stored arrow at the dragged points', () => {
   const dragged = { ...stored, points: [pt([0, 0]), pt([0, 20])] }
   assert.deepStrictEqual(inkOf(graphicMarks(dragged, 1)), inkOf({ width: 1, marks: [shaft([0, 0], [0, 20]), head([0, 20], [-3, 14], [0, 14])] }))
 })
+
+const { effectiveArrowStyle, graphicArrowCommands, withArrowVariant } = await import('../apps/web/src/editor/graphic-arrow.ts')
+
+/** The scene-cut document with its arrow graphic s5 replaced by `graphic`, for the arrow form's command builder. */
+function documentWith(graphic) {
+  return replyWith(graphic).document
+}
+
+test('the arrow form starts from the appearance a null arrow draws', () => {
+  assert.deepStrictEqual(effectiveArrowStyle({ shape: 'arrow', arrow: null }), { start: 'none', end: 'full', variant: 'single' })
+  assert.deepStrictEqual(effectiveArrowStyle({ shape: 'spline' }), { start: 'none', end: 'none', variant: 'single' })
+  assert.deepStrictEqual(effectiveArrowStyle({ shape: 'arrow', arrow: { start: 'open', end: 'none', variant: 'single' } }), { start: 'open', end: 'none', variant: 'single' })
+})
+
+test('choosing a non-single variant clears both heads and single keeps them', () => {
+  const style = { start: 'open', end: 'full', variant: 'single' }
+  for (const variant of NON_SINGLE_VARIANTS) assert.deepStrictEqual(withArrowVariant(style, variant), { start: 'none', end: 'none', variant })
+  assert.deepStrictEqual(withArrowVariant({ start: 'none', end: 'none', variant: 'resonance' }, 'single'), { start: 'none', end: 'none', variant: 'single' })
+})
+
+test('arrow commands send only a changed valid arrow to the press-time arrow or spline', () => {
+  const graphic = { kind: 'graphic', id: 's5', parent: 's4', shape: 'arrow', points: twoPoints(), arrow: null }
+  const document = documentWith(graphic)
+  const edit = { documentId: document.id, revision: document.revision, graphic, arrow: SINGLE_END_HEAD }
+  assert.deepStrictEqual(graphicArrowCommands(document, edit), [{ op: 'set_graphic_arrow', object: 's5', arrow: SINGLE_END_HEAD }],
+    'an explicit arrow equal to the default appearance is still recorded')
+  assert.equal(graphicArrowCommands(document, { ...edit, arrow: null }), null, 'null over null is unchanged')
+  assert.equal(graphicArrowCommands(document, { ...edit, revision: document.revision + 1 }), null, 'stale revision')
+  assert.equal(graphicArrowCommands(document, { ...edit, documentId: 'other' }), null, 'other document')
+  assert.equal(graphicArrowCommands(document, { ...edit, graphic: { ...graphic, points: fourPoints().slice(0, 2).reverse() } }), null, 'stale graphic')
+  assert.equal(graphicArrowCommands(document, { ...edit, arrow: { start: 'full', end: 'none', variant: 'equilibrium' } }), null, 'a non-single variant with a head is never sent')
+
+  const styled = { ...graphic, arrow: { start: 'none', end: 'none', variant: 'resonance' } }
+  const styledDocument = documentWith(styled)
+  const styledEdit = { documentId: styledDocument.id, revision: styledDocument.revision, graphic: styled }
+  assert.deepStrictEqual(graphicArrowCommands(styledDocument, { ...styledEdit, arrow: null }), [{ op: 'set_graphic_arrow', object: 's5', arrow: null }])
+  assert.equal(graphicArrowCommands(styledDocument, { ...styledEdit, arrow: { start: 'none', end: 'none', variant: 'resonance' } }), null, 'an equal arrow is unchanged')
+
+  const spline = { kind: 'graphic', id: 's5', parent: 's4', shape: 'spline', points: fourPoints(), arrow: null }
+  const splineDocument = documentWith(spline)
+  const splineEdit = { documentId: splineDocument.id, revision: splineDocument.revision, graphic: spline }
+  assert.deepStrictEqual(graphicArrowCommands(splineDocument, { ...splineEdit, arrow: { start: 'full', end: 'open', variant: 'single' } }), [{ op: 'set_graphic_arrow', object: 's5', arrow: { start: 'full', end: 'open', variant: 'single' } }])
+  assert.equal(graphicArrowCommands(splineDocument, { ...splineEdit, arrow: { start: 'none', end: 'none', variant: 'resonance' } }), null, 'a spline is single only')
+
+  const line = { kind: 'graphic', id: 's5', parent: 's4', shape: 'line', points: twoPoints(), arrow: null }
+  const lineDocument = documentWith(line)
+  assert.equal(graphicArrowCommands(lineDocument, { documentId: lineDocument.id, revision: lineDocument.revision, graphic: line, arrow: SINGLE_END_HEAD }), null, 'a line takes no arrow')
+})

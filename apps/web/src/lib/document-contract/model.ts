@@ -110,6 +110,8 @@ export function isImageOrientation(value: unknown): value is ImageOrientation {
 export type ArrowHead = 'none' | 'full' | 'half_left' | 'half_right' | 'open'
 export type ArrowVariant = 'single' | 'equilibrium' | 'retrosynthetic' | 'resonance'
 export interface ArrowStyle { start: ArrowHead; end: ArrowHead; variant: ArrowVariant }
+export const ARROW_HEADS: readonly ArrowHead[] = ['none', 'full', 'half_left', 'half_right', 'open']
+export const ARROW_VARIANTS: readonly ArrowVariant[] = ['single', 'equilibrium', 'retrosynthetic', 'resonance']
 
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
