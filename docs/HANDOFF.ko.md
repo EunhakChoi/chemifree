@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P39 마감 기록
+
+P39(PNG와 기본 이미지 export)를 문서화한 한계와 함께 `done`으로 닫았다(2026-12-08). 납품은 #312(S1 서비스)와 #313(S2 웹·이미지 복사·다른 raster 형식 거절)이고, 마지막 코드 납품은 #313(병합 `2e40af34`, main CI 47973929681 성공)이다. 근거와 한계는 `docs/verification/p39-completion.md`에 있다. 여기에는 범위를 읽은 방식, 수락 기준별 근거, 벡터·raster 비교 기준(SVG는 바이트·구조·parity로, PNG는 크기·모서리·표본 픽셀·글꼴 선택과 버전에 묶인 checksum으로 비교하고 버전 간 바이트 비교는 하지 않음)이 들어 있다. 추적: RENDER-02가 partial이 됐다. 새 부분 RENDER-02.png(implemented)를 두고, RENDER-02.rest의 후속에서 P39를 뺐다(crop·선택 내보내기와 다른 raster 형식은 P40 등). 다음 트랙 순서는 P40(페이지·PDF; 첫 PR은 문서 모델 확장), 그다음 P36, P37이다. P40의 '페이지' 의미는 시작할 때 조언자 둘에게 묻는다(열린 결정 (c)).
+
 ## P39 S2: 웹 PNG 내려받기와 이미지 복사
 
 독립 조언자 둘이 일치했고 사용자가 정했다(2026-12-08). crop·선택 영역 내보내기는 P39에서 만들지 않고 P40으로 넘긴다. PNG와 복사는 언제나 그림 전체다. 웹 Export 카드에 **PNG picture**를 더했다(`apps/web/src/components/png-export-panel.tsx`, 도우미 `lib/png-export.ts`, 클라이언트 `exportPng`, 엄격한 응답 읽기는 `document-contract/interchange.ts`). 설정은 Resolution(dpi 72–600, 기본 96)과 Background(Transparent·White)다. 설정을 바꾸면 흐름을 다시 마운트해 준비된 그림, 동의 제안, 늦은 응답을 버린다(digest가 둘을 포함). SVG와 같은 `useConsentedExport` 규칙을 쓴다. 미리보기는 흰 바탕 위 `<img>`이고(검은 잉크가 어두운 테마에서도 보이게 하려는 것, 파일 배경은 그대로), 크기·손실을 보여 주고 `chemifree.png`로 저장한다. **Copy PNG image**는 준비·동의된 현재 그림만 클릭 안에서 await 전에 `ClipboardItem`으로 쓴다. 지원이 없거나 거절되면 Download PNG를 쓰라고 알리고, 텍스트로 대신하지 않는다. 서비스에서는 jpeg·jpg·gif·bmp·tiff·tif·webp(소문자)를 import·export 모두 `unsupported_format`으로 거절한다(전에는 `invalid_request`). 형식 설명에도 다른 raster 형식은 지원하지 않는다고 적었다. 같은 PR에서 SVG 패널 설명의 낡은 문장(라디칼·부착점·약어 표시가 빠진다)을 고쳤다. 시험: `scripts/web-png-export-client-check.mjs`(test:client), 브라우저 `scripts/web-png-export-check.mjs`(`test:browser:png-export`, CI 단계 추가; 클립보드는 흉내), `web-export-formats-client-check.mjs`·`web-client-check.mjs` 갱신, `png_export.rs`의 다른 raster 형식 시험을 `unsupported_format`으로 바꿨다. 다음: P39 마감 기록(벡터·raster 비교 기준, 한계).
@@ -1322,9 +1326,9 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 21, not_implemented 12) · 부분 118개(implemented 73, partial 10, unverified 2, not_implemented 33) · conformance 사례 127개(passed 127: accept 92·reject 35, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 119개(implemented 74, partial 10, unverified 2, not_implemented 33) · conformance 사례 127개(passed 127: accept 92·reject 35, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
-이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
+이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 
 ## 다음 구현 단위 제안
 

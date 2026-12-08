@@ -1962,17 +1962,37 @@
       "operations": [
         "render.scene"
       ],
-      "status": "not_implemented",
+      "status": "partial",
       "parts": [
         {
+          "id": "RENDER-02.png",
+          "summary": "Bounded PNG export (P39 S1, S2): document.export with format png rasterizes the bounded SVG drawing export with resvg 0.50 and fonts bundled in the service (Geist, Liberation Serif and Mono, OFL-1.1; never system fonts) and states its resolution (dpi 72-600, width_px and height_px), transparency (background transparent or white) and environment (font_bundle chemifree-raster-fonts-1, model chemifree-png-1). Size limits are checked before allocation, an empty drawing is refused, and the reply fits 8 MiB. Losses are the SVG losses plus raster_font_substituted and raster_glyph_missing under the shared consent digest. The web Export card offers PNG picture with a download and Copy PNG image of the whole drawing. Other raster formats are refused as unsupported_format. Crop and selection export are not implemented (user decision, deferred to P40). Evidence and limits: docs/verification/p39-completion.md.",
+          "status": "implemented",
+          "implementation": [
+            "crates/application/src/raster.rs",
+            "crates/application/src/operations/png.rs",
+            "crates/application/src/operations/png_losses.rs",
+            "crates/application/src/svg/text_runs.rs",
+            "crates/providers/src/raster.rs",
+            "apps/web/src/components/png-export-panel.tsx",
+            "apps/web/src/lib/png-export.ts"
+          ],
+          "evidence": [
+            "case:png-export-drawing",
+            "case:png-export-refused",
+            "check:check:rust",
+            "check:test:client"
+          ],
+          "followups": []
+        },
+        {
           "id": "RENDER-02.rest",
-          "summary": "All of this requirement: nothing of it is implemented.",
+          "summary": "Crop or selection export, other raster formats, clipboard image formats beyond PNG, and raster output of pages, prints and other documents. The bounded PNG export is RENDER-02.png.",
           "status": "not_implemented",
           "catch_all": true,
           "implementation": [],
           "evidence": [],
           "followups": [
-            "P39",
             "P40",
             "P67",
             "P74",

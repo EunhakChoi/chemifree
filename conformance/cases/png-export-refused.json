@@ -2,7 +2,8 @@
   "id": "png-export-refused",
   "title": "PNG export refuses an empty drawing and a dpi outside 72 to 600, and a PNG import is refused with unsupported_format; the document revision stays unchanged",
   "requirements": [
-    "RENDER-01"
+    "RENDER-01",
+    "RENDER-02"
   ],
   "axis": "scene",
   "kind": "reject",

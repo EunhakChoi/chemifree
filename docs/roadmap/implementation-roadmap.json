@@ -1629,7 +1629,7 @@
    "acceptance": "크기·투명도·font fallback·선명도·빈 문서·큰 이미지 한도를 검사한다. 벡터 결과와 raster 결과의 비교 기준을 구분한다.",
    "kind": "core",
    "id": "P39",
-   "status": "in_progress",
+   "status": "done",
    "layers": [
     "presentation",
     "logic",
@@ -1638,7 +1638,16 @@
    "depends_on": [
     "P38"
    ],
-   "note": "S1(2026-12-08, 사용자 결정: resvg로 SVG를 래스터화, Geist + Liberation Serif/Mono OFL-1.1 글꼴을 서비스에 포함): document.export format png를 HTTP·CLI에 냈다. SVG 내보내기를 그대로 래스터화하고(두 번째 painter 없음), 시스템 글꼴은 쓰지 않는다. dpi 72–600(기본 96), 배경 transparent·white, 한 변 16,384px·면적 67,108,864px 초과와 빈 그림은 할당 전에 거절, 응답 전체 8 MiB 한도. 손실은 SVG 손실 + raster_font_substituted(동의 불필요) + raster_glyph_missing(동의 필요). 모델 chemifree-png-1, 글꼴 묶음 chemifree-raster-fonts-1. 남은 것: 웹 내려받기, 클립보드 이미지 복사, crop, 다른 raster 형식. S2(2026-12-08, 조언자 일치·사용자 결정: crop·선택 내보내기는 만들지 않고 P40으로): 웹 Export 카드에 PNG picture(dpi·배경, 미리보기, 동의, chemifree.png 내려받기)와 Copy PNG image(준비·동의된 그림 전체를 ClipboardItem으로, 안 되면 Download 안내)를 넣었다. jpeg·jpg·gif·bmp·tiff·tif·webp는 unsupported_format으로 거절한다."
+   "note": "S1(2026-12-08, 사용자 결정: resvg로 SVG를 래스터화, Geist + Liberation Serif/Mono OFL-1.1 글꼴을 서비스에 포함): document.export format png를 HTTP·CLI에 냈다. SVG 내보내기를 그대로 래스터화하고(두 번째 painter 없음), 시스템 글꼴은 쓰지 않는다. dpi 72–600(기본 96), 배경 transparent·white, 한 변 16,384px·면적 67,108,864px 초과와 빈 그림은 할당 전에 거절, 응답 전체 8 MiB 한도. 손실은 SVG 손실 + raster_font_substituted(동의 불필요) + raster_glyph_missing(동의 필요). 모델 chemifree-png-1, 글꼴 묶음 chemifree-raster-fonts-1. 남은 것: 웹 내려받기, 클립보드 이미지 복사, crop, 다른 raster 형식. S2(2026-12-08, 조언자 일치·사용자 결정: crop·선택 내보내기는 만들지 않고 P40으로): 웹 Export 카드에 PNG picture(dpi·배경, 미리보기, 동의, chemifree.png 내려받기)와 Copy PNG image(준비·동의된 그림 전체를 ClipboardItem으로, 안 되면 Download 안내)를 넣었다. jpeg·jpg·gif·bmp·tiff·tif·webp는 unsupported_format으로 거절한다. P39 마감(2026-12-08, 문서화한 한계와 함께; 근거 docs/verification/p39-completion.md): crop·선택 내보내기는 P40으로 넘겼고, 다른 raster 형식은 거절, 벡터와 raster의 비교 기준을 기록했다.",
+   "delivered": {
+    "prs": [
+     312,
+     313
+    ],
+    "merge_commit": "2e40af343ca2fd66bf2fba064815cce1a68ca0c6",
+    "main_ci": "https://github.com/EunhakChoi/chemifree/actions/runs/47973929681",
+    "note": "S1(#312 서비스 PNG 내보내기: resvg와 서비스에 포함한 글꼴, HTTP·CLI·MCP), S2(#313 웹 Export 카드 PNG picture·Copy PNG image, 다른 raster 형식 거절)로 문서화한 범위 안에서 완료했다. merge_commit·main_ci는 마지막 코드 납품(#313) 기준이다. 수락 기준별 근거와 한계: docs/verification/p39-completion.md."
+   }
   },
   {
    "phase": "editor",
@@ -4327,7 +4336,7 @@
     "deep-rendering-contracts.md",
     "observed-raster-boundaries.json"
    ],
-   "current_status": "not_implemented",
+   "current_status": "partial",
    "planned_prs": [
     "P39",
     "P40",
@@ -4688,7 +4697,7 @@
      "P37"
     ],
     "pr_estimate": "22–38",
-    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. R4는 사용자 결정으로 이미지 90° 단위 회전·뒤집기만 하고(잘라내기·레이어는 P36으로), P38은 2026-12-08 문서화한 한계와 함께 끝났다(#305–#310). 다음은 PNG(P39)이며 래스터화 crate는 시작할 때 조언자 둘이 비교한다."
+    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. R4는 사용자 결정으로 이미지 90° 단위 회전·뒤집기만 하고(잘라내기·레이어는 P36으로), P38은 2026-12-08 문서화한 한계와 함께 끝났다(#305–#310). P39(PNG)는 사용자 결정(resvg로 SVG를 래스터화, Geist·Liberation 글꼴 포함, crop은 P40으로)대로 #312·#313으로 2026-12-08 끝났다. 다음은 페이지·PDF(P40)이며 첫 PR은 문서 모델 확장이다."
    },
    {
     "id": "T4",

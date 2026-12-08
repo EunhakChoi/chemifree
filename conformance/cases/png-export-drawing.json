@@ -2,7 +2,8 @@
   "id": "png-export-drawing",
   "title": "A carbon chain ending in an oxygen exports as a PNG picture at 144 dpi on white, with the pixel size of its drawing and exactly the loss of its SVG drawing",
   "requirements": [
-    "RENDER-01"
+    "RENDER-01",
+    "RENDER-02"
   ],
   "axis": "scene",
   "kind": "accept",
