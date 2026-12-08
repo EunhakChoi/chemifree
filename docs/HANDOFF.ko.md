@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P40 마감 기록
+
+P40(다중 페이지·페이지 배치·PDF/인쇄)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-09). 납품은 #315(S1 모델·v32), #316(S2 페이지 연산·render.scene pages), #317(S3 웹 Page setup 카드), #318(S4a PDF), #319(S4b 웹 PDF·Print), #320(S5 region 내보내기)이고, 마지막 코드 납품은 #320(병합 `4a713534`, main CI 48114699006 성공)이다. 근거와 한계는 `docs/verification/p40-completion.md`에 있다: 화면·내보내기·인쇄가 같은 칸 계산(`svg/pages.rs`)과 pt 단위를 쓰고, 경계를 넘는 단위는 이동·복제에서 거절하며 내보내기에서는 동의 필요 손실로 알린다. 하지 않은 것: 페이지 객체·쪽별 설정·머리글/쪽 번호, OS 인쇄, 태그 PDF, 자유 crop. 추적: MODEL-01.page-setup, RENDER-01.pdf-export, RENDER-02.region, STYLE-01.page-setup을 implemented로 더하고 각 rest에서 P40을 뺐다. 다음: T3 순서대로 P36.
+
 ## P40 S5: region 내보내기
 
 사용자 결정(2026-12-08, 나머지는 조언자 일치). SVG·PNG·PDF 내보내기가 선택적 `region`을 받는다: `{kind:"drawing"}`(생략과 같고 바이트가 같다), `{kind:"page", index}`(0부터 세는 행 우선 칸), `{kind:"selection", selection}`(`document.selection_scope` 모양의 명시 선택, 저장된 선택은 쓰지 않음). 페이지 region은 칸 사각형, 선택 region은 선택이 닿은 S2 단위 **전체**의 잉크 합집합이다(원자는 그것을 그리는 모든 배치에서 연결 성분 단위를, group 안이면 바깥 group을 고른다). region은 SVG viewBox·PNG view box·PDF 한 쪽(쪽 index는 칸 번호, 선택은 0)이 되고 마크업은 바뀌지 않는다. 거절은 `page_setup_missing`·`page_index_out_of_range`·`selection_unknown`·새 `region_empty`. 페이지·선택 region에서는 `page_setup`·`pdf_page_crossing`·`pdf_off_grid` 손실을 빼고 동의 필요 손실 `region_crossing`(페이지는 인쇄 영역 기준)을 더한다. 응답은 `result.region`을 돌려준다. 코드: `crates/application/src/svg/region.rs`, `operations/region.rs`, MCP `region` 인자. 웹: Export 카드의 Region select(Whole drawing·Page N·Selection, 선택이 비면 비활성), 영역을 바꾸면 흐름을 다시 만들고, 선택은 미리보기 때 고정되며, Print (PDF)는 카드의 영역을 따르고, 고른 페이지가 사라지면 Whole drawing으로 돌아간다(`lib/export-region.ts`). 리뷰에서 나온 두 가지를 고쳤다: 웹 PDF 읽기가 region PDF를 칸 번호(선택은 0)를 단 한 쪽으로만 받도록 했고, MCP 내보내기에 `region`을 더했다. 한계: raster 글꼴 손실은 전체 그림의 글자로 계산한다(보수적). 시험: `crates/application/tests/export_region.rs`, conformance `export-region.json`, `web-export-region-client-check.mjs`(test:client), 브라우저 `web-export-region-check.mjs`(`test:browser:export-region`, CI 단계, 32사례). 다음: S6 P40 마감 기록.
@@ -1350,7 +1354,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 119개(implemented 74, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 123개(implemented 78, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 
