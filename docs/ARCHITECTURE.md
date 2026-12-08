@@ -160,7 +160,8 @@ an advance table where the browser measures it.
 2. New object kinds are laid out only in Rust. Graphic arrow heads and variants (P36 S1a,
    `chemifree-svg-7` / `chemifree-scene-6`) are laid out in `svg/scene.rs`; the web's local
    `graphic-marks.ts` repeats that geometry only for previews and drags, and a client check
-   ties the two.
+   ties the two. The arrow form (P36 S1b, `graphic-arrow-form.tsx`) only builds
+   `set_graphic_arrow` commands through `editor/graphic-arrow.ts`; it draws nothing itself.
 3. The existing TypeScript atom, bond and label geometry is frozen at its current scope
    until the font engine (P38b3) lands; then it is moved to Rust and the parity fixture is
    removed. Until then the Rust port closes its gaps against that frozen geometry, tied by

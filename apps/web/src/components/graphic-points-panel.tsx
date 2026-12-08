@@ -1,3 +1,4 @@
+import { GraphicArrowForm } from '@/components/graphic-arrow-form'
 import { SplinePointsForm } from '@/components/spline-points-form'
 import { PolygonVerticesForm } from '@/components/polygon-vertices-form'
 import { useId, useState } from 'react'
@@ -18,8 +19,9 @@ export function GraphicPointsPanel({ document, editor }: { document: DocumentVie
       ? <div key={`${document.id}:${JSON.stringify(graphic)}`} className="flex flex-col gap-3">
           {graphic.shape === 'spline' ? <SplinePointsForm document={document} graphic={graphic} editor={editor} /> : graphic.shape === 'polygon' ? <PolygonVerticesForm document={document} graphic={graphic} editor={editor} /> : <GraphicPointsForm document={document} graphic={graphic} editor={editor} />}
           {editor.selection.size === 1 && <GraphicLineWidthForm document={document} graphic={graphic} editor={editor} />}
+          {editor.selection.size === 1 && (graphic.shape === 'arrow' || graphic.shape === 'spline') && <GraphicArrowForm document={document} graphic={graphic} editor={editor} />}
         </div>
-      : <p className="text-xs text-muted-foreground">Select one graphic to edit its points and line width.</p>}
+      : <p className="text-xs text-muted-foreground">Select one graphic to edit its points, line width and arrow heads.</p>}
   </section>
 }
 

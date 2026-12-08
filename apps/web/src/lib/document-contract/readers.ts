@@ -2,7 +2,7 @@ import { API_VERSION } from '@/lib/contract'
 import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
-  type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
+  ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
   type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   isImageOrientation, isSceneGraphicShape,
@@ -188,8 +188,8 @@ export function validCaptionRuns(value: unknown): value is CaptionRun[] {
   return bytes <= 16_384 && visible
 }
 
-const ARROW_HEADS: readonly unknown[] = ['none', 'full', 'half_left', 'half_right', 'open']
-const ARROW_VARIANTS: readonly unknown[] = ['single', 'equilibrium', 'retrosynthetic', 'resonance']
+const HEADS: readonly unknown[] = ARROW_HEADS
+const VARIANTS: readonly unknown[] = ARROW_VARIANTS
 
 /**
  * Whether `value` is an arrow style that a graphic of `shape` may hold, under the domain rules: exactly the keys start, end
@@ -199,7 +199,7 @@ const ARROW_VARIANTS: readonly unknown[] = ['single', 'equilibrium', 'retrosynth
 export function isArrowStyleFor(value: unknown, shape: unknown): value is ArrowStyle {
   if (!isRecord(value) || !onlyKeys(value, ['start', 'end', 'variant'])) return false
   const { start, end, variant } = value
-  if (!ARROW_HEADS.includes(start) || !ARROW_HEADS.includes(end) || !ARROW_VARIANTS.includes(variant)) return false
+  if (!HEADS.includes(start) || !HEADS.includes(end) || !VARIANTS.includes(variant)) return false
   if (shape !== 'arrow' && shape !== 'spline') return false
   if (shape === 'spline' && variant !== 'single') return false
   return variant === 'single' || (start === 'none' && end === 'none')

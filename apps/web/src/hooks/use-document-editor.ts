@@ -151,6 +151,12 @@ type ClipboardMutation = {
   { kind: 'ring'; attempt: RingInsertionAttempt } |
   { kind: 'smiles_import'; attempt: SmilesClipboardImportAttempt })
 
+/** In-place edits built on a captured view: a restarted service never replays them, they lapse instead. */
+const RESTART_REFUSED_OPS: ReadonlySet<Command['op']> = new Set<Command['op']>([
+  'contract_fragment', 'set_fragment_display_text', 'set_fragment_display_runs', 'expand_fragment', 'update_image_geometry',
+  'update_spline_points', 'update_polygon_vertices', 'update_graphic_points', 'set_graphic_line_width', 'set_graphic_arrow',
+])
+
 function requireCutEligible(copy: NativeClipboardCopy) {
   const source = copy.snapshot.document
   if (source.scene?.instances.length !== 1) {
@@ -1226,12 +1232,12 @@ export function useDocumentEditor() {
         return mutate((document, restartedFrom) => {
           if (typeof edit === 'function') {
             const commands = edit(document.document)
-            if (restartedFrom && commands?.some((command) => command.op === 'contract_fragment' || command.op === 'set_fragment_display_text' || command.op === 'set_fragment_display_runs' || command.op === 'expand_fragment' || command.op === 'update_image_geometry' || command.op === 'update_spline_points' || command.op === 'update_polygon_vertices' || command.op === 'update_graphic_points' || command.op === 'set_graphic_line_width')) return null
+            if (restartedFrom && commands?.some((command) => RESTART_REFUSED_OPS.has(command.op))) return null
             return commands?.length ? client.transact(id(), revision(document), commands, snapshots(document.document)) : null
           }
           if (!edit.length || shown?.id !== document.document.id) return null
           if (restartedFrom) {
-            if (edit.some((command) => command.op === 'contract_fragment' || command.op === 'set_fragment_display_text' || command.op === 'set_fragment_display_runs' || command.op === 'expand_fragment' || command.op === 'update_image_geometry' || command.op === 'update_spline_points' || command.op === 'update_polygon_vertices' || command.op === 'update_graphic_points' || command.op === 'set_graphic_line_width')) return null
+            if (edit.some((command) => RESTART_REFUSED_OPS.has(command.op))) return null
             // Built on an older view than the one the restarted service matched: it lapses.
             if (restartedFrom.document.revision !== shown.revision) return null
             return client.transact(shown.id, revision(document), edit, snapshots(document.document))

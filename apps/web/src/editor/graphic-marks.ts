@@ -16,7 +16,7 @@ const RETRO_GAP = 2.4
 /** The half width of the open chevron of a retrosynthetic arrow, in pt. */
 const RETRO_HEAD_HALF_WIDTH = 5
 /** The style of an arrow without a stored one: a full head at its end. */
-const DEFAULT_ARROW_STYLE: ArrowStyle = { start: 'none', end: 'full', variant: 'single' }
+export const DEFAULT_ARROW_STYLE: ArrowStyle = { start: 'none', end: 'full', variant: 'single' }
 
 /** A unit vector: the direction of a shaft or of a head's axis. */
 interface Unit {
