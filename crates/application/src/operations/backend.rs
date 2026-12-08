@@ -1,5 +1,5 @@
 //! Format routing for document.import and document.export: the backend kinds, the routing
-//! method and the not-connected reply.
+//! method, the not-connected reply and the other-raster refusal.
 
 use serde_json::{Map, Value};
 
@@ -19,6 +19,8 @@ pub(super) enum Backend {
     /// The PNG picture of the SVG drawing: export only. Like SVG it is served only by an
     /// application with a format codec connected; the export itself checks the rasterizer.
     Png,
+    /// A raster format other than PNG (JPEG, GIF, BMP, TIFF or WebP): never read or written.
+    OtherRaster,
     /// The format names a provider that is not connected.
     NotConnected(&'static str),
 }
@@ -27,6 +29,15 @@ pub(super) fn not_connected(provider: &str) -> Diagnostic {
     diagnostic(
         "unsupported_format",
         format!("The {provider} provider is not connected."),
+        Map::new(),
+    )
+}
+
+/// The refusal of a raster format other than PNG, for import and export alike.
+pub(super) fn other_raster() -> Diagnostic {
+    diagnostic(
+        "unsupported_format",
+        "JPEG, GIF, BMP, TIFF and WebP are not supported; PNG is the only raster format, and it is written by document.export only.",
         Map::new(),
     )
 }
@@ -47,13 +58,16 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             Some("mol" | "sdf" | "mol-v2000" | "mol-v3000") => {
                 (Backend::Ct, "MOL/SDF", self.ctfile_codec.is_some())
             }
-            // SVG and PNG have no codec of their own, so they have no `connected` check. Document
-            // import and export are executable only when a format codec is attached (see
-            // `with_format_text`). Under preserve-semantics, a bare `Application::new` refuses both
-            // as not_running before this call; legacy-observed refuses them earlier as
-            // profile_unavailable.
+            // SVG, PNG and the other raster names have no codec of their own, so they have no
+            // `connected` check. Document import and export are executable only when a format
+            // codec is attached (see `with_format_text`). Under preserve-semantics, a bare
+            // `Application::new` refuses them all as not_running before this call; legacy-observed
+            // refuses them earlier as profile_unavailable.
             Some("svg") => return Backend::Svg,
             Some("png") => return Backend::Png,
+            Some("jpeg" | "jpg" | "gif" | "bmp" | "tiff" | "tif" | "webp") => {
+                return Backend::OtherRaster;
+            }
             _ if self.ctfile_codec.is_none() && self.interchange_codec.is_some() => {
                 return Backend::Interchange;
             }

@@ -24,6 +24,7 @@ const FILE_EXPORTS = {
   cdxml: { preview: 'Preview CDXML export', download: 'Download CDXML', name: 'chemifree.cdxml' },
   cdx: { preview: 'Preview CDX export', download: 'Download CDX', name: 'chemifree.cdx' },
   svg: { preview: 'Preview SVG drawing', download: 'Download SVG', name: 'chemifree.svg' },
+  png: { preview: 'Preview PNG picture', download: 'Download PNG', name: 'chemifree.png' },
 }
 
 // The four panels that the single Export card replaces.
@@ -93,7 +94,7 @@ export async function exportCardSmoke({ page, api, apiWrite, outDir, work, resul
     const select = region.getByRole('combobox', { name: 'Export format', exact: true })
     assert.deepEqual(
       await select.locator('option').evaluateAll((options) => options.map((option) => option.value)),
-      ['', 'smiles', 'mol', 'sdf', 'cdxml', 'cdx', 'svg'],
+      ['', 'smiles', 'mol', 'sdf', 'cdxml', 'cdx', 'svg', 'png'],
       'the format list starts with an empty choice',
     )
     assert.equal(await select.inputValue(), '', 'no format is chosen by default')
@@ -240,6 +241,7 @@ export async function exportCardSmoke({ page, api, apiWrite, outDir, work, resul
     assert.deepEqual(await snap(sourceId), original, 'writing SMILES leaves the drawing and its history unchanged')
     assert.equal(readFileSync(saved.cdx).subarray(0, 8).toString('ascii'), 'VjCD0100', 'the CDX download is binary CDX, not base64 text')
     assert.ok(readFileSync(saved.svg, 'utf8').startsWith('<?xml'), 'the SVG download is an XML document')
+    assert.deepEqual([...readFileSync(saved.png).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'the PNG download is a binary PNG from the service, not base64 text')
     results.export_files_leave_history_unchanged = true
 
     await exportCardReopenSmoke({

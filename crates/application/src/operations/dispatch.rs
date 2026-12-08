@@ -12,7 +12,7 @@ use crate::documents::{AromaticityConversion, Compute};
 use crate::{Application, CapabilityCatalog, DocumentRepository};
 
 use super::arrangement::ArrangementParameters;
-use super::backend::{Backend, not_connected};
+use super::backend::{Backend, not_connected, other_raster};
 use super::chem_aromaticity::AromaticityParameters;
 use super::chem_properties::PropertiesParameters;
 use super::cip::CipParameters;
@@ -542,6 +542,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     "PNG is written by document.export only; it cannot be imported.",
                     Map::new(),
                 )),
+                Backend::OtherRaster => known.invalid(other_raster()),
                 Backend::NotConnected(provider) => known.invalid(not_connected(provider)),
             },
             Op::DocumentExport => match self.format_backend(&parameters_value) {
@@ -568,6 +569,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     Ok(p) => self.png_export(known, p),
                     Err(invalid) => known.invalid(invalid),
                 },
+                Backend::OtherRaster => known.invalid(other_raster()),
                 Backend::NotConnected(provider) => known.invalid(not_connected(provider)),
             },
             Op::ChemProperties => match parameters::<PropertiesParameters>(parameters_value) {
