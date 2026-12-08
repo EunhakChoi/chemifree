@@ -1,6 +1,7 @@
-// The settings and bytes of the web PNG picture export (P39 S2). Pure: no React, no app runtime imports.
+// The settings and bytes of the web PNG picture export (P39 S2). Pure: no React; its one runtime import is the pure export-formats module.
 
 import type { PngBackground } from '@/lib/document-contract'
+import { base64Blob } from '@/lib/export-formats'
 
 /** The dpi a new PNG flow starts with, the service's default. */
 export const DEFAULT_PNG_DPI = 96
@@ -31,5 +32,5 @@ export function parsePngBackground(value: string): PngBackground | null {
 
 /** The PNG bytes of canonical base64 `content` as an image/png Blob, for the download and the clipboard. */
 export function pngBlob(content: string): Blob {
-  return new Blob([Uint8Array.from(atob(content), (character) => character.charCodeAt(0))], { type: 'image/png' })
+  return base64Blob(content, 'image/png')
 }

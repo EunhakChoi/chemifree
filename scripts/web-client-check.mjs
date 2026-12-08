@@ -5521,6 +5521,7 @@ test('a V3000 refusal reaches the page as its sentence with the service message 
 // Focused drawing-export envelope, loss consent and binary transport checks.
 await import('./web-interchange-export-check.mjs')
 await import('./web-png-export-client-check.mjs')
+await import('./web-pdf-export-client-check.mjs')
 
 // Viewport transformations and CSS-pixel picking tolerances.
 await import('./web-viewport-check.mjs')
