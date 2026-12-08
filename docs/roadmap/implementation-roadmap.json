@@ -1668,7 +1668,7 @@
    "acceptance": "화면·내보내기·인쇄의 페이지 범위와 단위가 일치하고 페이지 경계의 텍스트·이미지·구조가 잘리거나 사라지지 않는다.",
    "kind": "core",
    "id": "P40",
-   "status": "in_progress",
+   "status": "done",
    "layers": [
     "presentation",
     "logic",
@@ -1679,7 +1679,20 @@
     "P39",
     "P12"
    ],
-   "note": "문서 모델이 페이지 하나로 고정돼 있어 첫 PR은 모델 확장(파일 형식 migration 포함)이다. 렌더러 단일화(P38) 뒤에 둔다(docs/ARCHITECTURE.md). 사용자 결정(2026-12-08, 조언자 불일치를 사용자가 정함): 페이지는 하나의 캔버스 위에 놓인 같은 크기 칸의 격자다(페이지가 객체를 소유하지 않고 그래프는 하나). 새 설정의 기본은 A4 세로·여백 36pt, PDF는 krilla(+krilla-svg, resvg 0.47 트리 공존)로 SVG에서 만든다. 인쇄는 PDF 내려받기, 내보내기에 region(drawing·page·selection)을 더해 P39의 crop을 닫는다. 순서: S1 모델·v32, S2 페이지 연산·render.scene 페이지 사각형, S3 웹, S4 PDF, S5 region 내보내기, S6 마감. S1(2026-12-08): 선택적 page_setup(preset·size_pt·margins_pt·origin_pt·columns·rows, orientation은 파생)과 set_page_setup 명령(undo 가능), 스냅샷 필드, 네이티브 v32(v1–31은 키 금지·설정 없음으로 읽음), 제목을 손실로 보고하는 내보내기(SVG·PNG, CDXML/CDX, SMILES)에 page_setup 손실(동의 불필요)을 더했다. 그리기는 바뀌지 않는다. S2(2026-12-08, 조언자 일치·사용자 결정: 소속은 그린 잉크, 단위는 instance의 연결 성분과 바깥 객체, 가장 많이 겹치는 칸, 경계를 넘는 단위는 이동·복제 거절): render.scene에 pages(칸·인쇄 영역·멤버·crossing·off_grid, chemifree-scene-5)를 더하고, document.page_move(_plan)(두 칸 맞바꿈)와 document.page_duplicate(_plan)(빈 칸으로 복사, 화학은 같은 그래프에 새 원자로)를 냈다. S3(2026-12-08, 사용자 결정: 처음 격자 한 칸, 오른쪽 카드): 웹 Page setup 카드(켜기/끄기, 프리셋·방향·크기·여백·행/열, 페이지 목록, Move/Duplicate는 계획 후 Confirm)와 render.scene pages로 그린 페이지 격자·상태 줄을 넣었다. S4a(2026-12-08, 조언자 일치): document.export format pdf(krilla+krilla-svg, 서비스에 포함한 글꼴, 칸마다 한 쪽·빈 칸 포함·칸으로 자름, 설정이 없으면 view box 한 쪽, chemifree-pdf-1)를 HTTP·CLI·MCP에 냈다. pdf_page_crossing·pdf_off_grid는 동의 필요 손실이다. S4b(2026-12-08): 웹 Export 카드에 PDF document(쪽 수·크기·손실·동의·chemifree.pdf)와 Page setup 카드의 Print (PDF)(같은 흐름, 내려받기만)를 넣었다. S5(2026-12-09, 사용자 결정: 선택은 닿은 단위 전체의 잉크, 페이지 crossing은 인쇄 영역 기준, Print는 Export 카드 영역을 따름): SVG·PNG·PDF 내보내기에 선택적 region(drawing·page·selection)과 동의 필요 손실 region_crossing, 거절 region_empty를 더했고(HTTP·CLI·MCP), 웹 Export 카드에 Region select를 넣었다."
+   "note": "문서 모델이 페이지 하나로 고정돼 있어 첫 PR은 모델 확장(파일 형식 migration 포함)이다. 렌더러 단일화(P38) 뒤에 둔다(docs/ARCHITECTURE.md). 사용자 결정(2026-12-08, 조언자 불일치를 사용자가 정함): 페이지는 하나의 캔버스 위에 놓인 같은 크기 칸의 격자다(페이지가 객체를 소유하지 않고 그래프는 하나). 새 설정의 기본은 A4 세로·여백 36pt, PDF는 krilla(+krilla-svg, resvg 0.47 트리 공존)로 SVG에서 만든다. 인쇄는 PDF 내려받기, 내보내기에 region(drawing·page·selection)을 더해 P39의 crop을 닫는다. 순서: S1 모델·v32, S2 페이지 연산·render.scene 페이지 사각형, S3 웹, S4 PDF, S5 region 내보내기, S6 마감. S1(2026-12-08): 선택적 page_setup(preset·size_pt·margins_pt·origin_pt·columns·rows, orientation은 파생)과 set_page_setup 명령(undo 가능), 스냅샷 필드, 네이티브 v32(v1–31은 키 금지·설정 없음으로 읽음), 제목을 손실로 보고하는 내보내기(SVG·PNG, CDXML/CDX, SMILES)에 page_setup 손실(동의 불필요)을 더했다. 그리기는 바뀌지 않는다. S2(2026-12-08, 조언자 일치·사용자 결정: 소속은 그린 잉크, 단위는 instance의 연결 성분과 바깥 객체, 가장 많이 겹치는 칸, 경계를 넘는 단위는 이동·복제 거절): render.scene에 pages(칸·인쇄 영역·멤버·crossing·off_grid, chemifree-scene-5)를 더하고, document.page_move(_plan)(두 칸 맞바꿈)와 document.page_duplicate(_plan)(빈 칸으로 복사, 화학은 같은 그래프에 새 원자로)를 냈다. S3(2026-12-08, 사용자 결정: 처음 격자 한 칸, 오른쪽 카드): 웹 Page setup 카드(켜기/끄기, 프리셋·방향·크기·여백·행/열, 페이지 목록, Move/Duplicate는 계획 후 Confirm)와 render.scene pages로 그린 페이지 격자·상태 줄을 넣었다. S4a(2026-12-08, 조언자 일치): document.export format pdf(krilla+krilla-svg, 서비스에 포함한 글꼴, 칸마다 한 쪽·빈 칸 포함·칸으로 자름, 설정이 없으면 view box 한 쪽, chemifree-pdf-1)를 HTTP·CLI·MCP에 냈다. pdf_page_crossing·pdf_off_grid는 동의 필요 손실이다. S4b(2026-12-08): 웹 Export 카드에 PDF document(쪽 수·크기·손실·동의·chemifree.pdf)와 Page setup 카드의 Print (PDF)(같은 흐름, 내려받기만)를 넣었다. S5(2026-12-09, 사용자 결정: 선택은 닿은 단위 전체의 잉크, 페이지 crossing은 인쇄 영역 기준, Print는 Export 카드 영역을 따름): SVG·PNG·PDF 내보내기에 선택적 region(drawing·page·selection)과 동의 필요 손실 region_crossing, 거절 region_empty를 더했고(HTTP·CLI·MCP), 웹 Export 카드에 Region select를 넣었다. P40 마감(2026-12-09, 문서화한 한계와 함께; 근거 docs/verification/p40-completion.md): 화면·내보내기·인쇄가 같은 칸 계산(svg/pages.rs)과 pt 단위를 쓰고, 페이지 경계를 넘는 단위는 이동·복제에서 거절하며 내보내기에서는 동의 필요 손실로 알린다. 페이지 객체·쪽별 설정·OS 인쇄·태그 PDF는 하지 않았다.",
+   "delivered": {
+    "prs": [
+     315,
+     316,
+     317,
+     318,
+     319,
+     320
+    ],
+    "merge_commit": "4a71353415640b05deac6226592b8d6b9a3660eb",
+    "main_ci": "https://github.com/EunhakChoi/chemifree/actions/runs/48114699006",
+    "note": "S1(#315 page_setup 모델·v32), S2(#316 render.scene pages·page_move·page_duplicate), S3(#317 웹 Page setup 카드·격자), S4a(#318 PDF 내보내기), S4b(#319 웹 PDF·Print (PDF)), S5(#320 region 내보내기)로 문서화한 범위 안에서 완료했다. merge_commit·main_ci는 마지막 코드 납품(#320) 기준이다. 수락 기준별 근거와 한계: docs/verification/p40-completion.md."
+   }
   },
   {
    "phase": "layout",
@@ -4697,7 +4710,7 @@
      "P37"
     ],
     "pr_estimate": "22–38",
-    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. R4는 사용자 결정으로 이미지 90° 단위 회전·뒤집기만 하고(잘라내기·레이어는 P36으로), P38은 2026-12-08 문서화한 한계와 함께 끝났다(#305–#310). P39(PNG)는 사용자 결정(resvg로 SVG를 래스터화, Geist·Liberation 글꼴 포함, crop은 P40으로)대로 #312·#313으로 2026-12-08 끝났다. 다음은 페이지·PDF(P40)이며 첫 PR은 문서 모델 확장이다."
+    "work": "렌더러 단일화(render.scene이 Rust 배치를 돌려주고 웹이 그것을 칠한다)를 맨 앞에 두고 PNG, 다중 페이지·PDF(문서 모델 확장 PR로 시작), 나머지 그래픽 순이다. 2026-12-07 시작(사용자 승인 순서: render.scene → 웹이 그래픽·이미지를 그림 → Rust 배치 빈틈(라디칼·부착점·약어 표시) → 잘라내기·레이어·회전으로 P38 마감 → PNG → 페이지·PDF → P36 → P37). 글자 있는 원자·결합·라벨 기하는 글꼴 엔진(P38b3) 전까지 TS에 둔다. R4는 사용자 결정으로 이미지 90° 단위 회전·뒤집기만 하고(잘라내기·레이어는 P36으로), P38은 2026-12-08 문서화한 한계와 함께 끝났다(#305–#310). P39(PNG)는 사용자 결정(resvg로 SVG를 래스터화, Geist·Liberation 글꼴 포함, crop은 P40으로)대로 #312·#313으로 2026-12-08 끝났다. P40(페이지·PDF)은 사용자 결정(하나의 캔버스 위 페이지 격자, A4 세로·여백 36pt, krilla로 SVG에서 PDF, 인쇄는 PDF 내려받기, region 내보내기)대로 #315–#320으로 2026-12-09 끝났다. 다음은 P36이다."
    },
    {
     "id": "T4",
