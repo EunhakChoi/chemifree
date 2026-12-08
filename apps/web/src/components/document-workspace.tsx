@@ -6,7 +6,7 @@ import { graphicPointsCommands } from '@/editor/graphic-points'
 import { GraphicPointsPanel } from '@/components/graphic-points-panel'
 import { FragmentDisplayPanel } from '@/components/fragment-display-panel'
 import { AbbreviationPanel } from '@/components/abbreviation-panel'
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   ArchiveRestoreIcon,
   ArrowDownIcon,
@@ -93,7 +93,7 @@ import { buildMark, inspectorWhere, setMark } from '@/editor/mark-gestures'
 import { DocumentStyleButton, PreferencesButton } from '@/components/style-settings'
 import { InterchangeCreationNotice } from '@/components/cdxml-import'
 import { ImportCard } from '@/components/import-card'
-import { ExportCard } from '@/components/export-card'
+import { ExportCard, type ExportCardHandle } from '@/components/export-card'
 import { PageOperations } from '@/components/page-operations'
 import { PageSetupCard } from '@/components/page-setup-card'
 import { NativeClipboardPanel } from '@/components/native-clipboard-panel'
@@ -632,6 +632,8 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
   const [groupLabels, setGroupLabels] = useState(false)
   // The scene layout state the canvas reports for this drawing (its painted layout and failure); the page list reads it.
   const [sceneLayout, setSceneLayout] = useState<SceneLayoutState>(EMPTY_SCENE_LAYOUT)
+  // Print (PDF) in the Page setup card runs the PDF document format of this drawing's Export card.
+  const exportCard = useRef<ExportCardHandle>(null)
   const { view: agreement, checkNow } = useStereoAgreement({
     document,
     serviceGeneration: editor.serviceGeneration,
@@ -960,8 +962,8 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           <NativeClipboardPanel key={`clipboard-${document.id}`} document={document} editor={editor} activePlacement={activePlacement} />
           <UserTemplatePanel key={`templates-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} activePlacement={activePlacement} />
           <ImportCard key={`import-${document.id}`} document={document} editor={editor} />
-          <ExportCard key={`export-${document.id}`} document={document} editor={editor} />
-          <PageSetupCard key={`pages-${document.id}`} document={document} editor={editor}>
+          <ExportCard key={`export-${document.id}`} ref={exportCard} document={document} editor={editor} />
+          <PageSetupCard key={`pages-${document.id}`} document={document} editor={editor} onPrint={() => { exportCard.current?.printPdf() }}>
             <PageOperations key={`page-ops-${document.id}`} document={document} editor={editor} scene={sceneLayout} />
           </PageSetupCard>
           <PropertiesPanel document={document} editor={editor} />

@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from 'react'
 
 import { blurOnEnter, LengthInput } from '@/components/style-settings'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet, FieldTitle } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -41,9 +42,10 @@ const NO_INVALID: ReadonlySet<InvalidField> = new Set()
 
 /**
  * The Pages switch and the setup of an open drawing: equal page cells laid over the one canvas. Each change is one
- * `set_page_setup` edit built from the latest document. `children` (the page list) shows while a setup exists.
+ * `set_page_setup` edit built from the latest document. `children` (the page list) shows while a setup exists. Print
+ * (PDF), shown with or without a setup, downloads the drawing as a PDF through the Export card (`onPrint`).
  */
-export function PageSetupCard({ document, editor, children }: { document: DocumentView; editor: DocumentEditor; children?: ReactNode }) {
+export function PageSetupCard({ document, editor, children, onPrint }: { document: DocumentView; editor: DocumentEditor; children?: ReactNode; onPrint?: () => void }) {
   const titleId = useId()
   const switchId = useId()
   const setup = document.page_setup ?? null
@@ -126,6 +128,12 @@ export function PageSetupCard({ document, editor, children }: { document: Docume
         <Switch id={switchId} size="sm" checked={setup !== null} disabled={editor.busy || turningOn} onCheckedChange={(on) => void (on ? turnOn() : turnOff())} />
         <Label htmlFor={switchId} className="text-xs">Pages</Label>
       </div>
+      {onPrint && (
+        <div className="flex flex-col gap-1">
+          <Button size="sm" variant="outline" className="self-start" disabled={editor.busy || turningOn} onClick={() => onPrint()}>Print (PDF)</Button>
+          <p className="text-muted-foreground" data-testid="page-print-note">Print (PDF) downloads this drawing as chemifree.pdf through the Export card's PDF document format: one page per page, or one page without pages. Losses that need consent are offered in the Export card first. Nothing is sent to a printer.</p>
+        </div>
+      )}
       {setup !== null && (
         <FieldGroup className="gap-3">
           <Field data-disabled={editor.busy || undefined}>

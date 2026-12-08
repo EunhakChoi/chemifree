@@ -51,9 +51,10 @@ import {
 } from '@/lib/document-contract/editing'
 import {
   ConsentRequired, ctReply, drawingExportReply, interchangeReply, isCanonicalBase64, isCtSourceRecord,
-  isDrawingExportLoss, isInterchangeMapping, isPngContent, isPngPixelCount, isSmilesSpan, PNG_EXPORT_MODEL, smilesReply, svgViewBox,
+  isDrawingExportLoss, isInterchangeMapping, isPdfContent, isPngContent, isPngPixelCount, isSmilesSpan, PDF_EXPORT_MODEL,
+  pdfPageSizes, PNG_EXPORT_MODEL, smilesReply, svgViewBox,
   type CtFormat, type CtImport, type CtLoss, type CtPreview, type InterchangeChoice, type InterchangeExport,
-  type InterchangeFormat, type InterchangeInput, type InterchangePreview, type PngExport, type PngExportSettings,
+  type InterchangeFormat, type InterchangeInput, type InterchangePreview, type PdfExport, type PngExport, type PngExportSettings,
   type SmilesExport, type SmilesImport, type SmilesPreview, type SmilesStyle, type SvgExport,
 } from '@/lib/document-contract/interchange'
 import {
@@ -1213,6 +1214,37 @@ export class DocumentClient {
       content: result.content, media_type: 'image/png', view_box: viewBox,
       font_table: result.font_table, width_px: result.width_px, height_px: result.height_px,
       dpi, background, font_bundle: result.font_bundle, model: PNG_EXPORT_MODEL, snapshot, losses: reply.losses,
+    }
+  }
+
+  /** Writes the editable drawing as a PDF document of its SVG drawing: one page per page cell of the page setup, or one page without one. It cannot be imported back. */
+  async exportPdf(documentId: string, acceptedLosses?: string): Promise<PdfExport> {
+    if (acceptedLosses !== undefined && !/^[a-f0-9]{64}$/.test(acceptedLosses)) {
+      throw new ApiError('invalid_request', 'The export loss consent digest is invalid.', 0)
+    }
+    const request = requestId()
+    const reply = drawingExportReply(await this.write('/api/v1/operations', {
+      contract: 1, request_id: request, profile: 'preserve-semantics', operation: 'document.export',
+      parameters: {
+        format: 'pdf', document_id: documentId,
+        ...(acceptedLosses === undefined ? {} : { accepted_losses: acceptedLosses }),
+      },
+    }, 'reload'), request)
+    const { result, model } = reply
+    const pages = pdfPageSizes(result.pages)
+    if (!isPdfContent(result.content) || result.media_type !== 'application/pdf' || pages === undefined ||
+        result.page_count !== pages.length ||
+        typeof result.font_bundle !== 'string' || result.font_bundle.length === 0 ||
+        model !== PDF_EXPORT_MODEL || !isRecord(result.snapshot)) {
+      throw new ApiError('incompatible_response', 'The service returned an invalid PDF drawing export.', 200)
+    }
+    const snapshot = DocumentClient.document({ api_version: API_VERSION, ...result.snapshot }).document
+    if (snapshot.id !== documentId || snapshot.revision !== reply.revision) {
+      throw new ApiError('incompatible_response', 'The export used a different drawing or revision.', 200)
+    }
+    return {
+      content: result.content, media_type: 'application/pdf', page_count: pages.length, pages,
+      font_bundle: result.font_bundle, model: PDF_EXPORT_MODEL, snapshot, losses: reply.losses,
     }
   }
 

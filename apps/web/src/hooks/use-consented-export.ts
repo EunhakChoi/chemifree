@@ -4,6 +4,9 @@ import type { DocumentEditor } from '@/hooks/use-document-editor'
 import { afterDownloadFailure, afterExportFailure, type ExportStep, MAX_CONSENT_RESTARTS } from '@/lib/ct-conversion'
 import { ApiError, ConsentRequired, sameConversionSnapshot, type CtLoss, type DocumentView } from '@/lib/document-contract'
 
+/** What a download did: saved the file, restarted the consent preview after a changed recheck, or failed. */
+export type DownloadOutcome = 'saved' | 'restarted' | 'failed'
+
 /** The fields the consent flow reads from a prepared export, whatever its format. */
 interface ConsentedExportResult {
   content: string
@@ -75,10 +78,15 @@ interface ConsentedExport<K extends string, R extends ConsentedExportResult> {
   /**
    * Asks the service for `kind`, then prepares the result or offers the losses that need accepting.
    * `acceptedStart` is a digest the person accepted before; `changedStart` marks that the losses changed since.
+   * Resolves to the prepared export, or null when none was prepared: an offer, a refusal, a changed drawing or
+   * service, or a later request that took over.
    */
-  preview: (kind: K, acceptedStart?: string, changedStart?: boolean) => Promise<void>
-  /** Re-checks a prepared export at the click, then saves it. */
-  download: (item: PreparedExport<K, R>) => Promise<void>
+  preview: (kind: K, acceptedStart?: string, changedStart?: boolean) => Promise<PreparedExport<K, R> | null>
+  /**
+   * Re-checks a prepared export at the click, then saves it. Resolves `saved` when the file was saved, `restarted`
+   * when the recheck restarted the consent preview, else `failed`.
+   */
+  download: (item: PreparedExport<K, R>) => Promise<DownloadOutcome>
   /**
    * Claims the next request for work that is not a preview or a download, such as a clipboard write.
    * The returned check is true only while no later request has started and the component is still mounted.
@@ -128,12 +136,12 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
     setUnacceptable(null)
   }
 
-  const preview = async (kind: K, acceptedStart?: string, changedStart = false) => {
+  const preview = async (kind: K, acceptedStart?: string, changedStart = false): Promise<PreparedExport<K, R> | null> => {
     const snapshot = document
     const generation = editor.serviceGeneration
     if (!editor.isCurrentConversion(snapshot, generation)) {
       setError('The drawing or service changed. Reload and preview the export again.')
-      return
+      return null
     }
     const sequence = ++request.current
     const currentRequest = () => alive.current && request.current === sequence
@@ -145,32 +153,33 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
       let accepted = acceptedStart
       let changed = changedStart
       for (let restarts = 0; ; restarts += 1) {
-        if (!currentRequest()) return
+        if (!currentRequest()) return null
         if (!editor.isCurrentConversion(snapshot, generation)) {
           setError('The drawing or service changed. Preview the export again.')
-          return
+          return null
         }
         try {
           const result = await run(snapshot.id, kind, accepted)
-          if (!currentRequest()) return
+          if (!currentRequest()) return null
           if (!editor.isCurrentConversion(snapshot, generation) || !sameConversionSnapshot(snapshot, result.snapshot)) {
             throw new Error('The drawing or service changed. Preview the export again.')
           }
           const url = URL.createObjectURL(blob(result, kind))
-          setExported({ kind, snapshot: result.snapshot, generation, result, url, accepted })
-          return
+          const prepared: PreparedExport<K, R> = { kind, snapshot: result.snapshot, generation, result, url, accepted }
+          setExported(prepared)
+          return prepared
         } catch (cause: unknown) {
-          if (!currentRequest()) return
+          if (!currentRequest()) return null
           if (!editor.isCurrentConversion(snapshot, generation)) {
             setError('The drawing or service changed. Preview the export again.')
-            return
+            return null
           }
           const step: ExportStep = cause instanceof ApiError
             ? afterExportFailure(cause.code, cause instanceof ConsentRequired ? cause.digest : undefined, accepted)
             : { kind: 'error' }
           if (step.kind === 'offer' && cause instanceof ConsentRequired) {
             setOffer({ kind, snapshot, generation, digest: step.digest, features: cause.features, losses: cause.losses, changed: changed || step.changed })
-            return
+            return null
           }
           if (step.kind === 'ask-again' && restarts < MAX_CONSENT_RESTARTS) {
             accepted = undefined
@@ -183,7 +192,7 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
           setError(step.kind === 'ask-again'
             ? 'The losses of this export kept changing. Preview the export again.'
             : cause instanceof Error ? cause.message : 'Export failed.')
-          return
+          return null
         }
       }
     } finally {
@@ -191,11 +200,11 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
     }
   }
 
-  const download = async (item: PreparedExport<K, R>) => {
+  const download = async (item: PreparedExport<K, R>): Promise<DownloadOutcome> => {
     if (!editor.isCurrentConversion(item.snapshot, item.generation)) {
       setExported(null)
       setError('The drawing or service changed. Preview the export again.')
-      return
+      return 'failed'
     }
     const sequence = ++request.current
     setPending((count) => count + 1)
@@ -204,7 +213,7 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
       // Recheck at the click: an idle page may not yet know that the service restarted. The same
       // kind is requested again, so the format of the fresh result cannot differ from the prepared one.
       const fresh = await run(item.snapshot.id, item.kind, item.accepted)
-      if (!alive.current || request.current !== sequence) return
+      if (!alive.current || request.current !== sequence) return 'failed'
       if (!editor.isCurrentConversion(item.snapshot, item.generation) ||
           !sameConversionSnapshot(item.snapshot, fresh.snapshot) ||
           fresh.content !== item.result.content || JSON.stringify(fresh.losses) !== JSON.stringify(item.result.losses)) {
@@ -215,18 +224,21 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
       anchor.href = item.url
       anchor.download = fileName(item.kind)
       anchor.click()
+      return 'saved'
     } catch (cause: unknown) {
-      if (!alive.current || request.current !== sequence) return
+      if (!alive.current || request.current !== sequence) return 'failed'
       if (!editor.isCurrentConversion(item.snapshot, item.generation)) {
         setExported(null)
         setError('The drawing or service changed. Preview the export again.')
       } else if (cause instanceof ApiError && afterDownloadFailure(cause.code, item.accepted) === 'restart') {
         setExported(null)
         await preview(item.kind, undefined, item.accepted !== undefined)
+        return 'restarted'
       } else {
         setExported(null)
         setError(cause instanceof Error ? cause.message : 'Export verification failed.')
       }
+      return 'failed'
     } finally {
       if (alive.current) setPending((count) => count - 1)
     }

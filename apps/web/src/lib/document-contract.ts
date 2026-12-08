@@ -65,7 +65,7 @@ export {
 } from '@/lib/document-contract/interchange'
 export type {
   InterchangeLoss, InterchangeChoice, InterchangeFormat, InterchangeExport, SvgViewBox, SvgExport, PngBackground,
-  PngExportSettings, PngExport, InterchangeInput,
+  PngExportSettings, PngExport, PdfPageSize, PdfExport, InterchangeInput,
   InterchangePreview, InterchangeMapping, CtFormat, CtLoss, CtPreview, CtImport, SmilesStyle, SmilesSpan,
   SmilesPreview, SmilesImport, SmilesExport,
 } from '@/lib/document-contract/interchange'

@@ -643,7 +643,7 @@ export function useDocumentEditor() {
     }
   }, [clipboardTask, show, setInterchangeCreation, refreshList, report])
 
-  // A drawing export (CDXML/CDX, SVG or PNG) is valid only while the drawing and service it was requested
+  // A drawing export (CDXML/CDX, SVG, PNG or PDF) is valid only while the drawing and service it was requested
   // for stay on screen. The check runs before the request and again when its reply arrives.
   const guardedDrawingExport = useCallback(async <R extends { snapshot: DocumentView }>(
     id: string,
@@ -988,6 +988,8 @@ export function useDocumentEditor() {
       guardedDrawingExport(id, () => client.exportSvg(id, acceptedLosses)), [guardedDrawingExport]),
     exportPng: useCallback((id: string, settings: PngExportSettings, acceptedLosses?: string) =>
       guardedDrawingExport(id, () => client.exportPng(id, settings, acceptedLosses)), [guardedDrawingExport]),
+    exportPdf: useCallback((id: string, acceptedLosses?: string) =>
+      guardedDrawingExport(id, () => client.exportPdf(id, acceptedLosses)), [guardedDrawingExport]),
     importCt: useCallback((input: CtImport, snapshot: DocumentView, generation: number) =>
       importDocument(input, snapshot, generation, () => client.importCt(input)), [importDocument]),
     previewSmiles: useCallback((id: string, revision: number, source: string) =>

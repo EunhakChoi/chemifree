@@ -25,6 +25,7 @@ const FILE_EXPORTS = {
   cdx: { preview: 'Preview CDX export', download: 'Download CDX', name: 'chemifree.cdx' },
   svg: { preview: 'Preview SVG drawing', download: 'Download SVG', name: 'chemifree.svg' },
   png: { preview: 'Preview PNG picture', download: 'Download PNG', name: 'chemifree.png' },
+  pdf: { preview: 'Preview PDF document', download: 'Download PDF', name: 'chemifree.pdf' },
 }
 
 // The four panels that the single Export card replaces.
@@ -94,7 +95,7 @@ export async function exportCardSmoke({ page, api, apiWrite, outDir, work, resul
     const select = region.getByRole('combobox', { name: 'Export format', exact: true })
     assert.deepEqual(
       await select.locator('option').evaluateAll((options) => options.map((option) => option.value)),
-      ['', 'smiles', 'mol', 'sdf', 'cdxml', 'cdx', 'svg', 'png'],
+      ['', 'smiles', 'mol', 'sdf', 'cdxml', 'cdx', 'svg', 'png', 'pdf'],
       'the format list starts with an empty choice',
     )
     assert.equal(await select.inputValue(), '', 'no format is chosen by default')
@@ -242,7 +243,21 @@ export async function exportCardSmoke({ page, api, apiWrite, outDir, work, resul
     assert.equal(readFileSync(saved.cdx).subarray(0, 8).toString('ascii'), 'VjCD0100', 'the CDX download is binary CDX, not base64 text')
     assert.ok(readFileSync(saved.svg, 'utf8').startsWith('<?xml'), 'the SVG download is an XML document')
     assert.deepEqual([...readFileSync(saved.png).subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], 'the PNG download is a binary PNG from the service, not base64 text')
+    assert.equal(readFileSync(saved.pdf).subarray(0, 5).toString('ascii'), '%PDF-', 'the PDF download is a binary PDF from the service, not base64 text')
     results.export_files_leave_history_unchanged = true
+
+    setStep('print_pdf_downloads_pdf')
+    await choose('mol')
+    const printed = page.waitForEvent('download')
+    await page.getByRole('region', { name: 'Page setup', exact: true }).getByRole('button', { name: 'Print (PDF)', exact: true }).click()
+    const printFile = await printed
+    assert.equal(printFile.suggestedFilename(), 'chemifree.pdf', 'Print (PDF) downloads chemifree.pdf')
+    const printPath = join(work, `export-card-print-${printFile.suggestedFilename()}`)
+    await printFile.saveAs(printPath)
+    assert.equal(readFileSync(printPath).subarray(0, 5).toString('ascii'), '%PDF-', 'the printed file is a binary PDF from the service, not base64 text')
+    assert.equal(await region.getByRole('combobox', { name: 'Export format', exact: true }).inputValue(), 'pdf', 'Print (PDF) switches the Export card to the PDF document format')
+    assert.deepEqual(await snap(sourceId), original, 'printing leaves the drawing and its history unchanged')
+    results.print_pdf_downloads_pdf = true
 
     await exportCardReopenSmoke({
       page, api, apiWrite, work, results, setStep,

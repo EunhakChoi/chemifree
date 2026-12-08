@@ -74,6 +74,25 @@ export interface PngExport {
   losses: CtLoss[]
 }
 
+/** One page of a PDF export, in pt. `index` is the page's position: the row-major index of its page cell, or 0 for the one page of a drawing without a page setup. */
+export interface PdfPageSize {
+  index: number
+  width_pt: number
+  height_pt: number
+}
+
+/** A PDF document of the SVG drawing, bound to the exact snapshot the service wrote. `content` is canonical base64. */
+export interface PdfExport {
+  content: string
+  media_type: 'application/pdf'
+  page_count: number
+  pages: PdfPageSize[]
+  font_bundle: string
+  model: string
+  snapshot: DocumentView
+  losses: CtLoss[]
+}
+
 export interface InterchangeInput {
   format: InterchangeFormat
   source: string
@@ -355,6 +374,36 @@ export function isPngContent(value: unknown): value is string {
 /** True for a whole pixel count from 1 to MAX_PNG_EXPORT_EDGE_PX. */
 export function isPngPixelCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_PNG_EXPORT_EDGE_PX
+}
+
+/** The model id of the PDF drawing export (P40 S4a). */
+export const PDF_EXPORT_MODEL = 'chemifree-pdf-1'
+
+const PDF_SIGNATURE = '%PDF-'
+
+/** True for canonical base64 whose bytes start with the PDF signature `%PDF-`. The service checks the rest of the file. */
+export function isPdfContent(value: unknown): value is string {
+  // 8 base64 characters hold 6 bytes, enough for the 5 signature bytes; a shorter text cannot hold them.
+  return typeof value === 'string' && isCanonicalBase64(value) && value.length >= 8 &&
+    atob(value.slice(0, 8)).startsWith(PDF_SIGNATURE)
+}
+
+/**
+ * A fresh copy of the page list of a PDF reply, or undefined. The list must not be empty, each page's `index` must be its
+ * position (0, 1, 2, ...), and each width and height a finite number above 0. Unknown page fields are not copied.
+ */
+export function pdfPageSizes(value: unknown): PdfPageSize[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined
+  const pages: PdfPageSize[] = []
+  for (const [position, page] of value.entries()) {
+    if (!isRecord(page)) return undefined
+    const { index, width_pt, height_pt } = page
+    if (index !== position || !isFiniteNumber(width_pt) || !isFiniteNumber(height_pt) || width_pt <= 0 || height_pt <= 0) {
+      return undefined
+    }
+    pages.push({ index: position, width_pt, height_pt })
+  }
+  return pages
 }
 
 export function drawingExportReply(value: unknown, request: string): {
