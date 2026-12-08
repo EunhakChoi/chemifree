@@ -1,7 +1,7 @@
 //! Native version 31 image orientation. Every stored image state, in the current, undo and redo
 //! lists of documents and drafts, carries its orientation. A version 30 image reads with the
-//! identity orientation and is archived before the first version 31 write. Versions 1 to 30
-//! refuse the key, including history, and a version 32 file is refused untouched.
+//! identity orientation and is archived before the first version 32 write. Versions 1 to 30
+//! refuse the key, including history, and a version 33 file is refused untouched.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, ObjectId, Point};
 use chemifree_domain::image::{Image, ImageOrientation, ImageSize, PngCache};
@@ -24,7 +24,7 @@ type Change = (String, &'static str, Orientation);
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==";
 const ORIENTATION_REQUIRED: &str = "Image orientation";
 const EMBEDDED_IMAGES_V30: &str = "Embedded images require native v30";
-const VERSION_32: &str = "version 32";
+const VERSION_33: &str = "version 33";
 
 /// The eight orientations, one per image object s2 to s9, as (quarter turns, reflected).
 const ORIENTATIONS: [(u8, bool); 8] = [
@@ -155,6 +155,24 @@ fn alter_images(value: &mut Value, edit: &impl Fn(&mut Map<String, Value>)) {
         Value::Array(values) => {
             for child in values {
                 alter_images(child, edit);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Removes every `page_setup` key at any depth. Versions below 32 forbid the key.
+fn strip_page_setup(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("page_setup");
+            for child in map.values_mut() {
+                strip_page_setup(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_page_setup(child);
             }
         }
         _ => {}
@@ -410,19 +428,19 @@ fn assert_draft_refused(
 }
 
 #[test]
-fn v31_writes_orientation_on_every_current_and_history_image_state() -> TestResult {
+fn v32_writes_orientation_on_every_current_and_history_image_state() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let document = eight_orientation_document()?;
     repo.save(&document, None)?;
     let raw = read_json(&document_path(root.path()))?;
-    assert_eq!(raw["format_version"], 31);
+    assert_eq!(raw["format_version"], 32);
     assert_orientations("document", &raw)?;
     assert_eq!(repo.load(document.id())?, Some(document.clone()));
 
     write_draft_of(&repo, &document)?;
     let raw_draft = read_json(&draft_path(root.path()))?;
-    assert_eq!(raw_draft["format_version"], 31);
+    assert_eq!(raw_draft["format_version"], 32);
     assert_orientations("draft", &raw_draft)?;
     assert_eq!(
         repo.claim_draft(document.id())?,
@@ -527,7 +545,7 @@ fn v31_image_states_without_a_valid_orientation_are_refused_untouched() -> TestR
 }
 
 #[test]
-fn v30_images_read_as_identity_and_are_archived_before_the_first_v31_write() -> TestResult {
+fn v30_images_read_as_identity_and_are_archived_before_the_first_v32_write() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let mut document = image_document()?;
@@ -541,6 +559,7 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v31_write() -> 
     alter_images(&mut value, &|state| {
         state.remove("orientation");
     });
+    strip_page_setup(&mut value);
     value["format_version"] = json!(30);
     let original = serde_json::to_vec_pretty(&value)?;
     fs::write(document_path(root.path()), &original)?;
@@ -562,10 +581,10 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v31_write() -> 
     assert_eq!(
         fs::read(repo.migrated_path(document.id(), 30))?,
         original,
-        "the version 30 bytes must be archived before the first version 31 write"
+        "the version 30 bytes must be archived before the first version 32 write"
     );
     let migrated = read_json(&document_path(root.path()))?;
-    assert_eq!(migrated["format_version"], 31);
+    assert_eq!(migrated["format_version"], 32);
     let states = image_states(&migrated);
     assert!(
         !states.is_empty(),
@@ -586,6 +605,7 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v31_write() -> 
     alter_images(&mut draft_value, &|state| {
         state.remove("orientation");
     });
+    strip_page_setup(&mut draft_value);
     draft_value["format_version"] = json!(30);
     let draft_original = serde_json::to_vec_pretty(&draft_value)?;
     fs::write(draft_path(root.path()), &draft_original)?;
@@ -606,7 +626,7 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v31_write() -> 
 }
 
 #[test]
-fn v1_to_30_forbid_the_orientation_key_and_v32_is_refused_untouched() -> TestResult {
+fn v1_to_30_forbid_the_orientation_key_and_v33_is_refused_untouched() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let document = eight_orientation_document()?;
@@ -615,14 +635,19 @@ fn v1_to_30_forbid_the_orientation_key_and_v32_is_refused_untouched() -> TestRes
     let saved = read_json(&document_path(root.path()))?;
     let saved_draft = read_json(&draft_path(root.path()))?;
     // Version 30 keeps the key in current and history states, version 29 keeps its image refusal,
-    // and version 32 is a future file.
+    // and version 33 is a future file. Downgrades below 32 drop the page setup key first.
     let versions: [(u64, Option<&str>); 3] = [
         (30, Some(ORIENTATION_REQUIRED)),
         (29, Some(EMBEDDED_IMAGES_V30)),
-        (32, Some(VERSION_32)),
+        (33, Some(VERSION_33)),
     ];
     for (version, needle) in versions {
         let mut document_value = saved.clone();
+        let mut draft_value = saved_draft.clone();
+        if version < 32 {
+            strip_page_setup(&mut document_value);
+            strip_page_setup(&mut draft_value);
+        }
         document_value["format_version"] = json!(version);
         assert_document_refused(
             &format!("document as version {version}"),
@@ -632,7 +657,6 @@ fn v1_to_30_forbid_the_orientation_key_and_v32_is_refused_untouched() -> TestRes
             &document_value,
             needle,
         )?;
-        let mut draft_value = saved_draft.clone();
         draft_value["format_version"] = json!(version);
         assert_draft_refused(
             &format!("draft as version {version}"),
@@ -669,6 +693,7 @@ fn v1_to_30_forbid_the_orientation_key_and_v32_is_refused_untouched() -> TestRes
         2,
         "the addition and the deletion are the only image states"
     );
+    strip_page_setup(&mut history_value);
     history_value["format_version"] = json!(30);
     assert_document_refused(
         "history-only document as version 30",

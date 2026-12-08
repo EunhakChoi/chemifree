@@ -391,6 +391,9 @@ impl Content {
         self.validate_fragment_displays()?;
         validate_title(&self.title)?;
         self.settings.validate()?;
+        if let Some(setup) = &self.page_setup {
+            setup.validate()?;
+        }
         if self.atoms.len() > MAX_ATOMS {
             return Err(EditError::AtomLimit);
         }

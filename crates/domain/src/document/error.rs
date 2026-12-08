@@ -6,6 +6,7 @@ use super::{
     AtomId, BondId, MAX_ATOMS, MAX_BONDS, MAX_CHARGE, MAX_COMMANDS, MAX_COORDINATE, MAX_INSTANCES,
     MAX_ISOTOPE_MASS_NUMBER, MAX_TITLE_CHARS, MIN_CHARGE, ObjectId,
 };
+use crate::page_setup::PageSetupError;
 use crate::scene::{
     MAX_DEPTH, MAX_OBJECTS, MAX_REFERENCES, ObjectKind, SceneError, SceneReference,
 };
@@ -117,6 +118,8 @@ pub enum EditError {
     /// A refused combination of recorded states, with its stable code.
     InvalidState(StateError),
     Settings(SettingsError),
+    /// A refused page setup, with the field; reason `page_setup_invalid`.
+    PageSetup(PageSetupError),
     /// `BondRef::Created` must name an earlier command of the same transaction that added a
     /// bond: an `AddBond`, or an `AddAtom` with `bond_to`.
     UnresolvedBondReference(usize),
@@ -183,6 +186,7 @@ impl EditError {
             Self::RingPatternInvalid => Some("ring_pattern_invalid"),
             Self::InvalidState(state) => Some(state.code()),
             Self::Settings(error) => Some(error.code()),
+            Self::PageSetup(error) => Some(error.code()),
             Self::Stereo(error) => Some(error.code()),
             Self::StereoGroup(error) => Some(error.code()),
             Self::FromDrawing { cause, .. } => cause.code(),
@@ -200,6 +204,12 @@ impl From<StateError> for EditError {
 impl From<SettingsError> for EditError {
     fn from(error: SettingsError) -> Self {
         Self::Settings(error)
+    }
+}
+
+impl From<PageSetupError> for EditError {
+    fn from(error: PageSetupError) -> Self {
+        Self::PageSetup(error)
     }
 }
 
@@ -340,6 +350,7 @@ impl fmt::Display for EditError {
             Self::SceneTreeInvalid(detail) => formatter.write_str(detail),
             Self::InvalidState(error) => error.fmt(formatter),
             Self::Settings(error) => error.fmt(formatter),
+            Self::PageSetup(error) => error.fmt(formatter),
             Self::UnresolvedBondReference(index) => write!(
                 formatter,
                 "${index} does not name an earlier add_bond command in this transaction"

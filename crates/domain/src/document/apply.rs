@@ -667,6 +667,12 @@ impl Draft {
             Command::UpdateSettings(edit) => {
                 self.content.settings = self.content.settings.edited(edit)?;
             }
+            Command::SetPageSetup(setup) => {
+                if let Some(setup) = setup {
+                    setup.validate()?;
+                }
+                self.content.page_setup = *setup;
+            }
             Command::SetBondMark { bond, mark } => {
                 let id = self.resolve_bond(*bond)?;
                 let target = self

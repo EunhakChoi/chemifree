@@ -11,6 +11,19 @@ export type RingPattern = 'single' | 'kekule'
 
 export type RingPlacement = { kind: 'independent'; center: Position } | { kind: 'attach'; atom: string; direction: { dx: number; dy: number } }
 
+/** A page setup preset; its size is stated in `size_pt`, either way round. */
+export type PagePreset = 'a4' | 'letter' | 'custom'
+
+/** The page grid `set_page_setup` stores, in pt: equal page cells over the one canvas. Orientation is derived from the size and never sent. */
+export interface PageSetupInput {
+  preset: PagePreset
+  size_pt: { width: number; height: number }
+  margins_pt: { top: number; right: number; bottom: number; left: number }
+  origin_pt: Position
+  columns: number
+  rows: number
+}
+
 /** An immutable ring mutation whose send method checks the same request each time. */
 export interface RingInsertionAttempt {
   send(): Promise<DocumentResponse>
@@ -202,6 +215,8 @@ export type Command =
   | { op: 'transform_selection'; selection: SelectionView; pivot: Position; transform: SelectionTransform; instance?: string }
   | { op: 'add_reference' | 'remove_reference'; source: string; target: ReferenceTarget }
   | ({ op: 'update_settings' } & SettingsEdit)
+  /** Sets the document's page setup, or with `null` removes it. `page_setup` is required. */
+  | { op: 'set_page_setup'; page_setup: PageSetupInput | null }
   /** `bond` is an id or `$N`, the bond created by command N (an `add_bond`, or an `add_atom` with `bond_to`). `null` clears. */
   | { op: 'set_bond_mark'; bond: string; mark: StereoMark | null }
   /** Neighbors are atom ids, `$N` for a created atom, `implicit_hydrogen` or `lone_pair`, in any order. `null` clears. */

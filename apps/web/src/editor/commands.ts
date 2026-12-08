@@ -43,6 +43,7 @@ function referencedIds(command: Command): string[] {
       return command.bonds
     case 'rename':
     case 'update_settings':
+    case 'set_page_setup':
       return []
     case 'add_instance':
       return command.source === undefined ? [] : [command.source]

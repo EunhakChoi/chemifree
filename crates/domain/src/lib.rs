@@ -15,6 +15,7 @@ pub mod interchange;
 pub mod layout;
 pub mod mass;
 pub mod operation;
+pub mod page_setup;
 pub mod rings;
 pub mod scene;
 pub mod scene_clipboard;

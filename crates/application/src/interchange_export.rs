@@ -128,6 +128,14 @@ fn drawing_losses(view: &DocumentView) -> Vec<Loss> {
             "The drawing title is not written by this bounded export profile.",
         );
     }
+    if view.page_setup.is_some() {
+        push(
+            "document.page_setup".into(),
+            "page_setup",
+            SemanticImpact::Document,
+            "The page setup is not written by this bounded export profile.",
+        );
+    }
     if !view.atoms.is_empty() || !view.bonds.is_empty() {
         push(
             "document.ids".into(),

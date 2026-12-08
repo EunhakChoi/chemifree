@@ -52,6 +52,22 @@ fn alter_images(value: &mut Value, edit: &impl Fn(&mut serde_json::Map<String, V
         _ => {}
     }
 }
+fn strip_page_setup(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("page_setup");
+            for child in map.values_mut() {
+                strip_page_setup(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_page_setup(child);
+            }
+        }
+        _ => {}
+    }
+}
 #[test]
 fn current_history_and_draft_preserve_exact_source_and_only_geometry_changes() {
     let root = tempfile::tempdir().unwrap();
@@ -68,7 +84,7 @@ fn current_history_and_draft_preserve_exact_source_and_only_geometry_changes() {
     repo.save(&document, None).unwrap();
     let bytes = fs::read(path(&root)).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 31);
+    assert_eq!(raw["format_version"], 32);
     assert_eq!(raw["document"]["objects"][1]["state"]["data_base64"], PNG);
     assert_eq!(repo.load(document.id()).unwrap(), Some(document.clone()));
     assert!(bytes.len() <= document.persistence_weight());
@@ -101,6 +117,7 @@ fn old_headers_current_and_history_only_images_and_future_are_refused_without_re
     for source in [&current, &history] {
         for version in 1..=29 {
             let mut value = source.clone();
+            strip_page_setup(&mut value);
             value["format_version"] = json!(version);
             let bytes = serde_json::to_vec(&value).unwrap();
             fs::write(path(&root), &bytes).unwrap();
@@ -114,14 +131,14 @@ fn old_headers_current_and_history_only_images_and_future_are_refused_without_re
         }
     }
     let mut future = current;
-    future["format_version"] = json!(32);
+    future["format_version"] = json!(33);
     let bytes = serde_json::to_vec(&future).unwrap();
     fs::write(path(&root), &bytes).unwrap();
     assert!(
         repo.load(document.id())
             .unwrap_err()
             .to_string()
-            .contains("version 32")
+            .contains("version 33")
     );
     assert_eq!(fs::read(path(&root)).unwrap(), bytes);
 }
@@ -210,6 +227,7 @@ fn old29_document_and_draft_archive_exact_bytes_when_saved_as30() {
         .unwrap();
     repo.save(&document, None).unwrap();
     let mut value: Value = serde_json::from_slice(&fs::read(path(&root)).unwrap()).unwrap();
+    strip_page_setup(&mut value);
     value["format_version"] = json!(29);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(path(&root), &original).unwrap();
@@ -230,6 +248,7 @@ fn old29_document_and_draft_archive_exact_bytes_when_saved_as30() {
     repo.release_draft(document.id());
     let file = root.path().join("drafts/image-native.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    strip_page_setup(&mut value);
     value["format_version"] = json!(29);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&file, &original).unwrap();

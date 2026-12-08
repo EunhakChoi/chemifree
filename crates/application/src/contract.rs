@@ -6,6 +6,7 @@ mod command;
 mod convert;
 #[cfg(test)]
 mod corpus_tests;
+mod page_setup;
 mod parse;
 mod request;
 mod response;

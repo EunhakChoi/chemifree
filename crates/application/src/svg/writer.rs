@@ -742,6 +742,7 @@ mod tests {
                 carbon_labels: CarbonLabelsDto::Default,
                 display_unit: DisplayUnitDto::Pt,
             },
+            page_setup: None,
             stereo: StereoView::default(),
         }
     }

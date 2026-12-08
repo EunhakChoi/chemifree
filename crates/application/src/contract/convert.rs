@@ -12,6 +12,7 @@ use chemifree_domain::stereo::StereoMark;
 use crate::error::{ApplicationError, ErrorCode};
 
 use super::command::CommandDto;
+use super::page_setup::to_page_setup;
 use super::parse::{
     Refusal, atom_configuration, atom_id, atom_kind, atom_ref, atom_refs, attachment_points,
     bond_configuration, bond_id, bond_order, bond_ref, caption, exact_selection, group_number,
@@ -34,7 +35,7 @@ pub(crate) fn to_commands(
                 command_index: Some(index),
                 invalid_state: refusal.state,
                 invalid_scene: refusal.scene,
-                invalid_stereo_group: refusal.group,
+                invalid_reason: refusal.group,
                 ..ApplicationError::new(
                     ErrorCode::InvalidCommand,
                     format!("command {index}: {}", refusal.message),
@@ -523,6 +524,9 @@ fn to_command(
             carbon_labels: *carbon_labels,
             display_unit: *display_unit,
         })),
+        CommandDto::SetPageSetup { page_setup } => {
+            Command::SetPageSetup(page_setup.as_ref().map(to_page_setup))
+        }
         CommandDto::SetBondMark { bond, mark } => Command::SetBondMark {
             bond: bond_ref(bond)?,
             mark: mark.as_ref().map(StereoMark::from),

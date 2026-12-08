@@ -151,11 +151,11 @@ pub struct ApplicationError {
     /// Set with `InvalidCommand` when `set_configuration_from_drawing` found that the drawing
     /// does not determine a configuration.
     pub invalid_derivation: Option<NotDerivable>,
-    /// Set with `InvalidCommand` when the wire refused a stereo group value (the code of a
-    /// number outside the 32-bit signed range); sent as `reason`.
-    pub invalid_stereo_group: Option<&'static str>,
-    /// Set when the chosen aromaticity model cannot safely convert the recorded graph.
-    pub invalid_aromaticity: Option<&'static str>,
+    /// A refusal that is only a public reason code, sent as `reason`: a page setup refused
+    /// (`page_setup_invalid`, the field is named in the message), a stereo group value the wire
+    /// refused (a number outside the 32-bit signed range), or an aromaticity conversion the
+    /// chosen model cannot make safely. One field keeps the error small.
+    pub invalid_reason: Option<&'static str>,
     /// A bounded native clipboard refusal.
     pub invalid_clipboard: Option<Box<ClipboardRefusal>>,
     /// Set with `InvalidCommand` when a ring recipe or attachment direction was refused.
@@ -177,8 +177,7 @@ impl ApplicationError {
             invalid_settings: None,
             invalid_stereo: None,
             invalid_derivation: None,
-            invalid_stereo_group: None,
-            invalid_aromaticity: None,
+            invalid_reason: None,
             invalid_clipboard: None,
             invalid_ring: None,
             limit_ms: None,
@@ -213,8 +212,7 @@ impl ApplicationError {
             .or(self.invalid_settings.map(SettingsError::code))
             .or(self.invalid_stereo.map(StereoError::code))
             .or(self.invalid_derivation.map(NotDerivable::code))
-            .or(self.invalid_stereo_group)
-            .or(self.invalid_aromaticity)
+            .or(self.invalid_reason)
             .or(self.invalid_clipboard.as_deref().map(|error| error.reason))
             .or(self.invalid_ring.map(RingRefusal::as_str))
     }

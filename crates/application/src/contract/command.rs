@@ -8,6 +8,7 @@ use serde::de::{self, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use super::chemistry::{BondOrderDto, BondQueryDto, BondToDto, HydrogensDto, QueryDto, RadicalDto};
+use super::page_setup::PageSetupDto;
 use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto, FragmentDisplayRunDto,
@@ -348,6 +349,17 @@ pub enum CommandDto {
         carbon_labels: Option<CarbonLabelsDto>,
         #[serde(default)]
         display_unit: Option<DisplayUnitDto>,
+    },
+    /// Sets the document's page setup, a grid of equal page cells over the one canvas, or with
+    /// `"page_setup": null` removes it. `page_setup` is required. Not part of the settings.
+    /// Added within v1.
+    SetPageSetup {
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<PageSetupDto>")
+        )]
+        page_setup: Option<PageSetupDto>,
     },
     /// Sets how a bond is drawn, or with `"mark": null` clears it. `mark` is required. `bond`
     /// is a bond ID, or `"$N"` for the bond created by command N: an `add_bond`'s bond, or the

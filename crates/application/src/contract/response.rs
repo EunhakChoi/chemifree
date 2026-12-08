@@ -11,6 +11,7 @@ use crate::API_VERSION;
 use crate::operations::{Diagnostic, Loss};
 
 use super::chemistry::query_label;
+use super::page_setup::page_setup_view;
 use super::request::SelectionDto;
 use super::scene::{
     CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GraphicShapeDto, ReferenceDto,
@@ -310,6 +311,7 @@ impl DocumentResponse {
                         .collect(),
                 },
                 settings: settings_view(document.settings()),
+                page_setup: document.page_setup().map(page_setup_view),
                 stereo: StereoView::try_new(document)
                     .expect("a document's stereo records are kept with the kind of their key"),
             },

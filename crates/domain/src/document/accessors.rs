@@ -6,6 +6,7 @@ use super::{
     Atom, AtomId, Bond, BondId, Document, DocumentId, EditError, FragmentDisplay, MAX_REVISION,
     ObjectId, Point, PositionKey, RevisionsExhausted,
 };
+use crate::page_setup::PageSetup;
 use crate::scene::{
     ArrangementPlan, ObjectArrangement, SceneObject, SceneReference, Selection, SelectionScope,
     SelectionTransform, TransformPlan,
@@ -79,6 +80,11 @@ impl Document {
     /// The document's own settings.
     pub fn settings(&self) -> &Settings {
         &self.content.settings
+    }
+
+    /// The document's page setup, if it has one. It is not part of the settings.
+    pub fn page_setup(&self) -> Option<&PageSetup> {
+        self.content.page_setup.as_ref()
     }
 
     pub fn atoms(&self) -> impl ExactSizeIterator<Item = (AtomId, &Atom)> {

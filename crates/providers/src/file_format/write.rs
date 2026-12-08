@@ -9,6 +9,7 @@ use super::graph::{atom_state, bond_state, stereo_key_id, stored_group, stored_s
 use super::objects::{
     stored_fragment_display, stored_reference, stored_scene_state, stored_selection,
 };
+use super::page_setup::stored_page_setup;
 use super::records::{Stored, StoredMolecule, StoredPage};
 use super::scene::{
     SceneDocument, SceneDraftFile, SceneFile, SceneHistory, ScenePosition, StoredAbbreviation,
@@ -85,6 +86,7 @@ fn stored(document: &Document) -> Current {
         revision: parts.revision,
         title: parts.title,
         settings: stored_settings(&parts.settings),
+        page_setup: parts.page_setup.as_ref().map(stored_page_setup),
         molecule: StoredMolecule {
             id: MOLECULE_ID.to_owned(),
             atoms: parts

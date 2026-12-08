@@ -3036,7 +3036,7 @@ fn aromaticity_refusal(reason: &'static str) -> ApplicationError {
         _ => "Aromaticity conversion could not be completed under the selected model.".to_owned(),
     };
     ApplicationError {
-        invalid_aromaticity: Some(reason),
+        invalid_reason: Some(reason),
         ..ApplicationError::new(ErrorCode::InvalidCommand, message)
     }
 }
@@ -3458,7 +3458,8 @@ fn rejected_edit(error: TransactionError) -> ApplicationError {
         invalid_settings,
         invalid_stereo,
         invalid_derivation,
-        invalid_stereo_group: match error.error {
+        invalid_reason: match error.error {
+            EditError::PageSetup(page_setup) => Some(page_setup.code()),
             EditError::StereoGroup(group) => Some(group.code()),
             _ => None,
         },

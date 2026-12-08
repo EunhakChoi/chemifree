@@ -341,6 +341,15 @@ fn table() -> Vec<Row> {
             NONE,
         ),
         dropped_row(
+            "page-setup",
+            json!([{"op": "set_page_setup", "page_setup": {"preset": "a4",
+                "size_pt": {"width": 595.2756, "height": 841.8898},
+                "margins_pt": {"top": 36, "right": 36, "bottom": 36, "left": 36},
+                "origin_pt": {"x": 0, "y": 0}, "columns": 1, "rows": 1}}]),
+            &["chemical_graph", "page_setup"],
+            NONE,
+        ),
+        dropped_row(
             "scene-reference",
             json!([{"op": "add_reference", "source": "s1",
                 "target": {"kind": "atom", "id": "a1"}}]),
@@ -642,7 +651,7 @@ fn the_underline_flag_alone_changes_no_drawn_byte() {
 }
 
 /// The loss report lists features in the order `svg_losses` gives them. This document states
-/// fourteen of the table's fifteen features. The fifteenth, `stereo_mark`, sits between
+/// fifteen of the table's sixteen features. The sixteenth, `stereo_mark`, sits between
 /// `zero_length_bond` and `stereo_configuration` and is absent: no transaction can state a mark
 /// that its bond's order does not draw, so no document built from transactions reaches it (see
 /// `table`).
@@ -660,6 +669,10 @@ fn the_loss_report_lists_the_reachable_features_in_the_documented_order() {
                     "runs": [{"text": "H", "script": "baseline", "underline": true}]},
                 {"op": "group", "objects": ["s2", "s3"]},
                 {"op": "rename", "title": "Drift fixture"},
+                {"op": "set_page_setup", "page_setup": {"preset": "a4",
+                    "size_pt": {"width": 595.2756, "height": 841.8898},
+                    "margins_pt": {"top": 36, "right": 36, "bottom": 36, "left": 36},
+                    "origin_pt": {"x": 0, "y": 0}, "columns": 1, "rows": 1}},
                 {"op": "update_settings", "label_weight": "bold"},
                 {"op": "add_atom", "query": {"kind": "list", "elements": ["N", "O", "S", "P"]},
                     "position": {"x": 0, "y": 120}},
@@ -681,6 +694,7 @@ fn the_loss_report_lists_the_reachable_features_in_the_documented_order() {
         features: &[
             "chemical_graph",
             "title",
+            "page_setup",
             "selection",
             "scene_references",
             "scene_group",

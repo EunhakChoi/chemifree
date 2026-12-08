@@ -6,6 +6,7 @@ use super::{
     Atom, AtomId, Bond, BondId, Content, Direction, FragmentDisplay, GroupId, ObjectId, Point,
     PositionKey,
 };
+use crate::page_setup::PageSetup;
 use crate::scene::{SceneObject, SceneReference, Selection};
 use crate::settings::Settings;
 use crate::stereo::{StereoKey, StereoState};
@@ -19,8 +20,8 @@ pub struct Change<T> {
 
 /// The exact difference made by one transaction; applied backward to undo and forward to redo.
 /// Graph changes (atoms, bonds), scene changes (the page's root order, scene objects, and
-/// positions), the title, style settings, and selection are recorded apart, and undo or redo
-/// replays all of them as one step.
+/// positions), the title, style settings, page setup, and selection are recorded apart, and
+/// undo or redo replays all of them as one step.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChangeSet {
     /// Independent graph-retaining fragment display changes.
@@ -31,6 +32,8 @@ pub struct ChangeSet {
     pub display_labels: Vec<(PositionKey, Change<Option<String>>)>,
     pub title: Option<Change<String>>,
     pub settings: Option<Change<Settings>>,
+    /// The page setup before and after, when it changed; a `None` side had no page setup.
+    pub page_setup: Option<Change<Option<PageSetup>>>,
     pub atoms: Vec<(AtomId, Change<Option<Atom>>)>,
     pub bonds: Vec<(BondId, Change<Option<Bond>>)>,
     /// The page's root objects in order, when that changed.
@@ -62,6 +65,10 @@ impl ChangeSet {
                 before: before.settings.clone(),
                 after: after.settings.clone(),
             }),
+            page_setup: (before.page_setup != after.page_setup).then_some(Change {
+                before: before.page_setup,
+                after: after.page_setup,
+            }),
             atoms: diff_maps(&before.atoms, &after.atoms),
             bonds: diff_maps(&before.bonds, &after.bonds),
             roots: (before.scene.roots != after.scene.roots).then(|| Change {
@@ -84,6 +91,7 @@ impl ChangeSet {
             && self.display_labels.is_empty()
             && self.title.is_none()
             && self.settings.is_none()
+            && self.page_setup.is_none()
             && self.atoms.is_empty()
             && self.bonds.is_empty()
             && self.roots.is_none()
@@ -101,6 +109,7 @@ impl ChangeSet {
             + self.display_labels.len()
             + usize::from(self.title.is_some())
             + usize::from(self.settings.is_some())
+            + usize::from(self.page_setup.is_some())
             + self.atoms.len()
             + self.bonds.len()
             + usize::from(self.roots.is_some())
@@ -140,6 +149,10 @@ impl ChangeSet {
                 .is_none_or(|change| change.before != change.after)
             && self
                 .settings
+                .as_ref()
+                .is_none_or(|change| change.before != change.after)
+            && self
+                .page_setup
                 .as_ref()
                 .is_none_or(|change| change.before != change.after)
             && self

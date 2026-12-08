@@ -28,6 +28,7 @@ impl From<v6::Document> for SceneDocument {
             revision: value.revision,
             title: value.title,
             settings: value.settings,
+            page_setup: None,
             molecule: value.molecule,
             pages: value.pages,
             roots: value.roots,
@@ -62,6 +63,7 @@ impl From<v6::ChangeSet> for SceneChangeSet {
             display_labels: Vec::new(),
             title: value.title,
             settings: value.settings,
+            page_setup: None,
             atoms: value.atoms,
             bonds: value.bonds,
             roots: value.roots,
@@ -132,6 +134,7 @@ impl From<v5::Document> for SceneDocument {
             revision: value.revision,
             title: value.title,
             settings: value.settings,
+            page_setup: None,
             molecule: StoredMolecule {
                 id: value.molecule.id,
                 atoms: value.molecule.atoms,
@@ -178,6 +181,7 @@ impl From<v5::ChangeSet> for SceneChangeSet {
             display_labels: Vec::new(),
             title: value.title,
             settings: value.settings,
+            page_setup: None,
             atoms: value.atoms,
             bonds: value
                 .bonds
@@ -285,6 +289,7 @@ pub(super) fn parts<A: AtomRecord, B: BondRecord>(
         revision: stored.revision,
         title: stored.title,
         settings: Settings::default(),
+        page_setup: None,
         atoms: stored
             .molecule
             .atoms
@@ -343,6 +348,7 @@ pub(super) fn migrate(stored: v1::Document, history: v1::History) -> Result<Docu
         revision: stored.revision,
         title: stored.title,
         settings: Settings::default(),
+        page_setup: None,
         atoms,
         bonds: stored
             .bonds
@@ -392,6 +398,7 @@ fn migrate_change_set(set: v1::ChangeSet, instance: ObjectId) -> Result<ChangeSe
             after: change.after,
         }),
         settings: None,
+        page_setup: None,
         atoms,
         bonds: set
             .bonds
