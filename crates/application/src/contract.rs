@@ -42,9 +42,9 @@ pub use response::{
     UnreadableDocument,
 };
 pub use scene::{
-    ArrangementModeDto, CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto,
-    CaptionWeightDto, DeleteModeDto, GraphicShapeDto, ReferenceDto, ReferenceTargetDto,
-    SelectionTransformDto,
+    ArrangementModeDto, ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, CaptionAlignmentDto,
+    CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto, DeleteModeDto,
+    GraphicShapeDto, ReferenceDto, ReferenceTargetDto, SelectionTransformDto,
 };
 pub use settings::{
     CarbonLabelsDto, DisplayUnitDto, ImportSettingsRequest, LabelFontDto, LabelStyleDto,

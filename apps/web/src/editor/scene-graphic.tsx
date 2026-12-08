@@ -3,7 +3,7 @@ import { graphicUnderlay } from '@/editor/geometry'
 import type { GraphicMark } from '@/lib/document-contract'
 
 /**
- * A scene graphic's ink: its marks stroked at `width` pt (an arrow head is also filled), each with a
+ * A scene graphic's ink: its marks stroked at `width` pt (an arrow head is also filled; an open head is stroked only), each with a
  * transparent hit stroke and, when selected, a selection underlay. A document graphic's marks come
  * from the `render.scene` layout; a preview's from `graphicMarks`. No marks paint only the group.
  */
@@ -78,6 +78,16 @@ export function SceneGraphic({ id, width: lineWidth, marks, selected, unitsPerPi
               <Fragment key={`${index}:${mark.shape}`}>
                 {selected && <polygon points={points} className="fill-primary/40 stroke-primary/40" strokeWidth={underlay} />}
                 <polygon points={points} className="fill-foreground stroke-foreground" strokeWidth={lineWidth} />
+              </Fragment>
+            )
+          }
+          case 'open_head': {
+            const points = mark.points.map((point) => `${point.x},${point.y}`).join(' ')
+            return (
+              <Fragment key={`${index}:${mark.shape}`}>
+                <polyline points={points} fill="none" stroke="transparent" strokeWidth={hitWidth} />
+                {selected && <polyline points={points} fill="none" className="stroke-primary/40" strokeWidth={underlay} />}
+                <polyline points={points} fill="none" className="stroke-foreground" strokeWidth={lineWidth} />
               </Fragment>
             )
           }

@@ -44,6 +44,26 @@ fn strip_underlines(value: &mut Value) {
     }
 }
 
+/// Removes every `arrow` key from a graphic at any depth. Versions below 33 forbid the key.
+fn strip_arrow(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("arrow");
+            }
+            for child in object.values_mut() {
+                strip_arrow(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_arrow(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn document_and_draft_require_underline_in_current_and_both_history_directions() {
     let root = tempfile::tempdir().unwrap();
@@ -52,7 +72,7 @@ fn document_and_draft_require_underline_in_current_and_both_history_directions()
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-underline.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(template["format_version"], 32);
+    assert_eq!(template["format_version"], 33);
     for location in [
         "/document/settings",
         "/history/undo/0/settings/before",
@@ -106,14 +126,14 @@ fn document_and_draft_require_underline_in_current_and_both_history_directions()
 }
 
 #[test]
-fn old_headers_forbid_underline_even_in_history_and_future_33_is_untouched() {
+fn old_headers_forbid_underline_even_in_history_and_future_34_is_untouched() {
     let root = tempfile::tempdir().unwrap();
     let repo = FileDocumentRepository::new(root.path());
     let doc = document();
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-underline.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    for version in [16, 17, 18, 19, 33] {
+    for version in [16, 17, 18, 19, 34] {
         for location in [
             "/document/settings",
             "/history/undo/0/settings/before",
@@ -121,6 +141,7 @@ fn old_headers_forbid_underline_even_in_history_and_future_33_is_untouched() {
         ] {
             let mut raw = template.clone();
             strip_underlines(&mut raw);
+            strip_arrow(&mut raw);
             raw["format_version"] = json!(version);
             if version < 19 {
                 strip_legacy_styles(&mut raw);
@@ -157,8 +178,8 @@ fn old_headers_forbid_underline_even_in_history_and_future_33_is_untouched() {
                     repo.load(doc.id()).unwrap_err().to_string()
                 };
                 assert!(
-                    reason.contains(if version == 33 {
-                        "version 33"
+                    reason.contains(if version == 34 {
+                        "version 34"
                     } else {
                         "label_underline"
                     }),
@@ -181,6 +202,7 @@ fn old_bytes_are_archived_and_false_migration_retains_undo_redo_and_draft_recove
         let path = root.path().join("documents/label-underline.json");
         let mut raw: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
         strip_underlines(&mut raw);
+        strip_arrow(&mut raw);
         raw["format_version"] = json!(version);
         if version < 19 {
             strip_legacy_styles(&mut raw);

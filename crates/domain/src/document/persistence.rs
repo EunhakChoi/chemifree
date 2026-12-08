@@ -3,7 +3,7 @@
 //! histories use a byte-oriented budget because text and multi-point geometry vary in size.
 
 use super::{Change, ChangeSet, Content, Document, FragmentDisplay};
-use crate::scene::{GraphicShape, SceneObject, Selection};
+use crate::scene::{Graphic, GraphicShape, SceneObject, Selection};
 use crate::stereo_group::StereoGroup;
 use std::collections::HashSet;
 
@@ -31,6 +31,8 @@ const SETTINGS: usize = 320;
 const PAGE_SETUP: usize = 512;
 // Three IDs in content; the history form also carries both optional terminal IDs.
 const ABBREVIATION: usize = 192;
+// v33: one non-null arrow reserves 96 bytes; see the bound notes above history_weight.
+const ARROW: usize = 96;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -50,6 +52,10 @@ fn ids_weight(count: usize) -> usize {
     32_usize.saturating_add(count.saturating_mul(16))
 }
 
+fn arrow_weight(graphic: &Graphic) -> usize {
+    if graphic.arrow.is_some() { ARROW } else { 0 }
+}
+
 fn object_weight(object: &SceneObject) -> usize {
     object_weight_with(object, false)
 }
@@ -66,12 +72,12 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
         SceneObject::Graphic(graphic)
             if matches!(graphic.shape, GraphicShape::Polygon | GraphicShape::Spline) =>
         {
-            256 + 96 * graphic.points.len()
+            256 + 96 * graphic.points.len() + arrow_weight(graphic)
         }
         // Native v26's width field still fits this reservation: at most 244 JSON
         // bytes for id/state, the longest two-point shape and five <=25-byte f64 lexemes.
         // Keeping it unchanged preserves every old current/history admission limit.
-        SceneObject::Graphic(_) => 256,
+        SceneObject::Graphic(graphic) => 256 + arrow_weight(graphic),
         SceneObject::Group { children } => 128 + ids_weight(children.len()),
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
@@ -133,6 +139,13 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // retain their exact 256-byte weight. Polygon reservations do not increase the bound.
 // This leaves >5 MiB reserve; the 4 KiB envelope already covers document/draft metadata.
 // v32 page setups add <=512*(1+2*100)=102,912 physical bytes, for <=61,537,754.
+// v33 adds a nullable `arrow` key to every graphic state. A non-null arrow reserves 96 more
+// bytes for admission and physical encoding. Its longest JSON,
+// `,"arrow":{"start":"half_right","end":"half_right","variant":"single"}`, is 69 bytes.
+// The 13-byte `,"arrow":null` of an arrowless graphic is not reserved, so old documents keep
+// their admission weights. Its worst case still fits the 256-byte two-point reservation: the
+// 244-byte bound in `object_weight_with` assumes 25-byte f64 lexemes, but serde_json writes at
+// most 24, so an arrowless graphic is at most 239 + 13 = 252 bytes.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())

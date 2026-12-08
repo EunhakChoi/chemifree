@@ -75,6 +75,7 @@ fn label(text: Option<&str>) -> Command {
 }
 fn legacy(mut raw: Value) -> Value {
     strip_page_setup(&mut raw);
+    strip_arrow(&mut raw);
     raw["format_version"] = json!(22);
     strip_fragment_displays(&mut raw);
     raw["document"]
@@ -124,6 +125,27 @@ fn strip_page_setup(value: &mut Value) {
         _ => {}
     }
 }
+
+/// Removes every `arrow` key from a graphic at any depth. Versions below 33 forbid the key.
+fn strip_arrow(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("arrow");
+            }
+            for child in object.values_mut() {
+                strip_arrow(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_arrow(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn current_file_and_draft_replay_custom_unicode_on_both_history_sides() {
     let root = tempfile::tempdir().unwrap();
@@ -136,7 +158,7 @@ fn current_file_and_draft_replay_custom_unicode_on_both_history_sides() {
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/ethyl-native.json");
     let raw: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(raw["format_version"], 32);
+    assert_eq!(raw["format_version"], 33);
     assert_eq!(
         raw["document"]["display_labels"][0]["text"],
         "Ph 한 e\u{301} 🧪"
@@ -230,7 +252,7 @@ fn v22_defaults_and_full_history_survive_read_and_new_save_archives_exact_origin
     assert_eq!(fs::read(&path).unwrap(), bytes);
     repo.save(&loaded, Some(loaded.revision())).unwrap();
     let rewritten: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(rewritten["format_version"], 32);
+    assert_eq!(rewritten["format_version"], 33);
     assert_eq!(legacy(rewritten), old);
     assert_eq!(fs::read(repo.migrated_path(doc.id(), 22)).unwrap(), bytes);
 }

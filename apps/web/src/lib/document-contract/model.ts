@@ -106,14 +106,19 @@ export function isImageOrientation(value: unknown): value is ImageOrientation {
   return (turns === 0 || turns === 1 || turns === 2 || turns === 3) && typeof value.reflected === 'boolean'
 }
 
+/** One end's arrow head (CONTRACT.md set_graphic_arrow). Appearance only. */
+export type ArrowHead = 'none' | 'full' | 'half_left' | 'half_right' | 'open'
+export type ArrowVariant = 'single' | 'equilibrium' | 'retrosynthetic' | 'resonance'
+export interface ArrowStyle { start: ArrowHead; end: ArrowHead; variant: ArrowVariant }
+
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
   | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; orientation: ImageOrientation; pixel_width: number; pixel_height: number }
   | { kind: 'caption'; id: string; parent: string | null; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[] }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

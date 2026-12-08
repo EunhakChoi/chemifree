@@ -894,6 +894,7 @@ fn document_text(response: &DocumentResponse) -> String {
                 shape,
                 points,
                 line_width_pt,
+                arrow: _,
             } => {
                 let shape = match shape {
                     GraphicShapeDto::Line => "line",

@@ -35,6 +35,7 @@ fn drawing(points: [Point; 2]) -> Document {
             graphic: Graphic {
                 shape: GraphicShape::Ellipse,
                 line_width_pt: Some(2.75),
+                arrow: None,
                 points: points.to_vec(),
             },
             parent: None,
@@ -44,6 +45,7 @@ fn drawing(points: [Point; 2]) -> Document {
             graphic: Graphic {
                 shape: GraphicShape::Line,
                 line_width_pt: None,
+                arrow: None,
                 points: vec![point(0.0, 0.0), point(20.0, 10.0)],
             },
             parent: None,

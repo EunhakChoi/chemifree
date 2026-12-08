@@ -33,6 +33,7 @@ fn graphic(left: f64, top: f64, right: f64, bottom: f64) -> Command {
     Command::AddGraphic {
         graphic: Graphic {
             line_width_pt: None,
+            arrow: None,
             shape: GraphicShape::Rectangle,
             points: vec![point(left, top), point(right, bottom)],
         },

@@ -18,7 +18,7 @@ use tempfile::TempDir;
 type App = Application<LocalCapabilities, FileDocumentRepository>;
 
 /// The model an SVG export names.
-const SVG_MODEL: &str = "chemifree-svg-6";
+const SVG_MODEL: &str = "chemifree-svg-7";
 /// A document id that no document in these tests has.
 const MISSING_DOCUMENT: &str = "doc-ffffffffffffffff";
 /// A small SVG text. Its format alone makes `document.import` refuse it.

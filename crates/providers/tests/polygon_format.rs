@@ -53,6 +53,27 @@ fn strip_page_setup(value: &mut Value) {
         _ => {}
     }
 }
+
+/// Removes every `arrow` key from a graphic at any depth. Versions below 33 forbid the key.
+fn strip_arrow(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("arrow");
+            }
+            for child in object.values_mut() {
+                strip_arrow(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_arrow(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn native30_current_history_and_draft_preserve_every_vertex_and_fit_physical_reservation() {
     let root = tempfile::tempdir().unwrap();
@@ -68,7 +89,7 @@ fn native30_current_history_and_draft_preserve_every_vertex_and_fit_physical_res
     let path = root.path().join("documents/polygon-native.json");
     let bytes = fs::read(path).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 32);
+    assert_eq!(raw["format_version"], 33);
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     assert!(bytes.len() <= doc.persistence_weight());
     assert!((bytes.len() as u64) < MAX_DOCUMENT_BYTES);
@@ -101,6 +122,7 @@ fn old_headers_and_malformed_history_only_polygon_refuse_without_rewriting() {
         for version in 1..=27 {
             let mut old = template.clone();
             strip_page_setup(&mut old);
+            strip_arrow(&mut old);
             old["format_version"] = json!(version);
             let bytes = serde_json::to_vec(&old).unwrap();
             fs::write(&path, &bytes).unwrap();
@@ -146,6 +168,7 @@ fn version27_document_and_draft_archive_exact_bytes_before_rewrite_to28() {
         graphic: Graphic {
             shape: GraphicShape::Ellipse,
             line_width_pt: None,
+            arrow: None,
             points: vec![Point::new(0., 0.).unwrap(); 2],
         },
         parent: None,
@@ -156,6 +179,7 @@ fn version27_document_and_draft_archive_exact_bytes_before_rewrite_to28() {
     let path = root.path().join("documents/polygon-native.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_page_setup(&mut value);
+    strip_arrow(&mut value);
     value["format_version"] = json!(27);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&path, &original).unwrap();
@@ -177,6 +201,7 @@ fn version27_document_and_draft_archive_exact_bytes_before_rewrite_to28() {
     let path = root.path().join("drafts/polygon-native.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_page_setup(&mut value);
+    strip_arrow(&mut value);
     value["format_version"] = json!(27);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&path, &original).unwrap();

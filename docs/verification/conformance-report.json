@@ -1612,7 +1612,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "8820fb728cfbebf0152b2a051bceef76bb9669cbb09083924bf868ac16320c30"
+      "case_sha256": "e35113c8be17aca104e5d11f3ae93e76e3c88e234a98974de658960137b4c367"
     },
     {
       "id": "svg-export-drawing",
@@ -1642,7 +1642,7 @@
     },
     {
       "id": "svg-export-caption",
-      "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-6 and an empty loss report",
+      "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-7 and an empty loss report",
       "requirements": [
         "RENDER-01"
       ],
@@ -1651,11 +1651,11 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "2b0b7ad3e65842d95207a1a44371a6d0fea729a99934972cfaf8dbab6ee26730"
+      "case_sha256": "35fd84bfc8adbfc80f526d42072e45036a37d18967b2d1aa9a126ce75a01211f"
     },
     {
       "id": "svg-export-scene-objects",
-      "title": "A line graphic, an arrow graphic and a PNG image export as drawn SVG elements under chemifree-svg-6 with an empty loss report",
+      "title": "A line graphic, an arrow graphic and a PNG image export as drawn SVG elements under chemifree-svg-7 with an empty loss report",
       "requirements": [
         "RENDER-01"
       ],
@@ -1664,7 +1664,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "dd2f5e78fd5ce47e322bca0a9002911bb3d78ed7c0b02984b5230a70b49fe149"
+      "case_sha256": "696980857c75c15989fbc2d95ce620da2e9bd9eef20e0c25206cf20159ad208d"
     },
     {
       "id": "svg-import-refused",
@@ -1746,7 +1746,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "0eaef2162ba6323f0cd22246b4128f9fe3bec4c091aec415332f0fd47703ca3e"
+      "case_sha256": "9bd7ed366687cb855516bceb7909be586e41902f6940497eb3b20932f1e213de"
     },
     {
       "id": "render-scene-unknown-parameter-refused",

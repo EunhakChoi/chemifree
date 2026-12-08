@@ -3425,6 +3425,7 @@
               "parent": null
             },
             {
+              "arrow": null,
               "id": "s2",
               "kind": "graphic",
               "line_width_pt": null,
@@ -3442,6 +3443,7 @@
               "shape": "line"
             },
             {
+              "arrow": null,
               "id": "s3",
               "kind": "graphic",
               "line_width_pt": null,
@@ -3459,6 +3461,7 @@
               "shape": "rectangle"
             },
             {
+              "arrow": null,
               "id": "s4",
               "kind": "graphic",
               "line_width_pt": 2.75,
@@ -3476,6 +3479,7 @@
               "shape": "ellipse"
             },
             {
+              "arrow": null,
               "id": "s5",
               "kind": "graphic",
               "line_width_pt": null,
@@ -3493,6 +3497,7 @@
               "shape": "arrow"
             },
             {
+              "arrow": null,
               "id": "s6",
               "kind": "graphic",
               "line_width_pt": null,
@@ -3514,6 +3519,7 @@
               "shape": "polygon"
             },
             {
+              "arrow": null,
               "id": "s7",
               "kind": "graphic",
               "line_width_pt": null,
@@ -4192,6 +4198,7 @@
               "parent": null
             },
             {
+              "arrow": null,
               "id": "s2",
               "kind": "graphic",
               "line_width_pt": null,
@@ -4209,6 +4216,7 @@
               "shape": "rectangle"
             },
             {
+              "arrow": null,
               "id": "s3",
               "kind": "graphic",
               "line_width_pt": null,
@@ -4226,6 +4234,7 @@
               "shape": "arrow"
             },
             {
+              "arrow": null,
               "id": "s4",
               "kind": "graphic",
               "line_width_pt": null,

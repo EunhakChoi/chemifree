@@ -10,17 +10,19 @@ use chemifree_domain::image::{
     Image, ImageOrientation, ImageSize, MAX_CURRENT_IMAGE_PIXELS, MAX_HISTORY_IMAGE_PIXELS,
     PngCache,
 };
+use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
-    Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight, Graphic,
-    GraphicShape, ReferenceTarget, SceneObject, SceneReference, Selection,
+    ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
+    Graphic, GraphicShape, ReferenceTarget, SceneObject, SceneReference, Selection,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
 use super::records::StoredPoint;
 use super::scene::{
-    SceneState, StoredCaptionAlignment, StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle,
-    StoredCaptionWeight, StoredFragmentDisplayRun, StoredFragmentDisplayState,
-    StoredImageOrientation, StoredReference, StoredReferenceTarget, StoredSelection, StoredShape,
+    SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredCaptionAlignment,
+    StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight,
+    StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation, StoredReference,
+    StoredReferenceTarget, StoredSelection, StoredShape,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -134,6 +136,7 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
         },
         SceneObject::Graphic(graphic) => SceneState::Graphic {
             line_width_pt: graphic.line_width_pt,
+            arrow: graphic.arrow.map(stored_arrow),
             shape: match graphic.shape {
                 GraphicShape::Line => StoredShape::Line,
                 GraphicShape::Rectangle => StoredShape::Rectangle,
@@ -262,8 +265,10 @@ pub(super) fn read_scene_state(
             shape,
             points,
             line_width_pt,
+            arrow,
         } => SceneObject::Graphic(Graphic {
             line_width_pt,
+            arrow: arrow.map(read_arrow),
             shape: match shape {
                 StoredShape::Line => GraphicShape::Line,
                 StoredShape::Rectangle => GraphicShape::Rectangle,
@@ -278,6 +283,52 @@ pub(super) fn read_scene_state(
                 .collect::<Result<_, _>>()?,
         }),
     })
+}
+
+fn stored_arrow(arrow: ArrowStyle) -> StoredArrow {
+    StoredArrow {
+        start: stored_arrow_head(arrow.start),
+        end: stored_arrow_head(arrow.end),
+        variant: match arrow.variant {
+            Variant::Single => StoredArrowVariant::Single,
+            Variant::Equilibrium => StoredArrowVariant::Equilibrium,
+            Variant::Retrosynthetic => StoredArrowVariant::Retrosynthetic,
+            Variant::Resonance => StoredArrowVariant::Resonance,
+        },
+    }
+}
+
+fn stored_arrow_head(head: Head) -> StoredArrowHead {
+    match head {
+        Head::None => StoredArrowHead::None,
+        Head::Full => StoredArrowHead::Full,
+        Head::HalfLeft => StoredArrowHead::HalfLeft,
+        Head::HalfRight => StoredArrowHead::HalfRight,
+        Head::Open => StoredArrowHead::Open,
+    }
+}
+
+fn read_arrow(arrow: StoredArrow) -> ArrowStyle {
+    ArrowStyle {
+        start: read_arrow_head(arrow.start),
+        end: read_arrow_head(arrow.end),
+        variant: match arrow.variant {
+            StoredArrowVariant::Single => Variant::Single,
+            StoredArrowVariant::Equilibrium => Variant::Equilibrium,
+            StoredArrowVariant::Retrosynthetic => Variant::Retrosynthetic,
+            StoredArrowVariant::Resonance => Variant::Resonance,
+        },
+    }
+}
+
+fn read_arrow_head(head: StoredArrowHead) -> Head {
+    match head {
+        StoredArrowHead::None => Head::None,
+        StoredArrowHead::Full => Head::Full,
+        StoredArrowHead::HalfLeft => Head::HalfLeft,
+        StoredArrowHead::HalfRight => Head::HalfRight,
+        StoredArrowHead::Open => Head::Open,
+    }
 }
 
 pub(super) fn stored_selection(selection: &Selection) -> StoredSelection {

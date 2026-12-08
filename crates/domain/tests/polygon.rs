@@ -89,7 +89,8 @@ fn cardinality_boundaries_preserve_order_duplicates_crossings_and_atomic_failure
             graphic: Graphic {
                 shape: GraphicShape::Polygon,
                 points: vec![point(0., 0.); 3],
-                line_width_pt: None
+                line_width_pt: None,
+                arrow: None,
             },
             parent: None,
             index: None
@@ -103,6 +104,7 @@ fn cardinality_boundaries_preserve_order_duplicates_crossings_and_atomic_failure
             shape: GraphicShape::Line,
             points: vec![point(0., 0.); 2],
             line_width_pt: None,
+            arrow: None,
         },
         parent: None,
         index: None,
@@ -218,6 +220,7 @@ fn polygon_history_activates_byte_budget_after_deletion_and_polygon_refusal_is_d
                         shape: GraphicShape::Line,
                         points: vec![point(0., 0.); 2],
                         line_width_pt: None,
+                        arrow: None,
                     },
                     parent: None,
                     index: None,

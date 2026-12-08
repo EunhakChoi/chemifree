@@ -2,12 +2,15 @@ import { isImageOrientation, type ImageOrientation, type Position } from '@/lib/
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-5'
+export const SCENE_MODEL = 'chemifree-scene-6'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
   | { shape: 'line'; x1: number; y1: number; x2: number; y2: number }
+  /** A filled head: the tip, then two corners. A half head is [tip, side corner, axis point]. */
   | { shape: 'head'; points: [Position, Position, Position] }
+  /** An open head, stroked and not filled: [right corner, tip, left corner]. */
+  | { shape: 'open_head'; points: [Position, Position, Position] }
   | { shape: 'rect'; x: number; y: number; width: number; height: number }
   | { shape: 'ellipse'; cx: number; cy: number; rx: number; ry: number }
   | { shape: 'polygon'; points: Position[] }
@@ -65,7 +68,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-5` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-6` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
  * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
@@ -162,6 +165,12 @@ function readMark(value: unknown): GraphicMark | null {
       if (points === null || points.length !== 3) return null
       const [tip, left, right] = points
       return { shape: 'head', points: [tip, left, right] }
+    }
+    case 'open_head': {
+      const points = readList(value.points, readPoint)
+      if (points === null || points.length !== 3) return null
+      const [right, tip, left] = points
+      return { shape: 'open_head', points: [right, tip, left] }
     }
     case 'rect': {
       const { x, y, width, height } = value

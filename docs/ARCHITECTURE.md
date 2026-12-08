@@ -116,7 +116,7 @@ only, no new port).
   The single graph and single page are constants, not assumptions spread through the code.
 - **Decision:** multi-page documents (P40) and reaction roles (P49) each start with a
   model-widening PR that includes the file-format migration, before any feature work.
-- The native file format is version 32 (page setup, P40 S1; image orientation since v31). Older versions, including their undo history, are
+- The native file format is version 33 (graphic arrow appearance, P36 S1a; page setup since v32, image orientation since v31). Older versions, including their undo history, are
   migrated in memory when read.
 - Page geometry has one home: `crates/application/src/svg/pages.rs` computes the S2 units, their laid-out ink and the
   cell membership that `render.scene`, the page operations and the PDF pages use, and `svg/region.rs` (P40 S5) reuses
@@ -157,7 +157,10 @@ an advance table where the browser measures it.
    a graphic or an image. `editor/graphic-marks.ts` stays only for creation previews and the
    endpoint-drag preview of a selected line, arrow, rectangle or ellipse. The web still runs no
    Rust: it receives data.
-2. New object kinds are laid out only in Rust.
+2. New object kinds are laid out only in Rust. Graphic arrow heads and variants (P36 S1a,
+   `chemifree-svg-7` / `chemifree-scene-6`) are laid out in `svg/scene.rs`; the web's local
+   `graphic-marks.ts` repeats that geometry only for previews and drags, and a client check
+   ties the two.
 3. The existing TypeScript atom, bond and label geometry is frozen at its current scope
    until the font engine (P38b3) lands; then it is moved to Rust and the parity fixture is
    removed. Until then the Rust port closes its gaps against that frozen geometry, tied by

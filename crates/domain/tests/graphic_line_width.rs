@@ -45,6 +45,7 @@ fn drawing() -> Document {
         commands.push(Command::AddGraphic {
             graphic: Graphic {
                 line_width_pt: None,
+                arrow: None,
                 shape,
                 points: vec![point(0.0, 0.0), point(10.0, 20.0)],
             },
@@ -159,6 +160,7 @@ fn invalid_widths_and_wrong_targets_fail_atomically_without_allocating_ids() {
         .apply(&[Command::AddGraphic {
             graphic: Graphic {
                 line_width_pt: Some(f64::NAN),
+                arrow: None,
                 shape: GraphicShape::Line,
                 points: vec![point(0.0, 0.0), point(1.0, 1.0)],
             },

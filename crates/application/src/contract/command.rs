@@ -11,8 +11,8 @@ use super::chemistry::{BondOrderDto, BondQueryDto, BondToDto, HydrogensDto, Quer
 use super::page_setup::PageSetupDto;
 use super::request::{PointDto, SelectionDto};
 use super::scene::{
-    ArrangementModeDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto, FragmentDisplayRunDto,
-    GraphicShapeDto, ReferenceTargetDto, SelectionTransformDto,
+    ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
+    FragmentDisplayRunDto, GraphicShapeDto, ReferenceTargetDto, SelectionTransformDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -298,6 +298,18 @@ pub enum CommandDto {
             schemars(schema_with = "super::schema::nullable::<f64>")
         )]
         line_width_pt: Option<f64>,
+    },
+    /// Sets an arrow or spline graphic's arrow appearance, or with `"arrow": null` restores the
+    /// shape's default (an arrow's full head at its second point; no head on a spline). `arrow` is
+    /// required. Added within v1.
+    SetGraphicArrow {
+        object: String,
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<ArrowStyleDto>")
+        )]
+        arrow: Option<ArrowStyleDto>,
     },
     Group {
         objects: Vec<String>,

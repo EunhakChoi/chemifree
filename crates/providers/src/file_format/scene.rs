@@ -1,4 +1,4 @@
-//! The version 32 shapes: document, history, scene objects, references, selection, groups and
+//! The version 33 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v32 scene/history: groups, styled/aligned captions, and Et display maps.
+/// Current v33 scene/history: groups, styled/aligned captions, and Et display maps.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -114,6 +114,10 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
+        /// v33: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// default serves migration only.
+        #[serde(default)]
+        arrow: Option<StoredArrow>,
     },
 }
 
@@ -188,6 +192,35 @@ pub(super) enum StoredShape {
     Arrow,
     Polygon,
     Spline,
+}
+
+/// A graphic's arrow appearance (v33): a head at each end and the straight-arrow variant. v1–32
+/// have none, and a null `arrow` keeps today's appearance.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredArrow {
+    pub(super) start: StoredArrowHead,
+    pub(super) end: StoredArrowHead,
+    pub(super) variant: StoredArrowVariant,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredArrowHead {
+    None,
+    Full,
+    HalfLeft,
+    HalfRight,
+    Open,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredArrowVariant {
+    Single,
+    Equilibrium,
+    Retrosynthetic,
+    Resonance,
 }
 
 #[derive(Deserialize, Serialize)]

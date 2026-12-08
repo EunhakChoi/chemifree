@@ -1,6 +1,6 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
-  BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, Hydrogens,
+  ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, Hydrogens,
   Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
@@ -205,6 +205,7 @@ export type Command =
   | { op: 'update_polygon_vertices'; object: string; vertices: Position[] }
   | { op: 'update_graphic_points'; object: string; points: [Position, Position] }
   | { op: 'set_graphic_line_width'; object: string; line_width_pt: number | null }
+  | { op: 'set_graphic_arrow'; object: string; arrow: ArrowStyle | null }
   | { op: 'group'; objects: string[] }
   | { op: 'ungroup'; group: string }
   | { op: 'reorder'; object: string; index: number }

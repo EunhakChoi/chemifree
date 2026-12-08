@@ -388,6 +388,7 @@ fn to_command(
         } => Command::AddGraphic {
             graphic: Graphic {
                 line_width_pt: None,
+                arrow: None,
                 shape: match shape {
                     GraphicShapeDto::Line => GraphicShape::Line,
                     GraphicShapeDto::Rectangle => GraphicShape::Rectangle,
@@ -408,6 +409,10 @@ fn to_command(
             object: instance_id(object)?,
             line_width_pt: *line_width_pt,
         },
+        CommandDto::SetGraphicArrow { object, arrow } => Command::SetGraphicArrow {
+            object: instance_id(object)?,
+            arrow: arrow.map(Into::into),
+        },
         CommandDto::AddSpline {
             points,
             parent,
@@ -420,6 +425,7 @@ fn to_command(
                 point(points[3])?,
             ],
             line_width_pt: None,
+            arrow: None,
             parent: parent.as_deref().map(instance_id).transpose()?,
             index: *index,
         },
