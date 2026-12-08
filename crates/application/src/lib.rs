@@ -33,6 +33,7 @@ pub mod naming_patterns;
 pub mod nickname_data;
 pub mod nmr_profile;
 mod operations;
+mod page_edit;
 pub mod phase4_aqsoldb;
 pub mod phase4_clogp;
 pub mod phase4_cmr;

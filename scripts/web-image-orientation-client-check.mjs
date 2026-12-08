@@ -83,9 +83,9 @@ for (const { name, edit } of MALFORMED) {
 function sceneReply(objects) {
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: 3, model_id: 'chemifree-scene-4', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: 3, model_id: 'chemifree-scene-5', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-4', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-5', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: DOCUMENT_ID, revision: 3 }, layout: { table: 'table', instances: [], objects },
       not_laid_out: [],
     },
@@ -138,8 +138,8 @@ for (const { name, edit } of SCENE_3_EDITS) {
   })
 }
 
-test('SCENE_MODEL names the chemifree-scene-4 layout', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-4')
+test('SCENE_MODEL names the chemifree-scene-5 layout', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-5')
 })
 
 /** The corners of the displayed box, x 10 to 40 and y 20 to 60 (30 x 40 pt), in the y-down page frame. */
@@ -230,7 +230,7 @@ test('imagePaint of each layout image equals its golden SVG <image> for all eigh
   const entries = JSON.parse(goldenText('image-orientations-layout.json'))
   assert.ok(Array.isArray(entries), 'the golden layout is a list of paint-list entries')
   const scene = readRenderScene(sceneReply(entries), DOCUMENT_ID)
-  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-4 layout entries')
+  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-5 layout entries')
   const images = scene.objects.filter((object) => object.kind === 'image')
   assert.deepEqual(images.map((image) => keyOf(image.orientation)).sort(), ORIENTATIONS.map(keyOf).sort())
   const elements = goldenText('image-orientations.svg').match(/<image\b[^>]*>/g)

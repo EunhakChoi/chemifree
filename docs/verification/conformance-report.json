@@ -1718,7 +1718,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "c629c67d2b42002f89605dba42aeb6beff7f945b073533612e35554b8acb89b6"
+      "case_sha256": "0eaef2162ba6323f0cd22246b4128f9fe3bec4c091aec415332f0fd47703ca3e"
     },
     {
       "id": "render-scene-unknown-parameter-refused",

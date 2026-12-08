@@ -73,6 +73,12 @@ enum Mutation {
     TemplateAttach {
         fingerprint: String,
     },
+    PageMove {
+        fingerprint: String,
+    },
+    PageDuplicate {
+        fingerprint: String,
+    },
     ClipboardPaste {
         expected_revision: u64,
         payload: String,
@@ -1361,6 +1367,83 @@ impl<R: DocumentRepository> Documents<R> {
                     &TransactionSelection {
                         before: selection.before,
                         after: Some(plan.paste.selection),
+                    },
+                );
+                edit_notes(&session.document, result)
+            },
+        )
+    }
+
+    /// Page plan: validates and applies on a clone under the exact revision lock; reserves no IDs.
+    pub(crate) fn page_edit_plan(
+        &self,
+        parameters: &crate::operations::page::PageParameters,
+        kind: crate::page_edit::PageEdit,
+    ) -> Result<(DocumentResponse, DocumentResponse), ApplicationError> {
+        let mut sessions = self.lock();
+        let session = self.session(&mut sessions, &parameters.document_id)?;
+        session.expect_revision(parameters.expected_revision)?;
+        let selection = contract::to_selection(&TransactionSelections {
+            before: parameters.selection_before.clone(),
+            after: None,
+        })?;
+        let plan = crate::page_edit::plan(&session.document, kind, parameters.from, parameters.to)?;
+        let mut candidate = session.document.clone();
+        let notes = if plan.commands.is_empty() {
+            Vec::new()
+        } else {
+            let applied = candidate.apply_reporting(
+                &plan.commands,
+                &TransactionSelection {
+                    before: selection.before,
+                    after: plan.after,
+                },
+            );
+            edit_notes(&candidate, applied)?
+        };
+        let mut after =
+            DocumentResponse::new(&candidate, session.saved_revision, session.draft_revision);
+        after.notes = notes;
+        Ok((self.respond(session), after))
+    }
+
+    /// Page commit: replay binds the exact parameters and the operation kind.
+    pub(crate) fn page_edit(
+        &self,
+        request_id: &str,
+        parameters: &crate::operations::page::PageParameters,
+        kind: crate::page_edit::PageEdit,
+    ) -> Result<DocumentResponse, ApplicationError> {
+        let fingerprint = serde_json::to_string(parameters)
+            .map_err(|error| ApplicationError::new(ErrorCode::InvalidRequest, error.to_string()))?;
+        let selection = contract::to_selection(&TransactionSelections {
+            before: parameters.selection_before.clone(),
+            after: None,
+        })?;
+        let mutation = match kind {
+            crate::page_edit::PageEdit::Move => Mutation::PageMove { fingerprint },
+            crate::page_edit::PageEdit::Duplicate => Mutation::PageDuplicate { fingerprint },
+        };
+        self.mutate(
+            &parameters.document_id,
+            Some(request_id),
+            parameters.expected_revision,
+            mutation,
+            |session| {
+                let plan = crate::page_edit::plan(
+                    &session.document,
+                    kind,
+                    parameters.from,
+                    parameters.to,
+                )?;
+                if plan.commands.is_empty() {
+                    return Ok(Vec::new());
+                }
+                let result = session.document.apply_reporting(
+                    &plan.commands,
+                    &TransactionSelection {
+                        before: selection.before,
+                        after: plan.after,
                     },
                 );
                 edit_notes(&session.document, result)

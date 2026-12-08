@@ -41,7 +41,7 @@ pub(crate) fn svg_losses(view: &DocumentView) -> Vec<Loss> {
 /// The losses that describe what the drawing layout itself leaves out: every row of
 /// [`svg_losses`] but `chemical_graph`, which says only that an SVG file keeps no graph as data
 /// (the layout does carry the atoms and bonds). `render.scene` reports their features as
-/// `not_laid_out`. Some rows (title, selection) are file content rather than drawing; they stay
+/// `not_laid_out`, except `page_setup`, whose page grid it lays out as `pages` (P40 S2). Some rows (title, selection) are file content rather than drawing; they stay
 /// here until a layout needs them split out.
 #[must_use]
 pub(crate) fn layout_gaps(view: &DocumentView) -> Vec<Loss> {

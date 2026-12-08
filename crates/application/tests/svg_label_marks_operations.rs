@@ -214,8 +214,8 @@ fn render_scene_carries_dots_and_marks() -> TestResult {
     );
     let reply = scene(&application, "scene", &id);
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-scene-4", "{reply}");
-    assert_eq!(reply["result"]["model"], "chemifree-scene-4", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-scene-5", "{reply}");
+    assert_eq!(reply["result"]["model"], "chemifree-scene-5", "{reply}");
     assert_eq!(reply["result"]["not_laid_out"], json!([]), "{reply}");
     assert_eq!(reply["loss_report"], json!([]), "{reply}");
 

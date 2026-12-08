@@ -554,7 +554,7 @@ fn check_no_display_loss(display: &DrawnDisplay) -> TestResult {
         "{name}: render.scene leaves no loss out of the layout"
     );
     assert_eq!(
-        reply["result"]["model"], "chemifree-scene-4",
+        reply["result"]["model"], "chemifree-scene-5",
         "{name}: the layout names its scene version"
     );
     Ok(())

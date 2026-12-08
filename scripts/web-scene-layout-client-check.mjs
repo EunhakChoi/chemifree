@@ -51,7 +51,7 @@ function imageLayout() {
 /** A `render.scene` answer for one snapshot of the document `documentId`. */
 function sceneReply(documentId, revision) {
   return {
-    model: 'chemifree-scene-4',
+    model: 'chemifree-scene-5',
     fontTable: 'fonts',
     viewBox: { x: 0, y: 0, width: 100, height: 50 },
     snapshot: { documentId, revision },

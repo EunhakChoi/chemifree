@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use crate::contract::{CommandDto, DocumentResponse, SelectionDto, TransactionSelections};
 use crate::documents::{AromaticityConversion, Compute};
+use crate::page_edit::PageEdit;
 use crate::{Application, CapabilityCatalog, DocumentRepository};
 
 use super::arrangement::ArrangementParameters;
@@ -20,6 +21,7 @@ use super::clipboard::{CopyParameters, PasteParameters};
 use super::inchi::InchiParameters;
 use super::layout::LayoutParameters;
 use super::molfile::{CtExportParameters, CtImportParameters, ct_format_alias};
+use super::page;
 use super::png::PngExportParameters;
 use super::render_scene::RenderSceneParameters;
 use super::reply::{
@@ -284,6 +286,21 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 Ok(parameters) => self.resolve_clipboard_scene_paste(known, parameters),
                 Err(error) => known.invalid(error),
             },
+            Op::DocumentPageMovePlan
+            | Op::DocumentPageMove
+            | Op::DocumentPageDuplicatePlan
+            | Op::DocumentPageDuplicate => {
+                let (kind, preview) = match known.operation {
+                    Op::DocumentPageMovePlan => (PageEdit::Move, true),
+                    Op::DocumentPageMove => (PageEdit::Move, false),
+                    Op::DocumentPageDuplicatePlan => (PageEdit::Duplicate, true),
+                    _ => (PageEdit::Duplicate, false),
+                };
+                match parameters::<page::PageParameters>(parameters_value) {
+                    Ok(parameters) => self.resolve_page_edit(known, parameters, kind, preview),
+                    Err(error) => known.invalid(error),
+                }
+            }
             Op::ChemValidate => match parameters::<SnapshotParameters>(parameters_value) {
                 Ok(p) => match self.documents.inspect_valence(&p.document_id) {
                     Ok((snapshot, assessed)) => {

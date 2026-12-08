@@ -1,7 +1,7 @@
 //! T3 R4b image transforms through the operation boundary. The plan reports each image's box and
 //! orientation without editing, the transaction applies that plan with its history, an off-quarter
 //! turn refuses the whole transaction, a zero turn changes nothing, and a saved version 32 file
-//! reopens with the same orientation while `render.scene` keeps the `chemifree-scene-4` model.
+//! reopens with the same orientation while `render.scene` keeps the `chemifree-scene-5` model.
 
 use std::error::Error;
 use std::fs;
@@ -397,8 +397,8 @@ fn saved_orientation_reopens_and_render_scene_keeps_its_model() -> TestResult {
     );
 
     let scene = call(&app, "render.scene", json!({"document_id": id}))?;
-    assert_eq!(scene["model_id"], "chemifree-scene-4", "{scene}");
-    assert_eq!(scene["result"]["model"], "chemifree-scene-4", "{scene}");
+    assert_eq!(scene["model_id"], "chemifree-scene-5", "{scene}");
+    assert_eq!(scene["result"]["model"], "chemifree-scene-5", "{scene}");
     let layout = scene["result"]["layout"]["objects"]
         .as_array()
         .ok_or("render.scene has no layout objects")?;

@@ -2,12 +2,13 @@
 //! for a painter. It reads the document's current working copy, unsaved edits included, as
 //! `document.export` does, and changes neither the document, its revision nor its history. It
 //! paints nothing and asks no consent: what the layout does not draw is listed in
-//! `not_laid_out`, for information only.
+//! `not_laid_out`, for information only. With a page setup, `pages` places the drawn units on the
+//! page cells from the same laid-out ink, so the page grid is not listed in `not_laid_out`.
 
 use serde::{Deserialize, Serialize};
 
 use super::{Known, OperationResponse, OperationResult, Outcome, failure};
-use crate::svg::{self, ADVANCE_TABLE_ID, DrawingLayout, SCENE_MODEL, ViewBox};
+use crate::svg::{self, ADVANCE_TABLE_ID, DrawingLayout, SCENE_MODEL, ScenePages, ViewBox};
 use crate::{Application, CapabilityCatalog, DocumentRepository};
 
 /// The `render.scene` parameters: the whole document, and nothing else.
@@ -38,8 +39,12 @@ pub struct RenderSceneResult {
     /// In pt, exactly as the SVG export lays it out (bond stroke ends and view box edges are
     /// rounded to the hundredth there; the reply adds no rounding).
     pub layout: DrawingLayout,
+    /// The page cells of the page setup and the units on and off them, from the laid-out ink;
+    /// null without a page setup.
+    pub pages: Option<ScenePages>,
     /// The codes of this document's SVG losses that the layout does not draw either, in the loss
-    /// table's order. Information only: nothing needs consent.
+    /// table's order. Information only: nothing needs consent. The page grid is in `pages`, so
+    /// `page_setup` is never listed here.
     pub not_laid_out: Vec<String>,
 }
 
@@ -64,8 +69,12 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         };
         let view = &snapshot.document;
         let (layout, view_box) = svg::layout_and_view_box(view);
+        let pages = svg::page_units(view, &layout);
+        // The page grid is laid out in `pages`, so it is not listed here. The SVG and PNG exports
+        // draw no pages and still report it.
         let not_laid_out: Vec<String> = svg::layout_gaps(view)
             .into_iter()
+            .filter(|loss| loss.feature != "page_setup")
             .map(|loss| loss.feature)
             .collect();
         let revision = view.revision;
@@ -78,6 +87,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 revision,
             },
             layout,
+            pages,
             not_laid_out,
         };
         let mut response = known.reply(

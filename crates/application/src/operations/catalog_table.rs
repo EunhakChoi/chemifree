@@ -486,6 +486,34 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
             ),
             &[],
         ),
+        Op::DocumentPageMovePlan => (
+            runs(
+                id,
+                "Read-only page swap preview at an exact revision: every member unit of cell from moves by the cell offset and every member of cell to by its inverse, through ordinary move commands. Units and cells are render.scene's pages (laid-out ink). Returns the source snapshot, the candidate, from, to and the delta; refuses without a page setup, an index outside the grid, from equal to to, a crossing unit in either cell, or a moved coordinate beyond the document limit.",
+            ),
+            &[],
+        ),
+        Op::DocumentPageMove => (
+            runs(
+                id,
+                "Atomically swaps the member units of two page cells in one undoable transaction; an empty cell makes a one-way move. Same refusals as the plan.",
+            ),
+            &[],
+        ),
+        Op::DocumentPageDuplicatePlan => (
+            runs(
+                id,
+                "Read-only preview of copying every member unit of a page cell into an empty different cell, offset by the cell delta: chemistry as new atoms and bonds through the graph clipboard paste path, graphics and groups through the scene clipboard paste path, inheriting their refusals (images, captions, abbreviation displays, more than one instance). A crossing unit in the source refuses.",
+            ),
+            &[],
+        ),
+        Op::DocumentPageDuplicate => (
+            runs(
+                id,
+                "Atomically copies a page cell's member units into an empty cell in one undoable transaction and selects the copies. Same refusals as the plan.",
+            ),
+            &[],
+        ),
         Op::DocumentTransaction => (
             runs(
                 id,
@@ -602,7 +630,7 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
         Op::RenderScene => (
             runs(
                 id,
-                "Read-only layout of a whole document as data, from its current working copy (unsaved edits included): the layout the SVG export draws, in pt exactly as the SVG export lays it out (bond stroke ends and view box edges are rounded to the hundredth there; the reply adds no rounding), with its view box. It holds atom points, bond strokes, label boxes and runs, radical dots and label marks (the ? of an unknown radical and attachment points), and the paint list of instances, graphics, image rectangles and captions in the drawn character set. Abbreviation and fragment displays and label typography (bold, italic, underline, outline, shadow) are not laid out; label and caption text is measured from a fixed advance table, not from a font. not_laid_out lists the codes of what the layout leaves out, for information; nothing is painted and no image bytes are returned.",
+                "Read-only layout of a whole document as data, from its current working copy (unsaved edits included): the layout the SVG export draws, in pt exactly as the SVG export lays it out (bond stroke ends and view box edges are rounded to the hundredth there; the reply adds no rounding), with its view box. It holds atom points, bond strokes, label boxes and runs, radical dots and label marks (the ? of an unknown radical and attachment points), and the paint list of instances, graphics, image rectangles and captions in the drawn character set. Abbreviation and fragment displays and label typography (bold, italic, underline, outline, shadow) are not laid out; label and caption text is measured from a fixed advance table, not from a font. not_laid_out lists the codes of what the layout leaves out, for information; nothing is painted and no image bytes are returned. With a page setup, pages lists each page cell's rectangle and printable rectangle with the units on it (connected components of an instance, or outermost graphics, images, captions and groups) by laid-out ink, separating members from crossing units, and the units off the grid; it is null without a page setup, and page_setup is no longer listed in not_laid_out.",
             ),
             &[],
         ),

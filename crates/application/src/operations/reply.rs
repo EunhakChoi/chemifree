@@ -13,6 +13,7 @@ use super::interchange::{
     InterchangeExportResult, InterchangeMapping, InterchangePreviewResult, InterchangeReadResult,
 };
 use super::layout::LayoutResult;
+use super::page::PageEditResult;
 use super::png::PngExportResult;
 use super::render_scene::RenderSceneResult;
 use super::scene_clipboard::{ClipboardSceneCopyResult, ClipboardScenePasteResult};
@@ -174,6 +175,9 @@ pub enum OperationResult {
     TemplateInspection(Box<TemplateInspection>),
     TemplateAttachment(Box<TemplateAttachment>),
     TemplateReplacement(Box<TemplateReplacement>),
+    /// `document.page_move_plan`, `document.page_move`, `document.page_duplicate_plan` and
+    /// `document.page_duplicate`.
+    PageEdit(Box<PageEditResult>),
     ClipboardSceneCopy(Box<ClipboardSceneCopyResult>),
     ClipboardScenePaste(Box<ClipboardScenePasteResult>),
     /// `document.close`.

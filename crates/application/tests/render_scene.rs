@@ -193,12 +193,13 @@ fn without_roots(document: &Value) -> Value {
 }
 
 /// Checks that every number under `value` is finite. A non-finite float serializes as `null`, so a
-/// `null` is allowed only directly under an `outline` key, the one optional number of a layout.
+/// `null` is allowed only directly under an `outline` key, the one optional number of a layout,
+/// and as the reply's `pages`, which is `null` without a page setup (P40 S2).
 fn check_finite(value: &Value, pointer: &str) -> Result<(), String> {
     match value {
         Value::Number(number) if number.as_f64().is_some_and(f64::is_finite) => Ok(()),
         Value::Number(number) => Err(format!("{pointer} holds {number}, which is not finite")),
-        Value::Null if pointer.ends_with("/outline") => Ok(()),
+        Value::Null if pointer.ends_with("/outline") || pointer == "/result/pages" => Ok(()),
         Value::Null => Err(format!(
             "{pointer} is null, where a non-finite number would be"
         )),
@@ -250,7 +251,7 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
 
         let reply = scene(&application, "scene", &id);
         assert_eq!(reply["outcome"], "ok", "{name}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-scene-4", "{name}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-scene-5", "{name}: {reply}");
         assert_eq!(reply["model_id"], SCENE_MODEL, "{name}: {reply}");
         assert_eq!(reply["document_revision"], revision, "{name}: {reply}");
         assert_eq!(reply["loss_report"], json!([]), "{name}: {reply}");
@@ -272,10 +273,16 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
                 "layout",
                 "model",
                 "not_laid_out",
+                "pages",
                 "snapshot",
                 "view_box"
             ],
             "{name}: the result has exactly these keys"
+        );
+        assert_eq!(
+            result["pages"],
+            Value::Null,
+            "{name}: no page setup, no pages"
         );
         assert_eq!(result["model"], SCENE_MODEL, "{name}");
         assert_eq!(result["font_table"], ADVANCE_TABLE_ID, "{name}");
@@ -499,7 +506,7 @@ fn the_svg_and_scene_model_ids_are_pinned() {
         "the SVG markup version changes with its goldens"
     );
     assert_eq!(
-        SCENE_MODEL, "chemifree-scene-4",
+        SCENE_MODEL, "chemifree-scene-5",
         "the scene layout has a version of its own"
     );
     assert_ne!(

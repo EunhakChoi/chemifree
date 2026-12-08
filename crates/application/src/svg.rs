@@ -24,6 +24,7 @@ mod font;
 mod geometry;
 mod label;
 mod losses;
+mod pages;
 mod scene;
 mod text_runs;
 mod writer;
@@ -39,6 +40,8 @@ pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
 pub use label::{AtomLabel, ChunkAnchor, LabelDot, LabelMark, LabelRun, MarkRole};
 pub(crate) use losses::{id_list, layout_gaps, svg_losses};
+pub use pages::{PageCell, PageRect, PageUnit, ScenePages};
+pub(crate) use pages::{page_delta, page_units};
 pub use scene::{GraphicMark, ObjectLayout};
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
@@ -48,7 +51,7 @@ pub const SVG_MODEL: &str = "chemifree-svg-6";
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-4";
+pub const SCENE_MODEL: &str = "chemifree-scene-5";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -385,14 +388,36 @@ pub(crate) fn write_document(
     writer::document(view, layout, view_box)
 }
 
+/// How far a bond's ink reaches past an atom's point, in pt, under `view`'s line width.
+fn bond_reach(view: &DocumentView) -> f64 {
+    let line_width = view.settings.line_width_pt;
+    geometry::stroke_reach(line_width, geometry::bond_spacing(line_width))
+}
+
+/// The ink box `(left, top, right, bottom)` of atom `id` as `instance` draws it: its point grown by
+/// `reach`, joined with its label box grown by `LABEL_MARGIN` when it is labelled. `None` when
+/// `instance` does not draw the atom (the hidden terminal of a drawn Et display).
+fn atom_ink(instance: &InstanceLayout, id: &str, reach: f64) -> Option<(f64, f64, f64, f64)> {
+    let at = *instance.atoms.get(id)?;
+    let (mut left, mut top, mut right, mut bottom) =
+        (at.x - reach, at.y - reach, at.x + reach, at.y + reach);
+    if let Some(label) = instance.labels.get(id) {
+        let bounds = geometry::placed(label.bounds, at);
+        left = left.min(bounds.x - LABEL_MARGIN);
+        top = top.min(bounds.y - LABEL_MARGIN);
+        right = right.max(bounds.x + bounds.width + LABEL_MARGIN);
+        bottom = bottom.max(bounds.y + bounds.height + LABEL_MARGIN);
+    }
+    Some((left, top, right, bottom))
+}
+
 /// The view box of a drawing (`viewBox`): the union of every drawn atom's point grown by the reach
 /// of a bond's ink, of every label box grown by `LABEL_MARGIN`, of every graphic's ink and every
 /// image's rectangle, each as the writer rounds it, and of every caption's reserved box. Each edge
 /// is moved outward to the hundredth. A drawing with no atom, graphic, image or caption has the
 /// empty box at the origin.
 fn view_box_of(view: &DocumentView, layout: &DrawingLayout) -> ViewBox {
-    let line_width = view.settings.line_width_pt;
-    let reach = geometry::stroke_reach(line_width, geometry::bond_spacing(line_width));
+    let reach = bond_reach(view);
     let mut edges: Option<(f64, f64, f64, f64)> = None;
     let mut include = |left: f64, top: f64, right: f64, bottom: f64| {
         edges = Some(match edges {
@@ -401,20 +426,10 @@ fn view_box_of(view: &DocumentView, layout: &DrawingLayout) -> ViewBox {
         });
     };
     for instance in &layout.instances {
-        for at in instance.atoms.values() {
-            include(at.x - reach, at.y - reach, at.x + reach, at.y + reach);
-        }
-        for (id, label) in &instance.labels {
-            let Some(at) = instance.atoms.get(id) else {
-                continue;
-            };
-            let bounds = geometry::placed(label.bounds, *at);
-            include(
-                bounds.x - LABEL_MARGIN,
-                bounds.y - LABEL_MARGIN,
-                bounds.x + bounds.width + LABEL_MARGIN,
-                bounds.y + bounds.height + LABEL_MARGIN,
-            );
+        for id in instance.atoms.keys() {
+            if let Some((left, top, right, bottom)) = atom_ink(instance, id, reach) {
+                include(left, top, right, bottom);
+            }
         }
     }
     for object in &layout.objects {
