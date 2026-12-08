@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { DocumentEditor } from '@/hooks/use-document-editor'
 import { afterDownloadFailure, afterExportFailure, type ExportStep, MAX_CONSENT_RESTARTS } from '@/lib/ct-conversion'
-import { ApiError, ConsentRequired, sameConversionSnapshot, type CtLoss, type DocumentView } from '@/lib/document-contract'
+import { ApiError, ConsentRequired, sameConversionSnapshot, type CtLoss, type DocumentView, type ExportRegion } from '@/lib/document-contract'
+import { DRAWING_REGION } from '@/lib/export-region'
 
 /** What a download did: saved the file, restarted the consent preview after a changed recheck, or failed. */
 export type DownloadOutcome = 'saved' | 'restarted' | 'failed'
@@ -26,6 +27,8 @@ export interface PreparedExport<K extends string, R extends ConsentedExportResul
   result: R
   url: string
   accepted?: string
+  /** The region the export was requested with, frozen when its preview started. */
+  region: ExportRegion
 }
 
 /** Losses that need consent, with the digest that accepts them. */
@@ -37,6 +40,8 @@ interface ExportOffer<K extends string> extends ExportStamp {
   losses: CtLoss[]
   /** True when the losses differ from the ones the person accepted before. */
   changed: boolean
+  /** The region of the request that offered these losses; accepting them requests it again. */
+  region: ExportRegion
 }
 
 /** Losses that need consent when the reply carries no digest to accept them with. */
@@ -50,12 +55,20 @@ interface ConsentedExportOptions<K extends string, R extends ConsentedExportResu
   document: DocumentView
   /** Supplies the service generation and the check that the drawing is still the one shown. */
   editor: Pick<DocumentEditor, 'busy' | 'isCurrentConversion' | 'serviceGeneration'>
-  /** One export request for `kind`. `accepted` is the digest of losses the person accepted. */
-  run: (id: string, kind: K, accepted?: string) => Promise<R>
+  /**
+   * One export request for `kind`. `accepted` is the digest of losses the person accepted.
+   * `region` is the region frozen at the preview.
+   */
+  run: (id: string, kind: K, accepted: string | undefined, region: ExportRegion) => Promise<R>
   /** The bytes that a download saves for a result. */
   blob: (result: R, kind: K) => Blob
   /** The file name that a download saves as. */
   fileName: (kind: K) => string
+  /**
+   * Reads the region of a new preview when it starts (P40 S5), so a later selection change does not alter it.
+   * Absent means the whole drawing.
+   */
+  region?: () => ExportRegion
 }
 
 interface ConsentedExport<K extends string, R extends ConsentedExportResult> {
@@ -78,10 +91,12 @@ interface ConsentedExport<K extends string, R extends ConsentedExportResult> {
   /**
    * Asks the service for `kind`, then prepares the result or offers the losses that need accepting.
    * `acceptedStart` is a digest the person accepted before; `changedStart` marks that the losses changed since.
+   * `regionStart` is the region of an offer being accepted or of a prepared export being rechecked; absent reads
+   * `options.region`.
    * Resolves to the prepared export, or null when none was prepared: an offer, a refusal, a changed drawing or
    * service, or a later request that took over.
    */
-  preview: (kind: K, acceptedStart?: string, changedStart?: boolean) => Promise<PreparedExport<K, R> | null>
+  preview: (kind: K, acceptedStart?: string, changedStart?: boolean, regionStart?: ExportRegion) => Promise<PreparedExport<K, R> | null>
   /**
    * Re-checks a prepared export at the click, then saves it. Resolves `saved` when the file was saved, `restarted`
    * when the recheck restarted the consent preview, else `failed`.
@@ -106,7 +121,7 @@ interface ConsentedExport<K extends string, R extends ConsentedExportResult> {
 export function useConsentedExport<K extends string, R extends ConsentedExportResult>(
   options: ConsentedExportOptions<K, R>,
 ): ConsentedExport<K, R> {
-  const { document, editor, run, blob, fileName } = options
+  const { document, editor, run, blob, fileName, region: regionOf } = options
   const [exported, setExported] = useState<PreparedExport<K, R> | null>(null)
   const [offer, setOffer] = useState<ExportOffer<K> | null>(null)
   const [unacceptable, setUnacceptable] = useState<UnacceptableExport | null>(null)
@@ -136,9 +151,10 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
     setUnacceptable(null)
   }
 
-  const preview = async (kind: K, acceptedStart?: string, changedStart = false): Promise<PreparedExport<K, R> | null> => {
+  const preview = async (kind: K, acceptedStart?: string, changedStart = false, regionStart?: ExportRegion): Promise<PreparedExport<K, R> | null> => {
     const snapshot = document
     const generation = editor.serviceGeneration
+    const region = regionStart ?? regionOf?.() ?? DRAWING_REGION
     if (!editor.isCurrentConversion(snapshot, generation)) {
       setError('The drawing or service changed. Reload and preview the export again.')
       return null
@@ -159,13 +175,13 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
           return null
         }
         try {
-          const result = await run(snapshot.id, kind, accepted)
+          const result = await run(snapshot.id, kind, accepted, region)
           if (!currentRequest()) return null
           if (!editor.isCurrentConversion(snapshot, generation) || !sameConversionSnapshot(snapshot, result.snapshot)) {
             throw new Error('The drawing or service changed. Preview the export again.')
           }
           const url = URL.createObjectURL(blob(result, kind))
-          const prepared: PreparedExport<K, R> = { kind, snapshot: result.snapshot, generation, result, url, accepted }
+          const prepared: PreparedExport<K, R> = { kind, snapshot: result.snapshot, generation, result, url, accepted, region }
           setExported(prepared)
           return prepared
         } catch (cause: unknown) {
@@ -178,7 +194,7 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
             ? afterExportFailure(cause.code, cause instanceof ConsentRequired ? cause.digest : undefined, accepted)
             : { kind: 'error' }
           if (step.kind === 'offer' && cause instanceof ConsentRequired) {
-            setOffer({ kind, snapshot, generation, digest: step.digest, features: cause.features, losses: cause.losses, changed: changed || step.changed })
+            setOffer({ kind, snapshot, generation, digest: step.digest, features: cause.features, losses: cause.losses, changed: changed || step.changed, region })
             return null
           }
           if (step.kind === 'ask-again' && restarts < MAX_CONSENT_RESTARTS) {
@@ -211,8 +227,8 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
     clearMessages()
     try {
       // Recheck at the click: an idle page may not yet know that the service restarted. The same
-      // kind is requested again, so the format of the fresh result cannot differ from the prepared one.
-      const fresh = await run(item.snapshot.id, item.kind, item.accepted)
+      // kind and region are requested again, so the fresh result cannot differ in format or extent.
+      const fresh = await run(item.snapshot.id, item.kind, item.accepted, item.region)
       if (!alive.current || request.current !== sequence) return 'failed'
       if (!editor.isCurrentConversion(item.snapshot, item.generation) ||
           !sameConversionSnapshot(item.snapshot, fresh.snapshot) ||
@@ -232,7 +248,7 @@ export function useConsentedExport<K extends string, R extends ConsentedExportRe
         setError('The drawing or service changed. Preview the export again.')
       } else if (cause instanceof ApiError && afterDownloadFailure(cause.code, item.accepted) === 'restart') {
         setExported(null)
-        await preview(item.kind, undefined, item.accepted !== undefined)
+        await preview(item.kind, undefined, item.accepted !== undefined, item.region)
         return 'restarted'
       } else {
         setExported(null)

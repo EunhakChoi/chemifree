@@ -150,6 +150,8 @@ jobs:
         run: npm run test:browser:png-export
       - name: PDF document export panel, consent and Print (PDF)
         run: npm run test:browser:pdf-export
+      - name: Export region select, frozen selection and Print (PDF) region
+        run: npm run test:browser:export-region
       - name: Independent ring insertion and uncertain outcome recovery
         run: npm run test:browser:ring
       - name: Attached carbon rings and ordinary stereo clearing

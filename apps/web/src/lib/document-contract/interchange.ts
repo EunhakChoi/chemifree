@@ -1,5 +1,5 @@
 import { ctRefusalSentence, type CtDirection } from '@/lib/ct-conversion'
-import type { DocumentView } from '@/lib/document-contract/model'
+import type { DocumentView, SelectionView } from '@/lib/document-contract/model'
 import { isCount, isFiniteNumber, isRecord } from '@/lib/document-contract/guards'
 import { ApiError } from '@/lib/document-contract/responses'
 import { sameJson } from '@/lib/document-contract/inspection'
@@ -37,6 +37,16 @@ export interface SvgViewBox {
   width: number
   height: number
 }
+
+/**
+ * The part of the drawing an SVG, PNG or PDF export draws (P40 S5): the whole drawing (the default, sent as no region),
+ * the page cell at a 0-based row-major index, or the whole items a selection touches. The selection is sent explicitly;
+ * the service never reads the snapshot's stored selection.
+ */
+export type ExportRegion =
+  | { kind: 'drawing' }
+  | { kind: 'page'; index: number }
+  | { kind: 'selection'; selection: SelectionView }
 
 /** An SVG picture bound to the exact snapshot the service wrote. It is a picture, not an interchange file. */
 export interface SvgExport {
@@ -389,19 +399,21 @@ export function isPdfContent(value: unknown): value is string {
 }
 
 /**
- * A fresh copy of the page list of a PDF reply, or undefined. The list must not be empty, each page's `index` must be its
- * position (0, 1, 2, ...), and each width and height a finite number above 0. Unknown page fields are not copied.
+ * A fresh copy of the page list of a PDF reply, or undefined. Each width and height must be a finite number above 0. Without
+ * `onePage` the list must not be empty and each page's `index` must be its position (0, 1, 2, ...); with `onePage`, the
+ * PDF of a page or selection region, the list must hold one page whose `index` is `onePage`. Unknown page fields are not copied.
  */
-export function pdfPageSizes(value: unknown): PdfPageSize[] | undefined {
-  if (!Array.isArray(value) || value.length === 0) return undefined
+export function pdfPageSizes(value: unknown, onePage?: number): PdfPageSize[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || (onePage !== undefined && value.length !== 1)) return undefined
   const pages: PdfPageSize[] = []
   for (const [position, page] of value.entries()) {
     if (!isRecord(page)) return undefined
-    const { index, width_pt, height_pt } = page
-    if (index !== position || !isFiniteNumber(width_pt) || !isFiniteNumber(height_pt) || width_pt <= 0 || height_pt <= 0) {
+    const { width_pt, height_pt } = page
+    const index = onePage ?? position
+    if (page.index !== index || !isFiniteNumber(width_pt) || !isFiniteNumber(height_pt) || width_pt <= 0 || height_pt <= 0) {
       return undefined
     }
-    pages.push({ index: position, width_pt, height_pt })
+    pages.push({ index, width_pt, height_pt })
   }
   return pages
 }

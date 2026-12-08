@@ -43,7 +43,7 @@ const NO_INVALID: ReadonlySet<InvalidField> = new Set()
 /**
  * The Pages switch and the setup of an open drawing: equal page cells laid over the one canvas. Each change is one
  * `set_page_setup` edit built from the latest document. `children` (the page list) shows while a setup exists. Print
- * (PDF), shown with or without a setup, downloads the drawing as a PDF through the Export card (`onPrint`).
+ * (PDF), shown with or without a setup, downloads the Export card's region as a PDF through the Export card (`onPrint`).
  */
 export function PageSetupCard({ document, editor, children, onPrint }: { document: DocumentView; editor: DocumentEditor; children?: ReactNode; onPrint?: () => void }) {
   const titleId = useId()
@@ -131,7 +131,7 @@ export function PageSetupCard({ document, editor, children, onPrint }: { documen
       {onPrint && (
         <div className="flex flex-col gap-1">
           <Button size="sm" variant="outline" className="self-start" disabled={editor.busy || turningOn} onClick={() => onPrint()}>Print (PDF)</Button>
-          <p className="text-muted-foreground" data-testid="page-print-note">Print (PDF) downloads this drawing as chemifree.pdf through the Export card's PDF document format: one page per page, or one page without pages. Losses that need consent are offered in the Export card first. Nothing is sent to a printer.</p>
+          <p className="text-muted-foreground" data-testid="page-print-note">Print (PDF) downloads this drawing as chemifree.pdf through the Export card's PDF document format and the region chosen there: with Whole drawing, one page per page, or one page without pages; with a page or Selection, one page of that region. Losses that need consent are offered in the Export card first. Nothing is sent to a printer.</p>
         </div>
       )}
       {setup !== null && (

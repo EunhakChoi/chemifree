@@ -25,6 +25,7 @@ mod geometry;
 mod label;
 mod losses;
 mod pages;
+mod region;
 mod scene;
 mod text_runs;
 mod writer;
@@ -42,6 +43,7 @@ pub use label::{AtomLabel, ChunkAnchor, LabelDot, LabelMark, LabelRun, MarkRole}
 pub(crate) use losses::{id_list, layout_gaps, svg_losses};
 pub use pages::{PageCell, PageRect, PageUnit, ScenePages};
 pub(crate) use pages::{page_delta, page_units};
+pub(crate) use region::{DrawnRegion, RegionRefusal, RegionRequest, drawn_region};
 pub use scene::{GraphicMark, ObjectLayout};
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 

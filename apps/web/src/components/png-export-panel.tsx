@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { type PreparedExport, useConsentedExport } from '@/hooks/use-consented-export'
 import type { DocumentEditor } from '@/hooks/use-document-editor'
-import type { DocumentView, PngBackground, PngExport, PngExportSettings } from '@/lib/document-contract'
+import type { DocumentView, ExportRegion, PngBackground, PngExport, PngExportSettings } from '@/lib/document-contract'
 import { exportFileName } from '@/lib/export-formats'
 import { DEFAULT_PNG_DPI, MAX_PNG_DPI, MIN_PNG_DPI, PNG_BACKGROUNDS, parsePngBackground, parsePngDpi, pngBlob } from '@/lib/png-export'
 
@@ -21,11 +21,12 @@ interface ClipboardWrite {
 }
 
 /**
- * The PNG picture format of the Export card: the whole drawing as one PNG picture at a chosen dpi and
- * background, under the shared export loss consent. The settings are kept only in this component's state;
- * changing either one drops a prepared picture and any loss offer.
+ * The PNG picture format of the Export card: the region chosen in the Export card as one PNG picture at a
+ * chosen dpi and background, under the shared export loss consent. The settings are kept only in this
+ * component's state; changing either one drops a prepared picture and any loss offer. The region is read
+ * when a new preview starts; accepting an offer keeps the region it was offered with.
  */
-export function PngExportFlow({ document, editor }: { document: DocumentView; editor: DocumentEditor }) {
+export function PngExportFlow({ document, editor, region }: { document: DocumentView; editor: DocumentEditor; region?: () => ExportRegion }) {
   const [dpiText, setDpiText] = useState(String(DEFAULT_PNG_DPI))
   const [background, setBackground] = useState<PngBackground>('transparent')
   const id = useId()
@@ -38,7 +39,7 @@ export function PngExportFlow({ document, editor }: { document: DocumentView; ed
   }
 
   return <div className="flex min-w-0 flex-col gap-3" data-testid="export-flow" data-format="png">
-    <p className="leading-relaxed text-muted-foreground" data-testid="png-export-note">Writes the whole drawing as one PNG picture: the service draws this drawing's SVG picture and rasterizes it with fonts bundled in the service, never the viewer's or system fonts. The PNG reports every loss of the SVG picture of the same drawing and two raster losses: a font face the bundle lacks is substituted, and a character no bundled face has is dropped and must be accepted first. It is a picture, not an interchange file, and cannot be imported back. The picture and its copy are always the whole drawing: cropping and exporting only the selection are not available.</p>
+    <p className="leading-relaxed text-muted-foreground" data-testid="png-export-note">Writes the region chosen above as one PNG picture: the service draws the SVG picture of that region and rasterizes it with fonts bundled in the service, never the viewer's or system fonts. The PNG reports every loss of that SVG picture and two raster losses: a font face the bundle lacks is substituted, and a character no bundled face has is dropped and must be accepted first. It is a picture, not an interchange file, and cannot be imported back. The picture and its copy cover the region chosen above: with Whole drawing they are always the whole drawing, with a page exactly that page cell, and with Selection the whole items the selection touches, as selected when you press Preview.</p>
     <Field>
       <FieldLabel htmlFor={`${id}-dpi`}>Resolution (dpi)</FieldLabel>
       <Input id={`${id}-dpi`} type="number" min={MIN_PNG_DPI} max={MAX_PNG_DPI} step="any" inputMode="decimal" value={dpiText} disabled={editor.busy} aria-invalid={dpi === null} aria-describedby={`${id}-dpi-help`} onChange={(event) => setDpiText(event.target.value)} />
@@ -51,7 +52,7 @@ export function PngExportFlow({ document, editor }: { document: DocumentView; ed
       </select>
     </Field>
     {/* A new key remounts the picture flow, so a changed setting drops the prepared picture, any offer and late replies. */}
-    <PngPictureFlow key={settings === null ? 'invalid' : `${settings.dpi}:${settings.background}`} document={document} editor={editor} settings={settings} />
+    <PngPictureFlow key={settings === null ? 'invalid' : `${settings.dpi}:${settings.background}`} document={document} editor={editor} settings={settings} region={region} />
   </div>
 }
 
@@ -59,7 +60,7 @@ export function PngExportFlow({ document, editor }: { document: DocumentView; ed
  * The preview, consent and copy of one dpi and background. The parent mounts it with a key made from its
  * settings, so every change starts from an empty state.
  */
-function PngPictureFlow({ document, editor, settings }: { document: DocumentView; editor: DocumentEditor; settings: PngExportSettings | null }) {
+function PngPictureFlow({ document, editor, settings, region }: { document: DocumentView; editor: DocumentEditor; settings: PngExportSettings | null; region?: () => ExportRegion }) {
   const {
     exported,
     current: currentExport,
@@ -76,20 +77,21 @@ function PngPictureFlow({ document, editor, settings }: { document: DocumentView
   } = useConsentedExport<'png', PngExport>({
     document,
     editor,
-    run: (id, _kind, accepted) => settings === null
+    run: (id, _kind, accepted, chosen) => settings === null
       ? Promise.reject(new Error('Enter a resolution from 72 to 600 dpi.'))
-      : editor.exportPng(id, settings, accepted),
+      : editor.exportPng(id, settings, accepted, chosen),
     blob: (result) => pngBlob(result.content),
     fileName: () => exportFileName('png'),
+    region,
   })
   const [clipboardWrite, setClipboardWrite] = useState<ClipboardWrite | null>(null)
   const currentWrite = clipboardWrite?.item === currentExport ? clipboardWrite : null
   const busy = exportBusy || currentWrite?.status === 'pending'
 
-  function previewPng(acceptedStart?: string, changedStart?: boolean) {
+  function previewPng(acceptedStart?: string, changedStart?: boolean, regionStart?: ExportRegion) {
     // The copy status belongs to the prepared picture that this preview replaces.
     setClipboardWrite(null)
-    return preview('png', acceptedStart, changedStart)
+    return preview('png', acceptedStart, changedStart, regionStart)
   }
 
   async function copyPng(item: PreparedPng) {
@@ -129,7 +131,7 @@ function PngPictureFlow({ document, editor, settings }: { document: DocumentView
       {currentOffer.changed && <p>The losses changed since you accepted them. Review them again.</p>}
       <p>Writing this PNG needs these losses accepted: {currentOffer.features.join(', ')}.</p>
       <LossList losses={currentOffer.losses} />
-      <Button size="sm" disabled={busy} onClick={() => void previewPng(currentOffer.digest, currentOffer.changed)}>
+      <Button size="sm" disabled={busy} onClick={() => void previewPng(currentOffer.digest, currentOffer.changed, currentOffer.region)}>
         Accept these losses and preview PNG
       </Button>
     </div>}

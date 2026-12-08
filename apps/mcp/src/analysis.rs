@@ -276,6 +276,10 @@ pub struct DocumentExportArgs {
     pub dpi: Option<f64>,
     /// The background of a `png` export: `transparent` (the default) or `white`. Other formats refuse this field.
     pub background: Option<String>,
+    /// The region of an `svg`, `png` or `pdf` export: `{"kind": "drawing"}` (the default), `{"kind": "page", "index":
+    /// N}` with N the 0-based row-major page cell, or `{"kind": "selection", "selection": {"objects": [...], "atoms":
+    /// [...], "bonds": [...]}}`, as docs/CONTRACT.md describes it. It is sent as given; other formats refuse it.
+    pub region: Option<Map<String, Value>>,
     /// The time limit of a `smiles` export in milliseconds: an integer, where 0 is always exceeded and returns a
     /// `time_limit` error. Omitted, the server's default of 5000 applies; above the server's maximum of 8000 the
     /// call is refused. Other formats refuse this field.
@@ -435,6 +439,7 @@ fn export_call(args: DocumentExportArgs) -> OperationCall {
             ("accepted_losses", args.accepted_losses.map(Value::from)),
             ("dpi", args.dpi.map(Value::from)),
             ("background", args.background.map(Value::from)),
+            ("region", args.region.map(Value::Object)),
             ("time_limit_ms", args.time_limit_ms.map(Value::from)),
         ]),
         request_id: args.request_id,

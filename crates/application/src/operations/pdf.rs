@@ -1,9 +1,8 @@
-//! The PDF export (P40 S4a) as `document.export` with `format: "pdf"`: the SVG drawing of the same
-//! snapshot written by the connected PDF writer (`crate::pdf`), with one page per page cell of the
-//! page setup, or one page sized to the drawing without one. Export only; it changes neither the
-//! document nor its history.
-
-use std::collections::BTreeSet;
+//! The PDF export (P40 S4a, region P40 S5) as `document.export` with `format: "pdf"`: the SVG
+//! drawing of the same snapshot, written by the connected PDF writer (`crate::pdf`), with one page
+//! per page cell of the page setup, or one page sized to the drawing without one. A page or
+//! selection `region` is one page of its rectangle. Export only; it changes neither the document
+//! nor its history.
 
 use serde::Serialize;
 use serde_json::Map;
@@ -11,22 +10,26 @@ use serde_json::Map;
 use super::interchange::export_consent_refusal;
 use super::png::{reply_size, reply_too_large};
 use super::png_losses::raster_losses;
+use super::region::{ExportRegion, region_losses, resolve_region, unit_list, units_path};
 use super::{
     Diagnostic, DocumentResult, Known, Loss, LossConsent, LossDisposition, OperationResponse,
     OperationResult, Outcome, SemanticImpact, converted, diagnostic, failure,
 };
 use crate::pdf::{MAX_PAGE_SIDE_PT, PDF_MODEL, PdfError, PdfPage, PdfRequest};
 use crate::raster::MAX_REPLY_BYTES;
-use crate::svg::{self, PageUnit, ScenePages, ViewBox, drawn_text, id_list};
+use crate::svg::{self, DrawnRegion, ScenePages, ViewBox, drawn_text};
 use crate::{Application, CapabilityCatalog, DocumentRepository, transport_base64};
 
 /// The `document.export` parameters for `format: "pdf"`. The pages come from the document's page
-/// setup, so the export takes no option of its own.
+/// setup, or are the one page of `region`.
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct PdfExportParameters {
     format: String,
     document_id: String,
+    /// The part of the drawing to write. Absent means the whole drawing.
+    #[serde(default)]
+    region: Option<ExportRegion>,
     /// The `loss_digest` of the refusal that showed what the PDF does not draw.
     #[serde(default)]
     accepted_losses: Option<String>,
@@ -35,8 +38,8 @@ pub(super) struct PdfExportParameters {
 /// The size of one page of a PDF export, in pt.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PdfPageSize {
-    /// The row-major index of the page cell that the page is, or 0 for the one page of a drawing
-    /// without a page setup.
+    /// The row-major index of the page cell that the page is, also for a page region, or 0 for the
+    /// one page of a drawing without a page setup or of a selection region.
     pub index: usize,
     /// The width of the page, in pt.
     pub width_pt: f64,
@@ -44,9 +47,10 @@ pub struct PdfPageSize {
     pub height_pt: f64,
 }
 
-/// A PDF of the document's drawing, with the working copy it was drawn from. Its losses are those
-/// of the SVG drawing, except the page setup, which the pages lay out, plus the page losses and the
-/// raster losses of the bundled fonts.
+/// A PDF of the document's drawing, or of one page of a region, with the working copy it was drawn
+/// from. Its losses are those of the SVG drawing, except the page setup, which the pages lay out,
+/// plus the page losses (or, for a region, its crossing loss) and the raster losses of the bundled
+/// fonts.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PdfExportResult {
     /// The PDF file in canonical base64.
@@ -57,6 +61,9 @@ pub struct PdfExportResult {
     pub page_count: usize,
     /// The size of each page, in page order.
     pub pages: Vec<PdfPageSize>,
+    /// The region the PDF was written for, as the request named it: `{ "kind": "drawing" }` when it
+    /// named none.
+    pub region: ExportRegion,
     /// The bundled fonts that drew the text, as the PDF writer names them.
     pub font_bundle: &'static str,
     /// The working copy the PDF was drawn from.
@@ -65,9 +72,9 @@ pub struct PdfExportResult {
 
 impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
     /// Writes the PDF from the document view taken under the session lock, so the lock is not held
-    /// while the PDF is written. A drawing that no page can hold is refused before any page is
-    /// written. The reply is checked against the reply limit as a whole, with its snapshot and
-    /// losses, and the losses are checked for consent against the PDF bytes before the reply is
+    /// while the PDF is written. A drawing or region that no page can hold is refused before any
+    /// page is written. The reply is checked against the reply limit as a whole, with its snapshot
+    /// and losses, and the losses are checked for consent against the PDF bytes before the reply is
     /// returned.
     pub(super) fn pdf_export(&self, known: &Known, p: PdfExportParameters) -> OperationResponse {
         debug_assert_eq!(p.format, "pdf", "the dispatcher routes only PDF here");
@@ -89,22 +96,49 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 );
             }
         };
-        // The layout is taken once: the SVG text, the pages and the drawn text all come from it.
+        let region = p.region.unwrap_or_default();
+        // The layout is taken once: the region, the SVG text, the pages and the drawn text all come
+        // from it.
         let (layout, view_box) = svg::layout_and_view_box(&snapshot.document);
-        let scene_pages = svg::page_units(&snapshot.document, &layout);
-        let pages = match pdf_pages(scene_pages.as_ref(), view_box) {
-            Ok(pages) => pages,
+        let drawn = match resolve_region(&region, &snapshot.document, &layout) {
+            Ok(drawn) => drawn,
             Err(refusal) => return known.invalid(refusal),
         };
-        let sizes = page_sizes(&pages);
+        let (pages, sizes, mut losses) = match drawn.as_ref() {
+            None => {
+                let scene_pages = svg::page_units(&snapshot.document, &layout);
+                let pages = match pdf_pages(scene_pages.as_ref(), view_box) {
+                    Ok(pages) => pages,
+                    Err(refusal) => return known.invalid(refusal),
+                };
+                let sizes = page_sizes(&pages);
+                // The page setup is not a loss here: the pages lay it out, so the PDF shows
+                // its cells.
+                let mut losses: Vec<Loss> = svg::svg_losses(&snapshot.document)
+                    .into_iter()
+                    .filter(|loss| loss.feature != "page_setup")
+                    .collect();
+                losses.extend(page_losses(scene_pages.as_ref()));
+                (pages, sizes, losses)
+            }
+            Some(drawn) => {
+                // A page or selection region is one page of the drawing: the cell and off-grid
+                // losses of the pages do not apply to it.
+                let pages = match region_page(drawn) {
+                    Ok(pages) => pages,
+                    Err(refusal) => return known.invalid(refusal),
+                };
+                let sizes = vec![PdfPageSize {
+                    index: drawn.cell.unwrap_or(0),
+                    width_pt: drawn.view_box.width,
+                    height_pt: drawn.view_box.height,
+                }];
+                (pages, sizes, region_losses(&snapshot.document, Some(drawn)))
+            }
+        };
+        // The SVG is always the whole drawing's; each page shows its rectangle (`PdfRequest`).
         let svg_text = svg::write_document(&snapshot.document, &layout, view_box);
         let texts = drawn_text(&snapshot.document, &layout);
-        // The page setup is not a loss here: the pages lay it out, so the PDF shows its cells.
-        let mut losses: Vec<Loss> = svg::svg_losses(&snapshot.document)
-            .into_iter()
-            .filter(|loss| loss.feature != "page_setup")
-            .collect();
-        losses.extend(page_losses(scene_pages.as_ref()));
         losses.extend(raster_losses(&texts, writer.as_ref()));
         let pdf = match writer.write(&PdfRequest {
             svg: &svg_text,
@@ -129,6 +163,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             media_type: "application/pdf",
             page_count,
             pages: sizes,
+            region,
             font_bundle: writer.font_bundle(),
             snapshot: snapshot.into(),
         };
@@ -234,6 +269,23 @@ fn drawing_page(view_box: ViewBox) -> Result<Vec<PdfPage>, Diagnostic> {
     }])
 }
 
+/// The one page of a page or selection region: the region's rectangle of the drawing. A page
+/// cell is within the page side limit that a page setup keeps. A selection region is checked as
+/// a drawing without a page setup is (`drawing_page`), so a side over the longest page a PDF
+/// holds is refused as `pdf_too_large`.
+fn region_page(drawn: &DrawnRegion) -> Result<Vec<PdfPage>, Diagnostic> {
+    if drawn.cell.is_some() {
+        let rect = drawn.view_box;
+        return Ok(vec![PdfPage {
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+        }]);
+    }
+    drawing_page(drawn.view_box)
+}
+
 /// The losses of the page cells, in feature order: `pdf_page_crossing` for the units whose ink
 /// crosses their cell's printable area, which the PDF may cut at the page edge, then `pdf_off_grid`
 /// for the units on no cell, which the PDF does not print. A drawing without a page setup has none.
@@ -271,7 +323,7 @@ fn page_losses(pages: Option<&ScenePages>) -> Vec<Loss> {
     if !pages.off_grid.is_empty() {
         losses.push(Loss {
             feature: "pdf_off_grid".into(),
-            source_path: off_grid_path(&pages.off_grid),
+            source_path: units_path(&pages.off_grid),
             disposition: LossDisposition::Dropped,
             reason: format!(
                 "These units lie on no page cell and are not printed: {}.",
@@ -282,46 +334,6 @@ fn page_losses(pages: Option<&ScenePages>) -> Vec<Loss> {
         });
     }
     losses
-}
-
-/// The units in the order given, as the losses name them: an object by its ID, and an instance
-/// component by its instance's ID and its atoms, such as `i1[a1, a2]`.
-fn unit_list(units: &[PageUnit]) -> String {
-    let shown: Vec<String> = units
-        .iter()
-        .map(|unit| match unit {
-            PageUnit::Object { object } => object.clone(),
-            PageUnit::Instance { instance, atoms } => format!("{instance}[{}]", atoms.join(", ")),
-        })
-        .collect();
-    shown.join(", ")
-}
-
-/// The source path of the units on no cell: the atoms of their instance components, then their
-/// objects, each bracketed in ID order, as the raster losses name theirs.
-fn off_grid_path(units: &[PageUnit]) -> String {
-    let mut atom_ids: BTreeSet<&str> = BTreeSet::new();
-    let mut object_ids: BTreeSet<&str> = BTreeSet::new();
-    for unit in units {
-        match unit {
-            PageUnit::Object { object } => {
-                object_ids.insert(object.as_str());
-            }
-            PageUnit::Instance { atoms, .. } => {
-                atom_ids.extend(atoms.iter().map(String::as_str));
-            }
-        }
-    }
-    let mut parts: Vec<String> = Vec::new();
-    let atoms: Vec<&str> = atom_ids.into_iter().collect();
-    if let Some(list) = id_list(atoms) {
-        parts.push(format!("document.atoms{list}"));
-    }
-    let objects: Vec<&str> = object_ids.into_iter().collect();
-    if let Some(list) = id_list(objects) {
-        parts.push(format!("document.scene.objects{list}"));
-    }
-    parts.join(" / ")
 }
 
 /// The refusal of a PDF writer that could not read the drawing or could not write the PDF.

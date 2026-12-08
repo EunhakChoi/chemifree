@@ -59,6 +59,7 @@
     "test:browser:caption": "node scripts/web-caption-check.mjs",
     "test:browser:png-export": "node scripts/web-png-export-check.mjs",
     "test:browser:pdf-export": "node scripts/web-pdf-export-check.mjs",
+    "test:browser:export-region": "node scripts/web-export-region-check.mjs",
     "test:browser:ring": "node scripts/web-ring-check.mjs",
     "test:browser:attach-ring": "node scripts/web-attach-ring-check.mjs",
     "test:browser:user-template": "node scripts/web-user-template-check.mjs",
