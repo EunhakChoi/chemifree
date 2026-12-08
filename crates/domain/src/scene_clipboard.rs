@@ -255,6 +255,7 @@ impl Fragment {
                             SceneFragmentError::Invalid(EditError::GraphicGeometryInvalid)
                         })?,
                         line_width_pt: graphic.line_width_pt,
+                        arrow: graphic.arrow,
                         parent: None,
                         index: None,
                     }

@@ -5,18 +5,25 @@
 use serde::Serialize;
 
 use super::geometry::{self, Point};
-use crate::{GraphicShapeDto, ImageOrientationView, PositionView};
+use crate::{
+    ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, GraphicShapeDto, ImageOrientationView,
+    PositionView,
+};
 
 /// One primitive of a graphic, in the order it is painted (`SceneGraphic`,
 /// `scene-graphic.tsx`, which paints this layout). A head is filled as well as stroked
-/// (`structure-canvas.tsx:1204`); every other mark is stroked only.
+/// (`structure-canvas.tsx:1204`); an open head and every other mark are stroked only.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum GraphicMark {
     /// A straight segment: a line, or an arrow's shaft from its first point to its tip.
     Line { x1: f64, y1: f64, x2: f64, y2: f64 },
-    /// An arrow's head: the tip, then the two base corners. An arrow with no shaft length has none.
+    /// A filled head: a full head is the tip and its two base corners (right, left); a half head is
+    /// the tip, the base corner on its side and the axis point tip - 6u.
     Head { points: Vec<Point> },
+    /// An unfilled chevron stroked corner-tip-corner: the right base corner, the tip, the left base
+    /// corner.
+    OpenHead { points: Vec<Point> },
     /// An axis-aligned rectangle: its top-left corner and its size.
     Rect {
         x: f64,
@@ -64,13 +71,25 @@ pub enum ObjectLayout {
 const GRAPHIC_ARROW_LENGTH: f64 = 6.0;
 /// Half the width of a graphic arrow's head, in pt (`structure-canvas.tsx:1184`).
 const GRAPHIC_ARROW_HALF_WIDTH: f64 = 3.0;
+/// How far each shaft of an equilibrium arrow lies on either side of the arrow's line, in pt. This
+/// is Chemifree's policy, not a canvas rule, and it is not scaled by the line width.
+const EQUILIBRIUM_OFFSET: f64 = 1.5;
+/// How far each shaft of a retrosynthetic arrow lies on either side of the arrow's line, in pt
+/// (Chemifree policy).
+const RETROSYNTHETIC_OFFSET: f64 = 2.0;
+/// How far back from its tip each shaft of a retrosynthetic arrow stops, in pt, along the arrow's
+/// direction (Chemifree policy).
+const RETROSYNTHETIC_SHAFT_INSET: f64 = 2.4;
+/// Half the width of a retrosynthetic arrow's open chevron, in pt (Chemifree policy).
+const RETROSYNTHETIC_HALF_WIDTH: f64 = 5.0;
 
 /// The marks of a graphic of `shape` through `points`, in paint order, as `SceneGraphic` draws
 /// them (`scene-graphic.tsx`, which paints this layout):
 ///
 /// - A line is one `Line` from its first point to its second (`structure-canvas.tsx:1200-1202`).
-/// - An arrow is that `Line` as its shaft, then a `Head` at the second point when the shaft has a
-///   length (`structure-canvas.tsx:1180-1184, 1204`).
+/// - An arrow is a `Line` as its shaft from its first point to its tip, then the heads that its
+///   style asks for (`arrow_marks`). Without a style it has a full `Head` at the tip, as the canvas
+///   draws it (`structure-canvas.tsx:1180-1184, 1204`).
 /// - A rectangle is one `Rect` from the smaller corner and the absolute size of the corners
 ///   (`structure-canvas.tsx:1185`).
 /// - An ellipse is one `Ellipse` centred between its corners, with half their absolute differences
@@ -78,7 +97,11 @@ const GRAPHIC_ARROW_HALF_WIDTH: f64 = 3.0;
 /// - A polygon is one `Polygon` through its vertices in stored order
 ///   (`structure-canvas.tsx:1171-1177`, `polygon.ts:21-25`).
 /// - A spline is one `Cubic` through its four points in stored order, with no evaluation
-///   (`structure-canvas.tsx:1161-1169`, `spline.ts:13-17`).
+///   (`structure-canvas.tsx:1161-1169`, `spline.ts:13-17`), then the heads that its style asks for
+///   at its two ends (`spline_heads`).
+///
+/// The open and half heads and the arrow variants are Chemifree's policy, not canvas rules, and
+/// `arrow` is ignored by every other shape.
 ///
 /// A point count that `shape` does not admit draws nothing, so the result is empty: two points for
 /// a line, arrow, rectangle or ellipse, four for a spline, and at least three for a polygon. The
@@ -86,15 +109,15 @@ const GRAPHIC_ARROW_HALF_WIDTH: f64 = 3.0;
 /// empty list is unreachable from a document; it only keeps the renderer total for a hand-made
 /// view.
 #[must_use]
-pub(super) fn graphic_marks(shape: GraphicShapeDto, points: &[PositionView]) -> Vec<GraphicMark> {
+pub(super) fn graphic_marks(
+    shape: GraphicShapeDto,
+    points: &[PositionView],
+    arrow: Option<ArrowStyleDto>,
+) -> Vec<GraphicMark> {
     let stored: Vec<Point> = points.iter().map(to_point).collect();
     match (shape, stored.as_slice()) {
         (GraphicShapeDto::Line, &[from, to]) => vec![segment(from, to)],
-        (GraphicShapeDto::Arrow, &[from, tip]) => {
-            let mut marks = vec![segment(from, tip)];
-            marks.extend(arrow_head(from, tip));
-            marks
-        }
+        (GraphicShapeDto::Arrow, &[from, tip]) => arrow_marks(from, tip, arrow),
         (GraphicShapeDto::Rectangle, &[first, second]) => vec![GraphicMark::Rect {
             x: first.x.min(second.x),
             y: first.y.min(second.y),
@@ -108,7 +131,11 @@ pub(super) fn graphic_marks(shape: GraphicShapeDto, points: &[PositionView]) -> 
             ry: (first.y - second.y).abs() / 2.0,
         }],
         (GraphicShapeDto::Polygon, [_, _, _, ..]) => vec![GraphicMark::Polygon { points: stored }],
-        (GraphicShapeDto::Spline, &[_, _, _, _]) => vec![GraphicMark::Cubic { points: stored }],
+        (GraphicShapeDto::Spline, &[start, first, second, end]) => {
+            let mut marks = vec![GraphicMark::Cubic { points: stored }];
+            marks.extend(spline_heads([start, first, second, end], arrow));
+            marks
+        }
         // Every shape is listed, so that a new shape must decide its point count here.
         (
             GraphicShapeDto::Line
@@ -137,6 +164,9 @@ pub(super) fn rounded(marks: &[GraphicMark]) -> Vec<GraphicMark> {
                 y2: geometry::round2(*y2),
             },
             GraphicMark::Head { points } => GraphicMark::Head {
+                points: rounded_points(points),
+            },
+            GraphicMark::OpenHead { points } => GraphicMark::OpenHead {
                 points: rounded_points(points),
             },
             GraphicMark::Rect {
@@ -172,9 +202,9 @@ fn rounded_points(points: &[Point]) -> Vec<Point> {
 }
 
 /// The box that the ink of `marks` covers, as `(min x, min y, max x, max y)` in pt, or `None` when
-/// there are no marks. A line contributes its two ends, a head or a polygon its vertices, a
-/// rectangle its two corners, an ellipse the corners of its bounding box, and a cubic its four
-/// points. A cubic's control hull is covered, as the canvas's Fit covers it
+/// there are no marks. A line contributes its two ends, a head, an open head or a polygon its
+/// vertices, a rectangle its two corners, an ellipse the corners of its bounding box, and a cubic
+/// its four points. A cubic's control hull is covered, as the canvas's Fit covers it
 /// (`structure-canvas.tsx:418`). The box then grows by `width / 2` on every side, which is the
 /// stroke's exact reach for every mark but a cubic; for a cubic it only contains the stroke.
 #[must_use]
@@ -198,6 +228,7 @@ pub(super) fn ink(marks: &[GraphicMark], width: f64) -> Option<(f64, f64, f64, f
                 include(Point { x: *x2, y: *y2 });
             }
             GraphicMark::Head { points }
+            | GraphicMark::OpenHead { points }
             | GraphicMark::Polygon { points }
             | GraphicMark::Cubic { points } => {
                 for point in points {
@@ -287,32 +318,169 @@ pub(super) fn effective_width(line_width_pt: Option<f64>, document: f64) -> f64 
     line_width_pt.unwrap_or(document)
 }
 
-/// The head of an arrow whose shaft runs from `from` to `tip`, or `None` when the shaft has no
-/// length (`structure-canvas.tsx:1181-1184, 1204`). The length is `geometry::distance`, which the
-/// canvas's `Math.hypot` may differ from by one ULP.
-fn arrow_head(from: Point, tip: Point) -> Option<GraphicMark> {
-    let dx = tip.x - from.x;
-    let dy = tip.y - from.y;
-    let length = geometry::distance(from, tip);
+/// The marks of an arrow whose shaft runs from `from` to `tip`, in the style `arrow` gives, or in
+/// the default style (a full head at the tip) when it is `None`. A shaft with no length draws only
+/// itself, whatever the style, because a head has no direction there (`structure-canvas.tsx:1181`).
+/// A non-single variant ignores `start` and `end`, which the domain requires to be `none`.
+///
+/// The variants are Chemifree's policy, with no canvas rule to mirror: a resonance arrow has a full
+/// head at each end; an equilibrium arrow has two shafts, each with a half head that points
+/// outward; a retrosynthetic arrow has two shafts that stop short of the tip and an open chevron at
+/// the tip.
+fn arrow_marks(from: Point, tip: Point, arrow: Option<ArrowStyleDto>) -> Vec<GraphicMark> {
+    let style = arrow.unwrap_or(ArrowStyleDto {
+        start: ArrowHeadDto::None,
+        end: ArrowHeadDto::Full,
+        variant: ArrowVariantDto::Single,
+    });
+    let Some(u) = unit(from, tip) else {
+        return vec![segment(from, tip)];
+    };
+    match style.variant {
+        ArrowVariantDto::Single => {
+            let mut marks = vec![segment(from, tip)];
+            marks.extend(head_mark(style.start, from, reversed(u)));
+            marks.extend(head_mark(style.end, tip, u));
+            marks
+        }
+        ArrowVariantDto::Resonance => {
+            let mut marks = vec![segment(from, tip)];
+            marks.extend(head_mark(ArrowHeadDto::Full, from, reversed(u)));
+            marks.extend(head_mark(ArrowHeadDto::Full, tip, u));
+            marks
+        }
+        ArrowVariantDto::Equilibrium => {
+            // Each shaft lies on one side of the line, and each head points away from the line.
+            let left_from = offset(from, EQUILIBRIUM_OFFSET, u);
+            let left_tip = offset(tip, EQUILIBRIUM_OFFSET, u);
+            let right_from = offset(from, -EQUILIBRIUM_OFFSET, u);
+            let right_tip = offset(tip, -EQUILIBRIUM_OFFSET, u);
+            let mut marks = vec![segment(left_from, left_tip)];
+            marks.extend(head_mark(ArrowHeadDto::HalfLeft, left_tip, u));
+            marks.push(segment(right_from, right_tip));
+            marks.extend(head_mark(ArrowHeadDto::HalfLeft, right_from, reversed(u)));
+            marks
+        }
+        ArrowVariantDto::Retrosynthetic => {
+            let shaft_end = Point {
+                x: tip.x - RETROSYNTHETIC_SHAFT_INSET * u.0,
+                y: tip.y - RETROSYNTHETIC_SHAFT_INSET * u.1,
+            };
+            let (right, left, _) =
+                head_corners(tip, u, GRAPHIC_ARROW_LENGTH, RETROSYNTHETIC_HALF_WIDTH);
+            let left_from = offset(from, RETROSYNTHETIC_OFFSET, u);
+            let left_end = offset(shaft_end, RETROSYNTHETIC_OFFSET, u);
+            let right_from = offset(from, -RETROSYNTHETIC_OFFSET, u);
+            let right_end = offset(shaft_end, -RETROSYNTHETIC_OFFSET, u);
+            vec![
+                segment(left_from, left_end),
+                segment(right_from, right_end),
+                GraphicMark::OpenHead {
+                    points: vec![right, tip, left],
+                },
+            ]
+        }
+    }
+}
+
+/// The marks of the heads at the two ends of a spline through `controls` (its first point, its two
+/// controls and its last point), in the style `arrow` gives, or none when there is no arrow. Each
+/// head sits on its end and points along the spline's tangent there: the start head from the first
+/// control toward the first point, and the end head from the second control toward the last point.
+/// When that control coincides with its end, the direction falls back to the next point along the
+/// spline (the second control, then the far end), and an end with no direction at all draws no
+/// head. A spline draws its variant as single, the only variant the domain admits for it.
+fn spline_heads(controls: [Point; 4], arrow: Option<ArrowStyleDto>) -> Vec<GraphicMark> {
+    let Some(style) = arrow else {
+        return Vec::new();
+    };
+    let [start, first, second, end] = controls;
+    let start_direction = unit(first, start)
+        .or_else(|| unit(second, start))
+        .or_else(|| unit(end, start));
+    let end_direction = unit(second, end)
+        .or_else(|| unit(first, end))
+        .or_else(|| unit(start, end));
+    let mut marks = Vec::new();
+    marks.extend(start_direction.and_then(|direction| head_mark(style.start, start, direction)));
+    marks.extend(end_direction.and_then(|direction| head_mark(style.end, end, direction)));
+    marks
+}
+
+/// The head of kind `head` whose tip is `tip` and whose direction is `u`, or `None` when the end
+/// has no head. A full head is filled and has its two base corners; a half head is filled with one
+/// base corner and the axis point; an open head is an unfilled chevron. Every head is
+/// `GRAPHIC_ARROW_LENGTH` long and `GRAPHIC_ARROW_HALF_WIDTH` wide, and none is scaled by the line
+/// width.
+fn head_mark(head: ArrowHeadDto, tip: Point, u: (f64, f64)) -> Option<GraphicMark> {
+    if head == ArrowHeadDto::None {
+        return None;
+    }
+    let (right, left, axis) = head_corners(tip, u, GRAPHIC_ARROW_LENGTH, GRAPHIC_ARROW_HALF_WIDTH);
+    match head {
+        ArrowHeadDto::None => None,
+        ArrowHeadDto::Full => Some(GraphicMark::Head {
+            points: vec![tip, right, left],
+        }),
+        ArrowHeadDto::HalfLeft => Some(GraphicMark::Head {
+            points: vec![tip, left, axis],
+        }),
+        ArrowHeadDto::HalfRight => Some(GraphicMark::Head {
+            points: vec![tip, right, axis],
+        }),
+        ArrowHeadDto::Open => Some(GraphicMark::OpenHead {
+            points: vec![right, tip, left],
+        }),
+    }
+}
+
+/// The right base corner, the left base corner and the axis point of a head whose tip is `tip` and
+/// whose direction is `u`. The axis point is `length` back from the tip along `u`, and the corners
+/// lie `half_width` to either side of it. The left side is the one toward the normal `(uy, -ux)`,
+/// so a head pointing right on the page has its left corner above its tip.
+fn head_corners(tip: Point, u: (f64, f64), length: f64, half_width: f64) -> (Point, Point, Point) {
+    let (ux, uy) = u;
+    let right = Point {
+        x: tip.x - ux * length - uy * half_width,
+        y: tip.y - uy * length + ux * half_width,
+    };
+    let left = Point {
+        x: tip.x - ux * length + uy * half_width,
+        y: tip.y - uy * length - ux * half_width,
+    };
+    let axis = Point {
+        x: tip.x - ux * length,
+        y: tip.y - uy * length,
+    };
+    (right, left, axis)
+}
+
+/// The unit direction from `from` toward `to`, or `None` when the two points coincide, because a
+/// zero-length direction has none. The length is `geometry::distance`, which the canvas's
+/// `Math.hypot` may differ from by one ULP.
+fn unit(from: Point, to: Point) -> Option<(f64, f64)> {
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let length = geometry::distance(from, to);
     if length > 0.0 {
-        let ux = dx / length;
-        let uy = dy / length;
-        Some(GraphicMark::Head {
-            points: vec![
-                tip,
-                Point {
-                    x: tip.x - ux * GRAPHIC_ARROW_LENGTH - uy * GRAPHIC_ARROW_HALF_WIDTH,
-                    y: tip.y - uy * GRAPHIC_ARROW_LENGTH + ux * GRAPHIC_ARROW_HALF_WIDTH,
-                },
-                Point {
-                    x: tip.x - ux * GRAPHIC_ARROW_LENGTH + uy * GRAPHIC_ARROW_HALF_WIDTH,
-                    y: tip.y - uy * GRAPHIC_ARROW_LENGTH - ux * GRAPHIC_ARROW_HALF_WIDTH,
-                },
-            ],
-        })
+        Some((dx / length, dy / length))
     } else {
         None
     }
+}
+
+/// The point `amount` pt from `point` along the left normal `(uy, -ux)` of the unit direction `u`.
+/// A negative amount is on the other side of the line.
+fn offset(point: Point, amount: f64, u: (f64, f64)) -> Point {
+    Point {
+        x: point.x + amount * u.1,
+        y: point.y - amount * u.0,
+    }
+}
+
+/// The unit direction `u` turned round, so that it points from the tip back along the shaft.
+fn reversed(u: (f64, f64)) -> (f64, f64) {
+    (-u.0, -u.1)
 }
 
 /// The straight segment from `from` to `to`.
@@ -370,7 +538,7 @@ mod tests {
                 y2: stored[1].y,
             };
             assert_eq!(
-                graphic_marks(GraphicShapeDto::Arrow, &stored),
+                graphic_marks(GraphicShapeDto::Arrow, &stored, None),
                 vec![
                     shaft,
                     GraphicMark::Head {
@@ -393,7 +561,7 @@ mod tests {
         // that every value is finite.
         let stored = [position(5.0, 5.0), position(5.0, 5.0)];
         assert_eq!(
-            graphic_marks(GraphicShapeDto::Arrow, &stored),
+            graphic_marks(GraphicShapeDto::Arrow, &stored, None),
             vec![GraphicMark::Line {
                 x1: 5.0,
                 y1: 5.0,
@@ -415,7 +583,7 @@ mod tests {
         ];
         for corners in corner_pairs {
             assert_eq!(
-                graphic_marks(GraphicShapeDto::Rectangle, &corners),
+                graphic_marks(GraphicShapeDto::Rectangle, &corners, None),
                 vec![GraphicMark::Rect {
                     x: 2.0,
                     y: 3.0,
@@ -429,7 +597,7 @@ mod tests {
                 corners[1].y,
             );
             assert_eq!(
-                graphic_marks(GraphicShapeDto::Ellipse, &corners),
+                graphic_marks(GraphicShapeDto::Ellipse, &corners, None),
                 vec![GraphicMark::Ellipse {
                     cx: 5.0,
                     cy: 5.0,
@@ -454,7 +622,7 @@ mod tests {
             position(8.0, 1.0),
         ];
         assert_eq!(
-            graphic_marks(GraphicShapeDto::Spline, &stored),
+            graphic_marks(GraphicShapeDto::Spline, &stored, None),
             vec![GraphicMark::Cubic {
                 points: vec![
                     point(0.0, 0.0),
@@ -471,7 +639,7 @@ mod tests {
     fn a_polygon_keeps_its_vertices_in_order_without_a_closing_vertex() {
         let stored = [position(0.0, 0.0), position(10.0, 0.0), position(5.0, 8.0)];
         assert_eq!(
-            graphic_marks(GraphicShapeDto::Polygon, &stored),
+            graphic_marks(GraphicShapeDto::Polygon, &stored, None),
             vec![GraphicMark::Polygon {
                 points: vec![point(0.0, 0.0), point(10.0, 0.0), point(5.0, 8.0)],
             }],
@@ -508,7 +676,7 @@ mod tests {
             ("polygon, 2 points", GraphicShapeDto::Polygon, &two),
         ];
         for (name, shape, stored) in cases {
-            let marks = graphic_marks(shape, stored);
+            let marks = graphic_marks(shape, stored, None);
             assert!(marks.is_empty(), "{name} draws nothing, got {marks:?}");
             assert_eq!(ink(&marks, 2.0), None, "{name} has no ink box");
         }
@@ -526,6 +694,7 @@ mod tests {
                 graphic_marks(
                     GraphicShapeDto::Line,
                     &[position(1.0, 2.0), position(5.0, 6.0)],
+                    None,
                 ),
                 (0.0, 1.0, 6.0, 7.0),
                 (0.75, 1.75, 5.25, 6.25),
@@ -535,6 +704,7 @@ mod tests {
                 graphic_marks(
                     GraphicShapeDto::Arrow,
                     &[position(0.0, 0.0), position(10.0, 0.0)],
+                    None,
                 ),
                 (-1.0, -4.0, 11.0, 4.0),
                 (-0.25, -3.25, 10.25, 3.25),
@@ -544,6 +714,7 @@ mod tests {
                 graphic_marks(
                     GraphicShapeDto::Ellipse,
                     &[position(2.0, 3.0), position(8.0, 7.0)],
+                    None,
                 ),
                 (1.0, 2.0, 9.0, 8.0),
                 (1.75, 2.75, 8.25, 7.25),
@@ -558,6 +729,7 @@ mod tests {
                         position(5.0, -3.0),
                         position(8.0, 1.0),
                     ],
+                    None,
                 ),
                 (-1.0, -4.0, 9.0, 7.0),
                 (-0.25, -3.25, 8.25, 6.25),

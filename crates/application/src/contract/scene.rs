@@ -1,8 +1,9 @@
 //! Scene object, reference, arrangement, transform and caption shapes.
 
+use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
-    AlignMode, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
-    DistributionAxis, ObjectArrangement, SelectionTransform,
+    AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
+    CaptionWeight, DistributionAxis, ObjectArrangement, SelectionTransform,
 };
 use serde::{Deserialize, Serialize};
 
@@ -18,6 +19,87 @@ pub enum GraphicShapeDto {
     Arrow,
     Polygon,
     Spline,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ArrowHeadDto {
+    None,
+    Full,
+    HalfLeft,
+    HalfRight,
+    Open,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum ArrowVariantDto {
+    Single,
+    Equilibrium,
+    Retrosynthetic,
+    Resonance,
+}
+
+/// An arrow or spline graphic's arrow appearance. Appearance only: no reaction or electron role.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ArrowStyleDto {
+    pub start: ArrowHeadDto,
+    pub end: ArrowHeadDto,
+    pub variant: ArrowVariantDto,
+}
+
+impl From<ArrowStyle> for ArrowStyleDto {
+    fn from(style: ArrowStyle) -> Self {
+        Self {
+            start: head_to_dto(style.start),
+            end: head_to_dto(style.end),
+            variant: match style.variant {
+                Variant::Single => ArrowVariantDto::Single,
+                Variant::Equilibrium => ArrowVariantDto::Equilibrium,
+                Variant::Retrosynthetic => ArrowVariantDto::Retrosynthetic,
+                Variant::Resonance => ArrowVariantDto::Resonance,
+            },
+        }
+    }
+}
+
+impl From<ArrowStyleDto> for ArrowStyle {
+    fn from(style: ArrowStyleDto) -> Self {
+        Self {
+            start: head_from_dto(style.start),
+            end: head_from_dto(style.end),
+            variant: match style.variant {
+                ArrowVariantDto::Single => Variant::Single,
+                ArrowVariantDto::Equilibrium => Variant::Equilibrium,
+                ArrowVariantDto::Retrosynthetic => Variant::Retrosynthetic,
+                ArrowVariantDto::Resonance => Variant::Resonance,
+            },
+        }
+    }
+}
+
+fn head_to_dto(head: Head) -> ArrowHeadDto {
+    match head {
+        Head::None => ArrowHeadDto::None,
+        Head::Full => ArrowHeadDto::Full,
+        Head::HalfLeft => ArrowHeadDto::HalfLeft,
+        Head::HalfRight => ArrowHeadDto::HalfRight,
+        Head::Open => ArrowHeadDto::Open,
+    }
+}
+
+fn head_from_dto(head: ArrowHeadDto) -> Head {
+    match head {
+        ArrowHeadDto::None => Head::None,
+        ArrowHeadDto::Full => Head::Full,
+        ArrowHeadDto::HalfLeft => Head::HalfLeft,
+        ArrowHeadDto::HalfRight => Head::HalfRight,
+        ArrowHeadDto::Open => Head::Open,
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]

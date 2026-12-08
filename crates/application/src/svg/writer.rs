@@ -330,7 +330,8 @@ fn graphic_block(width: f64, marks: &[GraphicMark]) -> Vec<String> {
 }
 
 /// One mark of a graphic as one element. A head sets its own black fill, as the canvas fills it
-/// (`structure-canvas.tsx:1204`); every other mark takes its stroke from the group.
+/// (`structure-canvas.tsx:1204`); an open head and every other mark take their stroke from the
+/// group.
 fn mark_element(mark: &GraphicMark) -> String {
     match mark {
         GraphicMark::Line { x1, y1, x2, y2 } => format!(
@@ -344,6 +345,9 @@ fn mark_element(mark: &GraphicMark) -> String {
             r##"<polygon points="{}" fill="#000000"/>"##,
             point_list(points)
         ),
+        GraphicMark::OpenHead { points } => {
+            format!(r#"<polyline points="{}"/>"#, point_list(points))
+        }
         GraphicMark::Rect {
             x,
             y,

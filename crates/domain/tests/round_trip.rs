@@ -122,6 +122,7 @@ fn command(random: &mut Random, scene: &Scene) -> Command {
             Command::AddGraphic {
                 graphic: Graphic {
                     line_width_pt: None,
+                    arrow: None,
                     shape: random.pick(&shapes).unwrap(),
                     points: vec![point(random), point(random)],
                 },

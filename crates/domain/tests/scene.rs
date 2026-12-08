@@ -34,6 +34,7 @@ fn empty() -> Document {
 fn line(x: f64) -> Graphic {
     Graphic {
         line_width_pt: None,
+        arrow: None,
         shape: GraphicShape::Line,
         points: vec![point(x, 0.0), point(x + 10.0, 0.0)],
     }
@@ -151,6 +152,7 @@ fn graphics_are_added_to_the_page_or_into_a_group_at_an_index() {
             add_graphic(
                 Graphic {
                     line_width_pt: None,
+                    arrow: None,
                     shape: GraphicShape::Arrow,
                     points: vec![point(0.0, 0.0), point(5.0, 5.0)],
                 },
@@ -450,6 +452,7 @@ fn every_scene_reason_code_is_distinct_and_stable() {
             "caption_persistence_limit",
             "graphic_geometry_invalid",
             "graphic_command_mismatch",
+            "graphic_arrow_invalid",
             "polygon_persistence_limit",
             "spline_persistence_limit",
             "image_invalid",

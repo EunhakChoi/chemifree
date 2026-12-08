@@ -40,7 +40,7 @@ test('bounds deliberately include both controls, even outside the actual curve',
 })
 test('v6 spline group copy preserves every point, width and reference; legacy profiles forbid spline',()=>{
  for(const width of [null,.1,10]){const v=fixture(width);assert.equal(matches(v),true);assert.deepEqual(sceneClipboardGraphicStyles(JSON.stringify(v.payload))[0],{id:'s6',shape:'spline',lineWidth:width});for(const version of [2,3,4,5]){const p=structuredClone(v.payload);p.version=version;if(version===2)for(const o of p.objects)delete o.line_width_pt;assert.equal(sceneClipboardGraphicStyles(JSON.stringify(p)),null)}}
- for(const change of [(p)=>p.version=7,(p)=>delete p.objects[1].line_width_pt,(p)=>p.objects[1].line_width_pt=10.01,(p)=>p.objects[1].points=points.slice(0,3),(p)=>p.objects[1].points.push({x:0,y:0}),(p)=>p.objects[1].closed=true,(p)=>p.objects[0].line_width_pt=null]){const v=fixture();change(v.payload);assert.equal(sceneClipboardGraphicStyles(JSON.stringify(v.payload)),null);assert.equal(matches(v),false)}
+ for(const change of [(p)=>p.version=8,(p)=>delete p.objects[1].line_width_pt,(p)=>p.objects[1].line_width_pt=10.01,(p)=>p.objects[1].points=points.slice(0,3),(p)=>p.objects[1].points.push({x:0,y:0}),(p)=>p.objects[1].closed=true,(p)=>p.objects[0].line_width_pt=null]){const v=fixture();change(v.payload);assert.equal(sceneClipboardGraphicStyles(JSON.stringify(v.payload)),null);assert.equal(matches(v),false)}
  const v=fixture();assert.equal(sceneClipboardGraphicStyles(JSON.stringify(v.payload).replace('"line_width_pt":10','"line_width_pt":1,"line_width_pt":10')),null)
 })
 test('v6 old-shape input parses while copies canonicalize to2–5; paste verifies every defining point and graph',()=>{

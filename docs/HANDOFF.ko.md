@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S1a: 화살표 머리와 variant
+
+P36 마감 계획(2026-12-09, 조언자 일치·사용자 결정)은 로드맵 P36 note에 있다: clip은 이미지 crop만, 레이어는 기존 z-order, 화살표는 반응 역할 없음, 스타일은 색·점선·채움, 과학 기호는 REA 분석(전하·원 안 전하·라디칼/전자쌍·dagger, 오비탈 s·p·dxy·dz2·hybrid 독자 설계)을 따른다. S1a는 사용자 결정(끝마다 머리 + 직선 variant)대로 `set_graphic_arrow`와 graphic `arrow` 필드(`{start, end, variant}` 또는 null)를 넣었다. 머리는 none·full·half_left·half_right·open, variant는 single·equilibrium·retrosynthetic·resonance다. spline은 single만, variant가 single이 아니면 양 끝은 none이고, 어기면 `graphic_arrow_invalid`, 화살표·spline이 아닌 graphic은 `graphic_command_mismatch`다. null은 예전 그림과 바이트가 같다. 배치는 Rust `svg/scene.rs`(새 `open_head` 표시, `chemifree-svg-7`·`chemifree-scene-6`)이고 웹은 render.scene을 그리며 미리보기 기하가 같다. 네이티브 v33(v1–32는 키 금지, v34 거절), scene clipboard v7(화살표가 있을 때만; 붙여 넣은 잘못된 화살표는 `clipboard_scene_fragment_invalid`). 화살표는 화학·반응·codec이 읽지 않는다. 시험: `crates/application/tests/graphic_arrow.rs` 외 domain·provider·clipboard·svg 시험, 웹 client check, parity fixture는 null arrow 키 9개만 더했다. 다음: S1b(웹 화살표 조절).
+
 ## P40 마감 기록
 
 P40(다중 페이지·페이지 배치·PDF/인쇄)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-09). 납품은 #315(S1 모델·v32), #316(S2 페이지 연산·render.scene pages), #317(S3 웹 Page setup 카드), #318(S4a PDF), #319(S4b 웹 PDF·Print), #320(S5 region 내보내기)이고, 마지막 코드 납품은 #320(병합 `4a713534`, main CI 48114699006 성공)이다. 근거와 한계는 `docs/verification/p40-completion.md`에 있다: 화면·내보내기·인쇄가 같은 칸 계산(`svg/pages.rs`)과 pt 단위를 쓰고, 경계를 넘는 단위는 이동·복제에서 거절하며 내보내기에서는 동의 필요 손실로 알린다. 하지 않은 것: 페이지 객체·쪽별 설정·머리글/쪽 번호, OS 인쇄, 태그 PDF, 자유 crop. 추적: MODEL-01.page-setup, RENDER-01.pdf-export, RENDER-02.region, STYLE-01.page-setup을 implemented로 더하고 각 rest에서 P40을 뺐다. 다음: T3 순서대로 P36.

@@ -485,6 +485,7 @@ impl Draft {
             Command::AddSpline {
                 points,
                 line_width_pt,
+                arrow,
                 parent,
                 index,
             } => {
@@ -492,6 +493,7 @@ impl Draft {
                     shape: GraphicShape::Spline,
                     points: points.to_vec(),
                     line_width_pt: *line_width_pt,
+                    arrow: *arrow,
                 };
                 graphic.validate()?;
                 let id = self.allocate_object()?;
@@ -521,6 +523,7 @@ impl Draft {
                     shape: GraphicShape::Polygon,
                     points: vertices.clone(),
                     line_width_pt: *line_width_pt,
+                    arrow: None,
                 };
                 graphic.validate()?;
                 let id = self.allocate_object()?;
@@ -550,6 +553,18 @@ impl Draft {
                     self.content.scene.objects.get_mut(object)
                 {
                     graphic.line_width_pt = *line_width_pt;
+                    graphic.validate()?;
+                }
+            }
+            Command::SetGraphicArrow { object, arrow } => {
+                self.content.scene.require(*object, ObjectKind::Graphic)?;
+                if let Some(SceneObject::Graphic(graphic)) =
+                    self.content.scene.objects.get_mut(object)
+                {
+                    if !matches!(graphic.shape, GraphicShape::Arrow | GraphicShape::Spline) {
+                        return Err(EditError::GraphicCommandMismatch);
+                    }
+                    graphic.arrow = *arrow;
                     graphic.validate()?;
                 }
             }

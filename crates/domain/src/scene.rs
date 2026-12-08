@@ -12,6 +12,7 @@
 //! content.
 
 mod arrangement;
+pub mod arrow;
 mod transform;
 
 pub(crate) use arrangement::plan as plan_arrangement;
@@ -19,6 +20,7 @@ pub use arrangement::{
     AlignMode, ArrangementPlan, ArrangementTranslation, ArrangementUnit, Bounds, DistributionAxis,
     ObjectArrangement,
 };
+pub use arrow::ArrowStyle;
 pub(crate) use transform::PreparedTransform;
 pub use transform::{
     SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedPosition,
@@ -85,6 +87,8 @@ pub enum GraphicShape {
 pub struct Graphic {
     /// None inherits the document line width dynamically; Some is an explicit point value.
     pub line_width_pt: Option<f64>,
+    /// None draws the shape's default: an arrow's full head at its second point, no head on a spline.
+    pub arrow: Option<ArrowStyle>,
     pub shape: GraphicShape,
     /// Exactly two endpoints/corners for the original shapes, 3–64 ordered polygon vertices, or four cubic defining points.
     pub points: Vec<Point>,
@@ -106,12 +110,16 @@ impl Graphic {
         {
             return Err(SettingsError::LineWidthOutOfRange.into());
         }
+        if let Some(arrow) = self.arrow {
+            arrow.validate_for(self.shape)?;
+        }
         Ok(())
     }
 
     pub(crate) fn translated(&self, delta: Vector) -> Result<Self, EditError> {
         Ok(Self {
             line_width_pt: self.line_width_pt,
+            arrow: self.arrow,
             shape: self.shape,
             points: self
                 .points
@@ -311,6 +319,8 @@ pub enum SceneError {
     GraphicGeometryInvalid,
     /// Polygon and two-point geometry commands are distinct.
     GraphicCommandMismatch,
+    /// An arrow appearance violates its shape rules.
+    GraphicArrowInvalid,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -364,11 +374,12 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 34] = [
+    pub const ALL: [Self; 35] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
         Self::GraphicCommandMismatch,
+        Self::GraphicArrowInvalid,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -408,6 +419,7 @@ impl SceneError {
             Self::CaptionPersistenceLimit => "caption_persistence_limit",
             Self::GraphicGeometryInvalid => "graphic_geometry_invalid",
             Self::GraphicCommandMismatch => "graphic_command_mismatch",
+            Self::GraphicArrowInvalid => "graphic_arrow_invalid",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",

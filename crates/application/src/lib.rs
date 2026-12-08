@@ -82,11 +82,12 @@ pub use active_registry::{
 
 pub use chemifree_domain::budget::{CancelFlag, Interrupt, Interrupted};
 pub use contract::{
-    AbbreviationView, ArrangementModeDto, AtomConfigurationDto, AtomKindView, AtomPositionView,
-    AtomStereoView, AtomView, BondConfigurationDto, BondEndDto, BondOrderDto, BondQueryDto,
-    BondStereoView, BondToDto, BondView, CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto,
-    CaptionStyleDto, CaptionWeightDto, CarbonLabelsDto, CloseRequest, CloseResponse, CommandDto,
-    CopyResponse, CopySource, CreateDocumentRequest, DeleteModeDto, DeleteResponse, DisplayUnitDto,
+    AbbreviationView, ArrangementModeDto, ArrowHeadDto, ArrowStyleDto, ArrowVariantDto,
+    AtomConfigurationDto, AtomKindView, AtomPositionView, AtomStereoView, AtomView,
+    BondConfigurationDto, BondEndDto, BondOrderDto, BondQueryDto, BondStereoView, BondToDto,
+    BondView, CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto,
+    CaptionWeightDto, CarbonLabelsDto, CloseRequest, CloseResponse, CommandDto, CopyResponse,
+    CopySource, CreateDocumentRequest, DeleteModeDto, DeleteResponse, DisplayUnitDto,
     DocumentListResponse, DocumentResponse, DocumentSummary, DocumentView, DraftDiscardResponse,
     DraftFailureView, DraftRequest, GraphicShapeDto, HydrogensDto, ImageOrientationView,
     ImportSettingsRequest, InstanceView, LabelFontDto, LabelStyleDto, LabelWeightDto, ListQuery,

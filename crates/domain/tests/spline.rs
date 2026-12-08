@@ -19,6 +19,7 @@ fn add(points: [Point; 4]) -> Command {
     Command::AddSpline {
         points,
         line_width_pt: Some(2.5),
+        arrow: None,
         parent: None,
         index: None,
     }

@@ -7,7 +7,8 @@ use super::{
 use crate::image::{Image, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
-    Caption, DeleteMode, Graphic, ObjectArrangement, SceneReference, Selection, SelectionTransform,
+    ArrowStyle, Caption, DeleteMode, Graphic, ObjectArrangement, SceneReference, Selection,
+    SelectionTransform,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -160,6 +161,8 @@ pub enum Command {
     AddSpline {
         points: [Point; 4],
         line_width_pt: Option<f64>,
+        /// A pasted spline's arrow; the wire add_spline always sends None.
+        arrow: Option<ArrowStyle>,
         parent: Option<ObjectId>,
         index: Option<usize>,
     },
@@ -189,6 +192,12 @@ pub enum Command {
     SetGraphicLineWidth {
         object: ObjectId,
         line_width_pt: Option<f64>,
+    },
+    /// Sets an arrow or spline graphic's arrow appearance, or with None restores the shape's
+    /// default.
+    SetGraphicArrow {
+        object: ObjectId,
+        arrow: Option<ArrowStyle>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of
     /// the earliest of them; they keep their order.

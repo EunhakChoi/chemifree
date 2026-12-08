@@ -2,13 +2,13 @@ import { API_VERSION } from '@/lib/contract'
 import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
-  type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
+  type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
   type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   isImageOrientation, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
-  distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, statesAgree,
+  distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
 } from '@/lib/document-contract/guards'
 import {
   type CopyResponse, type DocumentListResponse, type DocumentResponse, type DocumentSummary,
@@ -188,6 +188,28 @@ export function validCaptionRuns(value: unknown): value is CaptionRun[] {
   return bytes <= 16_384 && visible
 }
 
+const ARROW_HEADS: readonly unknown[] = ['none', 'full', 'half_left', 'half_right', 'open']
+const ARROW_VARIANTS: readonly unknown[] = ['single', 'equilibrium', 'retrosynthetic', 'resonance']
+
+/**
+ * Whether `value` is an arrow style that a graphic of `shape` may hold, under the domain rules: exactly the keys start, end
+ * and variant with known values; only arrows and splines hold one; a spline's variant is single; and a non-single variant
+ * has no start or end head. Shared by the snapshot reader and the scene clipboard.
+ */
+export function isArrowStyleFor(value: unknown, shape: unknown): value is ArrowStyle {
+  if (!isRecord(value) || !onlyKeys(value, ['start', 'end', 'variant'])) return false
+  const { start, end, variant } = value
+  if (!ARROW_HEADS.includes(start) || !ARROW_HEADS.includes(end) || !ARROW_VARIANTS.includes(variant)) return false
+  if (shape !== 'arrow' && shape !== 'spline') return false
+  if (shape === 'spline' && variant !== 'single') return false
+  return variant === 'single' || (start === 'none' && end === 'none')
+}
+
+/** Absent or null is the shape's default; otherwise `isArrowStyleFor`. */
+function isGraphicArrow(value: unknown, shape: unknown): boolean {
+  return value === undefined || value === null || isArrowStyleFor(value, shape)
+}
+
 function isSceneObject(value: unknown): value is SceneObject {
   if (!isRecord(value) || typeof value.id !== 'string' || (value.parent !== null && typeof value.parent !== 'string')) return false
   switch (value.kind) {
@@ -209,6 +231,7 @@ function isSceneObject(value: unknown): value is SceneObject {
       return (
         isSceneGraphicShape(value.shape) &&
         (value.line_width_pt === undefined || value.line_width_pt === null || (isFiniteNumber(value.line_width_pt) && value.line_width_pt >= SETTING_RANGES.line_width_pt[0] && value.line_width_pt <= SETTING_RANGES.line_width_pt[1])) &&
+        isGraphicArrow(value.arrow, value.shape) &&
         Array.isArray(value.points) && graphicPointCountValid(value.shape, value.points.length) &&
         value.points.every((point) => isRecord(point) && isFiniteNumber(point.x) && isFiniteNumber(point.y) && ((value.shape !== 'polygon' && value.shape !== 'spline') || (Math.abs(point.x) <= 100_000 && Math.abs(point.y) <= 100_000)))
       )

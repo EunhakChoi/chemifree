@@ -344,6 +344,8 @@ function translatedMark(mark: GraphicMark, delta: Position): GraphicMark {
       return { shape: 'line', x1: mark.x1 + delta.x, y1: mark.y1 + delta.y, x2: mark.x2 + delta.x, y2: mark.y2 + delta.y }
     case 'head':
       return { shape: 'head', points: mark.points.map(move) as [Position, Position, Position] }
+    case 'open_head':
+      return { shape: 'open_head', points: mark.points.map(move) as [Position, Position, Position] }
     case 'rect':
       return { shape: 'rect', x: mark.x + delta.x, y: mark.y + delta.y, width: mark.width, height: mark.height }
     case 'ellipse':

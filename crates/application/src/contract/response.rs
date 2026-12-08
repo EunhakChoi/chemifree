@@ -14,8 +14,8 @@ use super::chemistry::query_label;
 use super::page_setup::page_setup_view;
 use super::request::SelectionDto;
 use super::scene::{
-    CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GraphicShapeDto, ReferenceDto,
-    ReferenceTargetDto,
+    ArrowStyleDto, CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GraphicShapeDto,
+    ReferenceDto, ReferenceTargetDto,
 };
 use super::settings::settings_view;
 use super::stereo::{MarkDto, StereoView};
@@ -268,6 +268,7 @@ impl DocumentResponse {
                                     id,
                                     parent,
                                     line_width_pt: graphic.line_width_pt,
+                                    arrow: graphic.arrow.map(ArrowStyleDto::from),
                                     shape: match graphic.shape {
                                         GraphicShape::Line => GraphicShapeDto::Line,
                                         GraphicShape::Rectangle => GraphicShapeDto::Rectangle,

@@ -51,6 +51,7 @@ function referencedIds(command: Command): string[] {
     case 'delete_instance':
       return [command.instance]
     case 'set_graphic_line_width':
+    case 'set_graphic_arrow':
     case 'update_spline_points':
     case 'update_polygon_vertices':
     case 'update_graphic_points':

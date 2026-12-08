@@ -7,7 +7,8 @@ use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto, Radic
 use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
-    CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto, ReferenceDto,
+    ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto,
+    ReferenceDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -147,6 +148,7 @@ pub enum SceneObjectView {
         id: String,
         parent: Option<String>,
         line_width_pt: Option<f64>,
+        arrow: Option<ArrowStyleDto>,
         shape: GraphicShapeDto,
         points: Vec<PositionView>,
     },

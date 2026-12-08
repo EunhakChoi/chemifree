@@ -2,7 +2,7 @@
 
 use chemifree_domain::document::{ObjectId, Point};
 use chemifree_domain::scene::{
-    Graphic, GraphicShape, ReferenceTarget, SceneObject, SceneReference,
+    ArrowStyle, Graphic, GraphicShape, ReferenceTarget, SceneObject, SceneReference,
 };
 use chemifree_domain::scene_clipboard::{Fragment, FragmentObject, SceneFragmentError};
 use chemifree_domain::settings::{LINE_WIDTH_RANGE, Settings};
@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::ApplicationError;
 use crate::clipboard::{self, MAX_CLIPBOARD_BYTES};
 use crate::contract::{
-    self, GraphicShapeDto, PointDto, SelectionDto, SettingsDto, SettingsEditDto,
+    self, ArrowStyleDto, GraphicShapeDto, PointDto, SelectionDto, SettingsDto, SettingsEditDto,
 };
 
 pub(crate) struct Paste<'a> {
@@ -54,13 +54,20 @@ enum ObjectData {
         id: String,
         shape: GraphicShapeDto,
         points: Vec<PointData>,
-        // Outer None is omission in v2; Some(None) is explicit inheritance in v3–v6.
+        // Outer None is omission in v2; Some(None) is explicit inheritance in v3–v7.
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
             deserialize_with = "line_width_field"
         )]
         line_width_pt: Option<Option<f64>>,
+        // Outer None is omission in v2–v6; Some(None) is an explicit null in v7.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "arrow_field"
+        )]
+        arrow: Option<Option<ArrowStyleDto>>,
     },
     Group {
         id: String,
@@ -74,16 +81,22 @@ fn line_width_field<'de, D: serde::Deserializer<'de>>(
     Option::<f64>::deserialize(deserializer).map(Some)
 }
 
+fn arrow_field<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<ArrowStyleDto>>, D::Error> {
+    Option::<ArrowStyleDto>::deserialize(deserializer).map(Some)
+}
+
 fn graphic_width(
     version: u32,
     field: Option<Option<f64>>,
 ) -> Result<Option<f64>, ApplicationError> {
     let width = match (version, field) {
         (2, None) => None,
-        (3..=6, Some(width)) => width,
+        (3..=7, Some(width)) => width,
         _ => {
             return Err(invalid(
-                "Graphic line_width_pt is forbidden in clipboard v2 and required in v3–v6.",
+                "Graphic line_width_pt is forbidden in clipboard v2 and required in v3–v7.",
             ));
         }
     };
@@ -93,6 +106,19 @@ fn graphic_width(
         ));
     }
     Ok(width)
+}
+
+fn graphic_arrow(
+    version: u32,
+    field: Option<Option<ArrowStyleDto>>,
+) -> Result<Option<ArrowStyle>, ApplicationError> {
+    match (version, field) {
+        (2..=6, None) => Ok(None),
+        (7, Some(arrow)) => Ok(arrow.map(ArrowStyle::from)),
+        _ => Err(invalid(
+            "Graphic arrow is forbidden in clipboard v2–v6 and required in v7.",
+        )),
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -126,7 +152,7 @@ fn invalid(message: impl Into<String>) -> ApplicationError {
 fn unsupported() -> ApplicationError {
     clipboard::refusal(
         "clipboard_format_unsupported",
-        "Expected chemifree.clipboard version 2, 3, 4, 5 or 6 with kind graphics",
+        "Expected chemifree.clipboard version 2, 3, 4, 5, 6 or 7 with kind graphics",
     )
 }
 
@@ -173,6 +199,9 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
     let polygon = fragment.objects.iter().any(|entry| matches!(&entry.object, SceneObject::Graphic(graphic) if graphic.shape == GraphicShape::Polygon));
     let ellipse = fragment.objects.iter().any(|entry| matches!(&entry.object, SceneObject::Graphic(graphic) if graphic.shape == GraphicShape::Ellipse));
     let styled = fragment.objects.iter().any(|entry| matches!(&entry.object, SceneObject::Graphic(graphic) if graphic.line_width_pt.is_some()));
+    let arrowed = fragment.objects.iter().any(
+        |entry| matches!(&entry.object, SceneObject::Graphic(graphic) if graphic.arrow.is_some()),
+    );
     let mut objects = Vec::with_capacity(fragment.objects.len());
     for entry in &fragment.objects {
         objects.push(match &entry.object {
@@ -194,8 +223,10 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                         y: point.y(),
                     })
                     .collect(),
-                line_width_pt: (styled || ellipse || polygon || spline)
+                line_width_pt: (styled || ellipse || polygon || spline || arrowed)
                     .then_some(graphic.line_width_pt),
+                // Every graphic in a v7 payload carries the key, null for unarrowed graphics.
+                arrow: arrowed.then_some(graphic.arrow.map(ArrowStyleDto::from)),
             },
             SceneObject::Group { children } => ObjectData::Group {
                 id: entry.id.to_string(),
@@ -237,7 +268,9 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
         .collect::<Result<Vec<_>, ApplicationError>>()?;
     let payload = Payload {
         format: "chemifree.clipboard".into(),
-        version: if spline {
+        version: if arrowed {
+            7
+        } else if spline {
             6
         } else if polygon {
             5
@@ -273,7 +306,7 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
     let value =
         crate::json::parse_strict(text.as_bytes()).map_err(|error| invalid(error.to_string()))?;
     let header = Header::deserialize(&value).map_err(|error| invalid(error.to_string()))?;
-    if header.format != "chemifree.clipboard" || !matches!(header.version, 2..=6) {
+    if header.format != "chemifree.clipboard" || !matches!(header.version, 2..=7) {
         return Err(unsupported());
     }
     let kind = KindHeader::deserialize(&value).map_err(|error| invalid(error.to_string()))?;
@@ -290,6 +323,7 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
                 shape,
                 points,
                 line_width_pt,
+                arrow,
             } => {
                 if shape == GraphicShapeDto::Ellipse && payload.version < 4 {
                     return Err(invalid("Ellipse graphics require clipboard v4."));
@@ -304,6 +338,7 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
                     id: object_id(&id)?,
                     object: SceneObject::Graphic(Graphic {
                         line_width_pt: graphic_width(payload.version, line_width_pt)?,
+                        arrow: graphic_arrow(payload.version, arrow)?,
                         shape: match shape {
                             GraphicShapeDto::Line => GraphicShape::Line,
                             GraphicShapeDto::Arrow => GraphicShape::Arrow,
@@ -487,7 +522,7 @@ mod tests {
     #[test]
     fn unsupported_headers_are_classified_before_any_version_specific_body() {
         for unsupported in [
-            json!({"format":"chemifree.clipboard","version":7,"future_body":{"commands":[1,2]}}),
+            json!({"format":"chemifree.clipboard","version":8,"future_body":{"commands":[1,2]}}),
             json!({"format":"chemifree.clipboard","version":u64::MAX,"future":true}),
             json!({"format":"another.format","version":2,"kind":"graphics","unknown":null}),
             json!({"format":"chemifree.clipboard","version":2,"kind":"molecules","new_body":[]}),
@@ -659,6 +694,7 @@ mod tests {
                 id,
                 object: SceneObject::Graphic(Graphic {
                     line_width_pt: None,
+                    arrow: None,
                     shape: GraphicShape::Line,
                     points: vec![
                         Point::new(12345.67890123456, -12345.67890123456).unwrap(),

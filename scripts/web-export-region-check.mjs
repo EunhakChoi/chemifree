@@ -75,7 +75,7 @@ const selectionOf = (atoms) => ({ kind: 'selection', selection: { objects: [], a
 
 // The result of each picture format for a region. The reply echoes the region, as the service does.
 const RESULTS = {
-  svg: (request, snapshot, region) => ({ model_id: 'chemifree-svg-6', result: { content: SVG, media_type: 'image/svg+xml', view_box: VIEW_BOX,
+  svg: (request, snapshot, region) => ({ model_id: 'chemifree-svg-7', result: { content: SVG, media_type: 'image/svg+xml', view_box: VIEW_BOX,
     font_table: 'chemifree-label-advance-1', snapshot, region } }),
   png: (request, snapshot, region) => ({ model_id: 'chemifree-png-1', result: { content: PNG, media_type: 'image/png', view_box: VIEW_BOX,
     font_table: 'chemifree-label-advance-1', width_px: 1, height_px: 1, dpi: request.parameters.dpi, background: request.parameters.background,

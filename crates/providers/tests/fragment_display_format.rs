@@ -82,8 +82,29 @@ fn strip_page_setup(value: &mut Value) {
     }
 }
 
+/// Removes every `arrow` key from a graphic at any depth. Versions below 33 forbid the key.
+fn strip_arrow(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("arrow");
+            }
+            for child in object.values_mut() {
+                strip_arrow(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_arrow(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn v23(mut raw: Value) -> Value {
     strip_page_setup(&mut raw);
+    strip_arrow(&mut raw);
     raw["format_version"] = json!(23);
     raw["document"]
         .as_object_mut()
@@ -108,7 +129,7 @@ fn current_file_and_draft_round_trip_both_history_sides_and_unicode() {
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/fragment-native.json");
     let raw: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(raw["format_version"], 32);
+    assert_eq!(raw["format_version"], 33);
     assert_eq!(
         raw["document"]["fragment_displays"][0]["members"],
         json!(["a2", "a3", "a4"])
@@ -188,7 +209,7 @@ fn malformed_current_history_and_future_headers_refuse_without_rewriting_bytes()
         }
     }
     let mut future = template.clone();
-    future["format_version"] = json!(33);
+    future["format_version"] = json!(34);
     variants.push(future);
     for raw in variants {
         for draft in [false, true] {
@@ -242,7 +263,7 @@ fn v23_migrates_empty_and_archives_exact_original_but_refuses_even_empty_smuggli
     repo.save(&loaded, Some(loaded.revision())).unwrap();
     assert_eq!(fs::read(repo.migrated_path(doc.id(), 23)).unwrap(), bytes);
     let rewritten: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(rewritten["format_version"], 32);
+    assert_eq!(rewritten["format_version"], 33);
     assert_eq!(v23(rewritten), old);
 }
 
@@ -361,6 +382,7 @@ fn v24(mut raw: Value) -> Value {
     }
     plain(&mut raw);
     strip_page_setup(&mut raw);
+    strip_arrow(&mut raw);
     raw["format_version"] = json!(24);
     raw
 }
