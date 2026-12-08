@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The instructions that the server sends in its `initialize` reply.
-const INSTRUCTIONS: &str = "Tools for a running local Chemifree server: list documents, read a snapshot and its revision, inspect the operation catalog, run read-only analyses (valences, aromaticity, graph identity, substructure, stereo, CIP labels, InChI, properties) and exports (SMILES, SVG, PNG, CDXML, CDX, MOL and SDF) of a document, and create, edit (transactions, undo, redo), save and close documents. Edits need the current expected_revision; the session is shared with the open web editor.";
+const INSTRUCTIONS: &str = "Tools for a running local Chemifree server: list documents, read a snapshot and its revision, inspect the operation catalog, run read-only analyses (valences, aromaticity, graph identity, substructure, stereo, CIP labels, InChI, properties) and exports (SMILES, SVG, PNG, PDF, CDXML, CDX, MOL and SDF) of a document, and create, edit (transactions, undo, redo), save and close documents. Edits need the current expected_revision; the session is shared with the open web editor.";
 
 /// A `chemifree-mcp` process whose replies are read on a thread. It is killed and reaped when dropped.
 struct McpProcess {

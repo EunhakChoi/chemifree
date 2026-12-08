@@ -123,25 +123,29 @@ impl fmt::Display for RasterError {
 
 impl std::error::Error for RasterError {}
 
-/// Draws SVG drawings with the bundled fonts only: no system fonts and no file access. An
-/// embedded image is drawn from its data URI; any other image reference resolves to nothing and
-/// is not read.
-pub trait Rasterizer: Send + Sync {
-    /// The id of the bundled fonts, reported as `font_bundle`.
-    fn font_bundle(&self) -> &'static str;
-
-    /// The bundled face that draws text requested as `request`, as the rasterizer itself picks
-    /// it; `None` when no bundled face would.
+/// The bundled faces that the rasterizer or the PDF writer draws text with. Both answer these
+/// three questions with the same meaning, so the drawn-text checks take either one.
+pub trait BundledFonts {
+    /// The bundled face that draws text requested as `request`, as the rasterizer or the PDF
+    /// writer itself picks it; `None` when no bundled face would.
     fn face_for(&self, request: FaceRequest) -> Option<BundledFace>;
 
     /// Whether any bundled face has a glyph for `character`.
     fn covers(&self, character: char) -> bool;
 
-    /// The bundled face that draws `character` when the face `request` resolves to lacks it
-    /// (the rasterizer's per-character fallback); `None` when that face has the character, or
-    /// when no bundled face has it. The answer is per character: a run that needs several
-    /// fallbacks may draw a character with a face chosen for another character of the run.
+    /// The bundled face that draws `character` when the face `request` resolves to lacks it (the
+    /// per-character fallback of the rasterizer or the PDF writer); `None` when that face has the
+    /// character, or when no bundled face has it. The answer is per character: a run that needs
+    /// several fallbacks may draw a character with a face chosen for another character of the run.
     fn fallback_for(&self, request: FaceRequest, character: char) -> Option<BundledFace>;
+}
+
+/// Draws SVG drawings with the bundled fonts only: no system fonts and no file access. An
+/// embedded image is drawn from its data URI; any other image reference resolves to nothing and
+/// is not read.
+pub trait Rasterizer: BundledFonts + Send + Sync {
+    /// The id of the bundled fonts, reported as `font_bundle`.
+    fn font_bundle(&self) -> &'static str;
 
     /// Draws `request.svg` into a `width_px` x `height_px` picture scaled by `request.scale` on
     /// `request.background`, and returns it PNG-encoded.

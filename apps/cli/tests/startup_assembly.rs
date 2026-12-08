@@ -23,7 +23,7 @@ const SELECTING_VARIABLES: [&str; 7] = [
 ];
 
 /// The label of the `format_conversion` capability for the codecs this binary attaches.
-const FORMAT_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES, SVG and PNG subsets";
+const FORMAT_LABEL: &str = "MOL/SDF, CDXML, CDX, SMILES, SVG, PNG and PDF subsets";
 
 /// The largest `time_limit_ms` that the default compute limits accept.
 const DEFAULT_MAX_TIME_MS: u64 = 8_000;

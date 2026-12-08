@@ -123,7 +123,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         // because no reply could hold it.
         let content_bytes = transport_base64::encoded_len(png.len());
         if content_bytes > MAX_REPLY_BYTES {
-            return known.invalid(png_too_large(content_bytes, None));
+            return known.invalid(reply_too_large("png_too_large", "PNG", content_bytes, None));
         }
         let revision = snapshot.document.revision;
         let result = PngExportResult {
@@ -150,7 +150,12 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         // The limit is on the whole reply, which also holds the snapshot and the losses.
         let reply_bytes = reply_size(&response, content_bytes);
         if reply_bytes > MAX_REPLY_BYTES {
-            return known.invalid(png_too_large(content_bytes, Some(reply_bytes)));
+            return known.invalid(reply_too_large(
+                "png_too_large",
+                "PNG",
+                content_bytes,
+                Some(reply_bytes),
+            ));
         }
         if let Some(refusal) =
             export_consent_refusal(&response.loss_report, &png, p.accepted_losses.as_deref())
@@ -194,10 +199,16 @@ fn size_refusal(refusal: SizeRefusal) -> Diagnostic {
     }
 }
 
-/// The refusal of a PNG over the reply limit. `reply_bytes` is `None` when the PNG's base64 text
-/// alone is over the limit, so no reply could hold it. Otherwise it is the whole reply as an adapter
-/// writes it, and `content_bytes` is the PNG's base64 text within it.
-fn png_too_large(content_bytes: usize, reply_bytes: Option<usize>) -> Diagnostic {
+/// The refusal of a base64 picture or document, `noun` (`PNG` or `PDF`), over the reply limit, under
+/// `code`. `reply_bytes` is `None` when the base64 text alone is over the limit, so no reply could
+/// hold it. Otherwise it is the whole reply as an adapter writes it, and `content_bytes` is the
+/// base64 text within it.
+pub(super) fn reply_too_large(
+    code: &'static str,
+    noun: &str,
+    content_bytes: usize,
+    reply_bytes: Option<usize>,
+) -> Diagnostic {
     let mut details = Map::new();
     details.insert("content_bytes".into(), content_bytes.into());
     if let Some(reply_bytes) = reply_bytes {
@@ -206,22 +217,22 @@ fn png_too_large(content_bytes: usize, reply_bytes: Option<usize>) -> Diagnostic
     details.insert("max_reply_bytes".into(), MAX_REPLY_BYTES.into());
     let message = match reply_bytes {
         None => format!(
-            "The PNG is {content_bytes} bytes of base64, over the {MAX_REPLY_BYTES}-byte reply \
+            "The {noun} is {content_bytes} bytes of base64, over the {MAX_REPLY_BYTES}-byte reply \
              limit."
         ),
         Some(reply_bytes) => format!(
-            "The reply would be {reply_bytes} bytes, with the PNG as {content_bytes} bytes of \
+            "The reply would be {reply_bytes} bytes, with the {noun} as {content_bytes} bytes of \
              base64; at most {MAX_REPLY_BYTES} bytes are returned."
         ),
     };
-    diagnostic("png_too_large", message, details)
+    diagnostic(code, message, details)
 }
 
-/// The bytes of a reply as an adapter writes it, compact JSON, when its PNG `content` holds
-/// `content_bytes` of base64. The reply is serialized with `content` empty and the text's length
-/// is added: base64 has no character that JSON escapes, so the two measures are equal. The reply
-/// types serialize without error, so a failure is a bug.
-fn reply_size(reply: &impl Serialize, content_bytes: usize) -> usize {
+/// The bytes of a reply as an adapter writes it, compact JSON, when its base64 `content` (a PNG
+/// or PDF) holds `content_bytes` of base64. The reply is serialized with `content` empty and the
+/// text's length is added: base64 has no character that JSON escapes, so the two measures are
+/// equal. The reply types serialize without error, so a failure is a bug.
+pub(super) fn reply_size(reply: &impl Serialize, content_bytes: usize) -> usize {
     serde_json::to_vec(reply)
         .expect("an operation reply serializes to JSON")
         .len()

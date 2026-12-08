@@ -62,7 +62,7 @@ Capabilities: `{ api_version, capabilities: [{ id, label, status, description }]
 | `runtime_inspection` | `available` |
 | `document_editing` | `available` — drawing model only |
 | `structure_analysis` | `available` — the explicitly labeled bounded valence inspection only; operation catalog specifies other operations |
-| `format_conversion` | `available` — only with at least one format codec attached; its label names the attached formats, for example "MOL/SDF, CDXML, CDX, SMILES, SVG and PNG subsets" with all three codecs or "MOL/SDF and SVG subsets" with MOL/SDF alone (bounded V2000 and V3000 MOL/SDF, rich CDXML, bounded CDX, bounded OpenSMILES, and the bounded SVG drawing export, P38a, partial, export only); `not_implemented` without a codec |
+| `format_conversion` | `available` — only with at least one format codec attached; its label names the attached formats, for example "MOL/SDF, CDXML, CDX, SMILES, SVG, PNG and PDF subsets" with all three codecs or "MOL/SDF and SVG subsets" with MOL/SDF alone (bounded V2000 and V3000 MOL/SDF, rich CDXML, bounded CDX, bounded OpenSMILES, and the bounded SVG drawing export, P38a, partial, export only); `not_implemented` without a codec |
 | `local_model_loading` | `not_implemented` |
 | `persistence` | `available` — local Chemifree JSON files |
 | `authentication` | `not_implemented` |
@@ -1932,6 +1932,23 @@ Not implemented, and refused rather than approximated: see the first paragraph o
 
 **Web panel.** The **SVG picture** format of the web Export card (`SvgExportFlow` in `apps/web/src/components/svg-export-panel.tsx`; the **SVG drawing export** panel before P48 S5) calls `document.export` with `format` `svg`: **Preview SVG drawing** prepares the file and lists its losses; when consent is needed it lists the losses and offers **Accept these losses and preview SVG**; **Download SVG** writes `chemifree.svg` (`image/svg+xml`). It shares the consent, stale-drawing and download-recheck logic of the CDXML and CDX export (`useConsentedExport`): a drawing or service that changed since the preview refuses the download, and a download re-exports and compares the bytes and losses first. The panel states that the SVG is a picture, not an interchange file, that fonts are not embedded and that the viewer's font chooses the glyph shapes. It shows no rendering of the SVG and no copy to the clipboard. The reader is strict for the closed result shape (`content`, `media_type`, a finite non-negative `view_box`, `font_table` and `model_id` as non-empty strings, the snapshot) and ignores unknown reply fields; it does not pin the values of `model_id` or `font_table`. The operation is reached through `POST /api/v1/operations` and `chemifree operations`; there is no CLI convenience subcommand.
 
+
+## PDF drawing export (P40 S4a)
+
+`document.export` with `format` `pdf` writes the SVG drawing of the snapshot as a PDF with krilla 0.8.2 and krilla-svg 0.8.1 and the fonts bundled for PNG (Geist, Liberation Serif and Mono; never system fonts), so there is no second painter (user decisions, 2026-12-08; advisors agreed on the rest). It is export only (`document.import` with `pdf` is `unsupported_format`) and listed beside SVG and PNG only when a format codec and the PDF writer are connected; without the writer the export answers `unsupported` with `pdf_writer_unavailable`. Print is a PDF download (no operating-system printing). The web download comes in P40 S4b.
+
+**Request and result.** The parameters are `{ format: "pdf", document_id, accepted_losses? }`. The result is `{ content, media_type: "application/pdf", view_box, page_count, pages: [{ index, width_pt, height_pt }], font_bundle, snapshot }` with `content` the PDF as base64 text and `font_bundle` `chemifree-raster-fonts-1`; the reply's `model_id` is `chemifree-pdf-1`. It changes no document, revision or history.
+
+**Pages.** With a page setup, one PDF page per page cell, every cell including empty ones, in the row-major order of `render.scene` `pages` (PDF page N is the web's Page N): each page is the cell's size and shows the drawing translated to the cell and clipped to the cell (not to the printable area). Without a page setup, one page the size of the SVG view box (the SVG and PNG picture). Nothing drawn and no setup is `pdf_empty_drawing`; a page side over 14,400 pt (only without a setup) is `pdf_too_large`; the whole serialized reply must fit 8 MiB (as for PNG) or it is `pdf_too_large`, never truncated; a writer failure is `pdf_render_failed`. Text is embedded as text with the bundled faces (the same face choices as the PNG rasterizer, which a test checks); an image is drawn from its data URI and any other reference reads nothing. The bytes are deterministic: no creation date or timestamp, and the document ids are content hashes.
+
+**Losses.** Every loss of the SVG export of the same snapshot except `page_setup` (the PDF uses it), then `pdf_page_crossing` and `pdf_off_grid`, then the PNG export's `raster_font_substituted` and `raster_glyph_missing` (same codes and wording), with one `loss_digest` over the losses and the PDF bytes and the same consent rule:
+
+| feature | `source_path` | `semantic_impact` | disposition | consent | when |
+| --- | --- | --- | --- | --- | --- |
+| `pdf_page_crossing` | `document.page_setup.cells[i, …]` | `rendering` | `dropped` | yes | a unit crosses its cell's printable area (S2 units); its ink may be cut at the page edge |
+| `pdf_off_grid` | `document.atoms[…]` / `document.scene.objects[…]` | `rendering` | `dropped` | yes | a unit lies on no cell (including a unit without ink); it is not printed |
+
+Limits: each page draws the whole drawing under its clip, so a large drawing on many cells grows the file; the only bound is the 8 MiB reply, with no time limit or cancel (as for PNG).
 
 ## PNG drawing export (P39 S1)
 

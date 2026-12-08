@@ -49,6 +49,7 @@ threads and the random source (`getrandom`).
 | `CipLabeler` | application | `BuiltinCip` (in application; the port exists so a host can replace it) |
 | `PngDecoder` | domain | `EmbeddedPngDecoder` |
 | `Rasterizer` | application | `ResvgRasterizer` (resvg over the SVG export, bundled fonts only; P39) |
+| `PdfWriter` | application | `KrillaPdfWriter` (krilla-svg over the SVG export, one page per page cell, the same bundled fonts; P40 S4a) |
 | `Interrupt` | domain | Deadline and cancel flags supplied by application |
 
 ## One operation surface

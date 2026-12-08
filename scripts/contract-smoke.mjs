@@ -1796,7 +1796,25 @@ try {
       const pngImported = await both((id) => request('op-png-import', 'document.import', {
         document_id: id, expected_revision: 1, format: 'png', source: pngAccepted.result.content }))
       assert.deepEqual([pngImported.outcome, pngImported.diagnostics[0].code], ['error', 'unsupported_format'])
-      // The PNG exports are read-only too: the SVG and PNG exports and the refused imports change neither graph nor history.
+      // PDF export (P40 S4a): without a page setup, one page sized to the drawing's view box, with the bundled fonts.
+      // both() compares the whole replies, PDF bytes included, so the CLI process writes the bytes the server writes.
+      const pdfRefused = await both((id) => request('op-pdf-refused', 'document.export', { format: 'pdf', document_id: id }))
+      assert.deepEqual([pdfRefused.outcome, pdfRefused.diagnostics[0].code], ['error', 'loss_consent_required'])
+      assert.deepEqual(pdfRefused.diagnostics[0].details.features, ['label_typography'], JSON.stringify(pdfRefused.diagnostics[0].details))
+      const pdfAccepted = await both((id) => request('op-pdf-accepted', 'document.export', {
+        format: 'pdf', document_id: id, accepted_losses: pdfRefused.diagnostics[0].details.loss_digest }))
+      assert.deepEqual(
+        [pdfAccepted.outcome, pdfAccepted.model_id, pdfAccepted.result.media_type, pdfAccepted.result.page_count,
+          pdfAccepted.result.font_bundle],
+        ['partial', 'chemifree-pdf-1', 'application/pdf', 1, 'chemifree-raster-fonts-1'])
+      assert.deepEqual(pdfAccepted.result.pages,
+        [{ index: 0, width_pt: svgAccepted.result.view_box.width, height_pt: svgAccepted.result.view_box.height }])
+      assert.deepEqual(pdfAccepted.loss_report, svgAccepted.loss_report, 'without a page setup the PDF reports the SVG losses unchanged')
+      assert.equal(Buffer.from(pdfAccepted.result.content, 'base64').subarray(0, 5).toString('latin1'), '%PDF-')
+      const pdfImported = await both((id) => request('op-pdf-import', 'document.import', {
+        document_id: id, expected_revision: 1, format: 'pdf', source: pdfAccepted.result.content }))
+      assert.deepEqual([pdfImported.outcome, pdfImported.diagnostics[0].code], ['error', 'unsupported_format'])
+      // The PNG and PDF exports are read-only too: the SVG, PNG and PDF exports and the refused imports change neither graph nor history.
       const svgAfter = await both((id) => request('op-svg-after', 'document.snapshot', { document_id: id }))
       assert.deepEqual(svgAfter.result, svgBefore.result, 'the exports and the refused import change neither graph nor history')
       httpDoc = outerHttp

@@ -254,11 +254,11 @@ pub struct ChemPropertiesArgs {
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct DocumentExportArgs {
-    /// The format, required: `smiles`, `svg`, `png`, `cdxml`, `cdx`, `mol`, `sdf`, `mol-v2000` or `mol-v3000`. The last
-    /// two are MOL in the named dialect. For `cdx` and `png`, `result.content` is the binary file in canonical base64;
-    /// the other formats are text.
+    /// The format, required: `smiles`, `svg`, `png`, `pdf`, `cdxml`, `cdx`, `mol`, `sdf`, `mol-v2000` or `mol-v3000`.
+    /// The last two are MOL in the named dialect. For `cdx`, `png` and `pdf`, `result.content` is the binary file in
+    /// canonical base64; the other formats are text.
     pub format: String,
-    /// The document to export, required for `smiles`, `svg`, `png`, `cdxml` and `cdx`. The CDXML and CDX exports
+    /// The document to export, required for `smiles`, `svg`, `png`, `pdf`, `cdxml` and `cdx`. The CDXML and CDX exports
     /// take a document only; the rich-tree form, with `document` and `original`, is not exposed.
     pub document_id: Option<String>,
     /// The documents to write, for `mol`, `sdf`, `mol-v2000` and `mol-v3000`: each an object with `document_id` and
@@ -532,7 +532,7 @@ impl ChemifreeServer {
     }
 
     #[tool(
-        description = "Export a document of the running Chemifree server (operation document.export), in these bounded formats: SMILES (format smiles, with style recorded or canonical), SVG (svg), a PNG picture of that drawing (png, with optional dpi and background), CDXML or CDX (cdxml, cdx) for the document named by document_id, or MOL or SDF (mol, sdf, mol-v2000, mol-v3000) from records. result.content holds the export as text, except for cdx and png: there it is the binary .cdx or .png file in canonical base64 (standard alphabet, padded), so decode it to bytes before writing the file. Read-only: nothing is saved or changed, and the export describes the current snapshot, which includes unsaved edits. Losses that need consent come back as an error reply with a loss_digest and no content; call again with the same arguments and accepted_losses set to that digest.",
+        description = "Export a document of the running Chemifree server (operation document.export), in these bounded formats: SMILES (format smiles, with style recorded or canonical), SVG (svg), a PNG picture of that drawing (png, with optional dpi and background), a PDF of that drawing (pdf: one page per page-setup cell, or one page sized to the drawing without a page setup), CDXML or CDX (cdxml, cdx) for the document named by document_id, or MOL or SDF (mol, sdf, mol-v2000, mol-v3000) from records. result.content holds the export as text, except for cdx, png and pdf: there it is the binary .cdx, .png or .pdf file in canonical base64 (standard alphabet, padded), so decode it to bytes before writing the file. Read-only: nothing is saved or changed, and the export describes the current snapshot, which includes unsaved edits. Losses that need consent come back as an error reply with a loss_digest and no content; call again with the same arguments and accepted_losses set to that digest.",
         annotations(read_only_hint = true, destructive_hint = false)
     )]
     pub async fn chemifree_document_export(

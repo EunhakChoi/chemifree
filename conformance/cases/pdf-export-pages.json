@@ -1,0 +1,124 @@
+{
+  "id": "pdf-export-pages",
+  "title": "A carbon chain ending in an oxygen exports under an A4 page setup of two cells as a two-page PDF, one page per cell, each the A4 cell size, with exactly the loss of its SVG drawing",
+  "requirements": [
+    "RENDER-01",
+    "RENDER-02"
+  ],
+  "axis": "scene",
+  "kind": "accept",
+  "steps": [
+    {
+      "call": "create",
+      "bind": "d"
+    },
+    {
+      "call": "transact",
+      "document": "d",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 26,
+            "y": -15
+          },
+          "bond_to": {
+            "atom": "$0",
+            "order": "single"
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "O",
+          "position": {
+            "x": 52,
+            "y": 0
+          },
+          "bond_to": {
+            "atom": "$1",
+            "order": "single"
+          }
+        },
+        {
+          "op": "set_page_setup",
+          "page_setup": {
+            "preset": "a4",
+            "size_pt": {
+              "width": 595.2756,
+              "height": 841.8898
+            },
+            "margins_pt": {
+              "top": 36,
+              "right": 36,
+              "bottom": 36,
+              "left": 36
+            },
+            "origin_pt": {
+              "x": -100,
+              "y": -100
+            },
+            "columns": 2,
+            "rows": 1
+          }
+        }
+      ],
+      "expect": {
+        "document": {
+          "revision": 1
+        }
+      }
+    },
+    {
+      "call": "operation",
+      "document": "d",
+      "request": {
+        "contract": 1,
+        "request_id": "pdf-pages",
+        "profile": "preserve-semantics",
+        "operation": "document.export",
+        "parameters": {
+          "format": "pdf"
+        }
+      },
+      "expect": {
+        "outcome": "partial",
+        "model_id": "chemifree-pdf-1",
+        "result": {
+          "media_type": "application/pdf",
+          "page_count": 2,
+          "pages": [
+            {
+              "index": 0,
+              "width_pt": 595.2756,
+              "height_pt": 841.8898
+            },
+            {
+              "index": 1,
+              "width_pt": 595.2756,
+              "height_pt": 841.8898
+            }
+          ],
+          "font_bundle": "chemifree-raster-fonts-1"
+        },
+        "loss_report": [
+          {
+            "feature": "chemical_graph",
+            "source_path": "document",
+            "disposition": "dropped",
+            "semantic_impact": "chemistry"
+          }
+        ]
+      }
+    }
+  ]
+}

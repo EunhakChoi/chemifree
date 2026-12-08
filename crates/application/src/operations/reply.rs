@@ -14,6 +14,7 @@ use super::interchange::{
 };
 use super::layout::LayoutResult;
 use super::page::PageEditResult;
+use super::pdf::PdfExportResult;
 use super::png::PngExportResult;
 use super::render_scene::RenderSceneResult;
 use super::scene_clipboard::{ClipboardSceneCopyResult, ClipboardScenePasteResult};
@@ -194,6 +195,9 @@ pub enum OperationResult {
     /// `document.export` with `format: "png"`: the SVG drawing rasterized as a PNG, and its
     /// document snapshot.
     PngExport(Box<PngExportResult>),
+    /// `document.export` with `format: "pdf"`: the SVG drawing written as a PDF, one page per
+    /// page cell or one page for a drawing without a page setup, and its document snapshot.
+    PdfExport(Box<PdfExportResult>),
     /// `chem.validate`: inspection and the exact document snapshot it used.
     Valence(Box<ValenceResult>),
     /// `chem.properties` over one immutable document snapshot.
