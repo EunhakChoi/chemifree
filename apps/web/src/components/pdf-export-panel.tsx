@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useConsentedExport } from '@/hooks/use-consented-export'
 import type { DocumentEditor } from '@/hooks/use-document-editor'
-import { settingsOf, type DocumentView, type PdfExport } from '@/lib/document-contract'
+import { settingsOf, type DocumentView, type ExportRegion, type PdfExport } from '@/lib/document-contract'
 import { exportFileName } from '@/lib/export-formats'
 import { pdfBlob, pdfPageText } from '@/lib/pdf-export'
 
@@ -17,11 +17,13 @@ export interface PdfExportHandle {
 }
 
 /**
- * The PDF document format of the Export card (P40 S4b): the whole drawing as a PDF, one page per page cell of the page
- * setup or one page without one, under the shared export loss consent. Print (PDF) in the Page setup card runs this
- * same flow through `ref`: it downloads the file and never opens the browser's print dialog or a new tab.
+ * The PDF document format of the Export card (P40 S4b): the region chosen in the Export card as a PDF, under the shared
+ * export loss consent. The whole drawing gives one page per page cell of the page setup, or one page without one; a page
+ * or the selection gives one page of that region. Print (PDF) in the Page setup card runs this same flow through `ref`,
+ * in the region the Export card currently chooses: it downloads the file and never opens the browser's print dialog or a
+ * new tab.
  */
-export function PdfExportFlow({ document, editor, ref }: { document: DocumentView; editor: DocumentEditor; ref?: Ref<PdfExportHandle> }) {
+export function PdfExportFlow({ document, editor, ref, region }: { document: DocumentView; editor: DocumentEditor; ref?: Ref<PdfExportHandle>; region?: () => ExportRegion }) {
   const {
     exported,
     current: currentExport,
@@ -36,17 +38,18 @@ export function PdfExportFlow({ document, editor, ref }: { document: DocumentVie
   } = useConsentedExport<'pdf', PdfExport>({
     document,
     editor,
-    run: (id, _kind, accepted) => editor.exportPdf(id, accepted),
+    run: (id, _kind, accepted, chosen) => editor.exportPdf(id, accepted, chosen),
     blob: (result) => pdfBlob(result.content),
     fileName: () => exportFileName('pdf'),
+    region,
   })
   // True while a print waits for its PDF: a print that meets a loss offer downloads once the losses are accepted.
   const [printing, setPrinting] = useState(false)
   const unit = settingsOf(document).display_unit
 
-  async function previewPdf(acceptedStart?: string, changedStart?: boolean, thenDownload = false) {
+  async function previewPdf(acceptedStart?: string, changedStart?: boolean, thenDownload = false, regionStart?: ExportRegion) {
     setPrinting(thenDownload)
-    const prepared = await preview('pdf', acceptedStart, changedStart)
+    const prepared = await preview('pdf', acceptedStart, changedStart, regionStart)
     if (thenDownload && prepared !== null) {
       // The same download as the button: it exports again and compares the bytes and losses before saving.
       // A recheck that restarts the consent preview keeps the print, so accepting the new offer downloads.
@@ -58,7 +61,7 @@ export function PdfExportFlow({ document, editor, ref }: { document: DocumentVie
   useImperativeHandle(ref, () => ({ printPdf: () => void previewPdf(undefined, false, true) }))
 
   return <div className="flex min-w-0 flex-col gap-3" data-testid="export-flow" data-format="pdf">
-    <p className="leading-relaxed text-muted-foreground" data-testid="pdf-export-note">Writes the drawing as a PDF document: with a page setup, one page per page cell, empty cells included, each showing the drawing clipped to its cell; without one, one page the size of the drawing. The service draws this drawing's SVG picture with fonts bundled in the service, never the viewer's or system fonts, and keeps text as text. The PDF reports the SVG picture's losses except the page setup, which its pages lay out, then items that cross a page's printable area or lie outside every page, and the PNG picture's two font losses; losses that need consent must be accepted first. It is not an interchange file and cannot be imported back. Print (PDF) in the Page setup card downloads this same PDF; nothing is sent to a printer.</p>
+    <p className="leading-relaxed text-muted-foreground" data-testid="pdf-export-note">Writes the region chosen above as a PDF document. With Whole drawing and a page setup, one page per page cell, empty cells included, each showing the drawing clipped to its cell; without one, one page the size of the drawing. With a page or Selection, one page of exactly that region. The service draws this drawing's SVG picture with fonts bundled in the service, never the viewer's or system fonts, and keeps text as text. The PDF reports the SVG picture's losses except the page setup, which its pages lay out, then items that cross a page's printable area or lie outside every page (with a page or Selection: items that cross the region), and the PNG picture's two font losses; losses that need consent must be accepted first. It is not an interchange file and cannot be imported back. Print (PDF) in the Page setup card downloads this same PDF; nothing is sent to a printer.</p>
     <Button size="sm" variant="outline" disabled={busy} onClick={() => void previewPdf()}>Preview PDF document</Button>
     {pending > 0 && <p role="status" className="flex items-center gap-2"><Spinner />Checking export…</p>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -72,7 +75,7 @@ export function PdfExportFlow({ document, editor, ref }: { document: DocumentVie
       <p>Writing this PDF needs these losses accepted: {currentOffer.features.join(', ')}.</p>
       {printing && <p>Print (PDF) downloads the PDF once these losses are accepted.</p>}
       <LossList losses={currentOffer.losses} />
-      <Button size="sm" disabled={busy} onClick={() => void previewPdf(currentOffer.digest, currentOffer.changed, printing)}>
+      <Button size="sm" disabled={busy} onClick={() => void previewPdf(currentOffer.digest, currentOffer.changed, printing, currentOffer.region)}>
         Accept these losses and preview PDF
       </Button>
     </div>}

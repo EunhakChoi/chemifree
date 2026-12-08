@@ -118,6 +118,11 @@ only, no new port).
   model-widening PR that includes the file-format migration, before any feature work.
 - The native file format is version 32 (page setup, P40 S1; image orientation since v31). Older versions, including their undo history, are
   migrated in memory when read.
+- Page geometry has one home: `crates/application/src/svg/pages.rs` computes the S2 units, their laid-out ink and the
+  cell membership that `render.scene`, the page operations and the PDF pages use, and `svg/region.rs` (P40 S5) reuses
+  those helpers for the export region (a page cell or the whole units a selection touches). The SVG, PNG and PDF
+  exports share `operations/region.rs` for the `region` parameter, its refusals and the `region_crossing` loss, so a
+  region only changes the view box or the single PDF page, never the drawn markup.
 
 ## Rendering
 

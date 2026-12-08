@@ -53,7 +53,7 @@ import {
   ConsentRequired, ctReply, drawingExportReply, interchangeReply, isCanonicalBase64, isCtSourceRecord,
   isDrawingExportLoss, isInterchangeMapping, isPdfContent, isPngContent, isPngPixelCount, isSmilesSpan, PDF_EXPORT_MODEL,
   pdfPageSizes, PNG_EXPORT_MODEL, smilesReply, svgViewBox,
-  type CtFormat, type CtImport, type CtLoss, type CtPreview, type InterchangeChoice, type InterchangeExport,
+  type CtFormat, type CtImport, type CtLoss, type CtPreview, type ExportRegion, type InterchangeChoice, type InterchangeExport,
   type InterchangeFormat, type InterchangeInput, type InterchangePreview, type PdfExport, type PngExport, type PngExportSettings,
   type SmilesExport, type SmilesImport, type SmilesPreview, type SmilesStyle, type SvgExport,
 } from '@/lib/document-contract/interchange'
@@ -62,6 +62,30 @@ import {
   documentResponse, isPreferencesResponse, outcomeOpen, pause, readStereoReport, requestId, restarted, snapshotOf,
   type PreferencesChange, type PreferencesResponse, type SettingsSource, type Unconfirmed,
 } from '@/lib/document-contract/transport'
+
+/** The `region` parameter of a drawing export: none for the whole drawing, so that request is unchanged. A page index must be a whole number from 0, and a selection must be three lists of distinct IDs; anything else is refused before a request. */
+function regionParameters(region: ExportRegion | undefined): { region?: ExportRegion } {
+  if (region === undefined || region.kind === 'drawing') return {}
+  const valid = region.kind === 'page'
+    ? Number.isSafeInteger(region.index) && region.index >= 0
+    : region.kind === 'selection' && isSelection(region.selection)
+  if (!valid) throw new ApiError('invalid_request', 'The export region is invalid.', 0)
+  return { region }
+}
+
+/** Throws unless a reply drew the region asked for: the same page or selection when one was sent; without one, a reply region, if present, must be the whole drawing. */
+function assertDrewRegion(sent: ExportRegion | undefined, echoed: unknown): void {
+  const drew = sent === undefined || sent.kind === 'drawing'
+    ? echoed === undefined || (isRecord(echoed) && echoed.kind === 'drawing' && Object.keys(echoed).length === 1)
+    : sameJson(sent, echoed)
+  if (!drew) throw new ApiError('incompatible_response', 'The export drew a different region than the one asked for.', 200)
+}
+
+/** The page index a PDF reply's one page must carry for `region` (the cell, or 0 for a selection), or undefined for the whole drawing, whose pages are numbered by position. */
+function regionPageIndex(region: ExportRegion | undefined): number | undefined {
+  if (region?.kind === 'page') return region.index
+  return region?.kind === 'selection' ? 0 : undefined
+}
 
 /** Client for the local document API. Writes carry the per-process session token. */
 export class DocumentClient {
@@ -1149,16 +1173,17 @@ export class DocumentClient {
     return { content: result.content, format, snapshot, losses: reply.losses }
   }
 
-  /** Writes the editable drawing as a bounded SVG picture. Its graph is not machine-readable, and it cannot be imported back. */
-  async exportSvg(documentId: string, acceptedLosses?: string): Promise<SvgExport> {
+  /** Writes the editable drawing as a bounded SVG picture. `region` is the part of the drawing to draw; absent or the whole drawing sends none. Its graph is not machine-readable, and it cannot be imported back. */
+  async exportSvg(documentId: string, acceptedLosses?: string, region?: ExportRegion): Promise<SvgExport> {
     if (acceptedLosses !== undefined && !/^[a-f0-9]{64}$/.test(acceptedLosses)) {
       throw new ApiError('invalid_request', 'The export loss consent digest is invalid.', 0)
     }
+    const regionParameter = regionParameters(region)
     const request = requestId()
     const reply = drawingExportReply(await this.write('/api/v1/operations', {
       contract: 1, request_id: request, profile: 'preserve-semantics', operation: 'document.export',
       parameters: {
-        format: 'svg', document_id: documentId,
+        format: 'svg', document_id: documentId, ...regionParameter,
         ...(acceptedLosses === undefined ? {} : { accepted_losses: acceptedLosses }),
       },
     }, 'reload'), request)
@@ -1169,6 +1194,7 @@ export class DocumentClient {
         model === undefined || model.length === 0 || !isRecord(result.snapshot)) {
       throw new ApiError('incompatible_response', 'The service returned an invalid SVG drawing export.', 200)
     }
+    assertDrewRegion(region, result.region)
     const snapshot = DocumentClient.document({ api_version: API_VERSION, ...result.snapshot }).document
     if (snapshot.id !== documentId || snapshot.revision !== reply.revision) {
       throw new ApiError('incompatible_response', 'The export used a different drawing or revision.', 200)
@@ -1179,8 +1205,8 @@ export class DocumentClient {
     }
   }
 
-  /** Writes the editable drawing as a PNG picture of its SVG drawing, rasterized by the service with bundled fonts. It cannot be imported back. */
-  async exportPng(documentId: string, settings: PngExportSettings, acceptedLosses?: string): Promise<PngExport> {
+  /** Writes the editable drawing as a PNG picture of its SVG drawing, rasterized by the service with bundled fonts. `region` is the part of the drawing to draw; absent or the whole drawing sends none. It cannot be imported back. */
+  async exportPng(documentId: string, settings: PngExportSettings, acceptedLosses?: string, region?: ExportRegion): Promise<PngExport> {
     if (acceptedLosses !== undefined && !/^[a-f0-9]{64}$/.test(acceptedLosses)) {
       throw new ApiError('invalid_request', 'The export loss consent digest is invalid.', 0)
     }
@@ -1188,11 +1214,12 @@ export class DocumentClient {
     if (!Number.isFinite(dpi) || dpi < MIN_PNG_DPI || dpi > MAX_PNG_DPI || parsePngBackground(background) === null) {
       throw new ApiError('invalid_request', 'The PNG resolution must be from 72 to 600 dpi and the background transparent or white.', 0)
     }
+    const regionParameter = regionParameters(region)
     const request = requestId()
     const reply = drawingExportReply(await this.write('/api/v1/operations', {
       contract: 1, request_id: request, profile: 'preserve-semantics', operation: 'document.export',
       parameters: {
-        format: 'png', document_id: documentId, dpi, background,
+        format: 'png', document_id: documentId, dpi, background, ...regionParameter,
         ...(acceptedLosses === undefined ? {} : { accepted_losses: acceptedLosses }),
       },
     }, 'reload'), request)
@@ -1206,6 +1233,7 @@ export class DocumentClient {
         model !== PNG_EXPORT_MODEL || !isRecord(result.snapshot)) {
       throw new ApiError('incompatible_response', 'The service returned an invalid PNG drawing export.', 200)
     }
+    assertDrewRegion(region, result.region)
     const snapshot = DocumentClient.document({ api_version: API_VERSION, ...result.snapshot }).document
     if (snapshot.id !== documentId || snapshot.revision !== reply.revision) {
       throw new ApiError('incompatible_response', 'The export used a different drawing or revision.', 200)
@@ -1217,27 +1245,29 @@ export class DocumentClient {
     }
   }
 
-  /** Writes the editable drawing as a PDF document of its SVG drawing: one page per page cell of the page setup, or one page without one. It cannot be imported back. */
-  async exportPdf(documentId: string, acceptedLosses?: string): Promise<PdfExport> {
+  /** Writes the editable drawing as a PDF document of its SVG drawing: one page per page cell of the page setup, or one page without one. `region` is the part of the drawing to draw; absent or the whole drawing sends none. It cannot be imported back. */
+  async exportPdf(documentId: string, acceptedLosses?: string, region?: ExportRegion): Promise<PdfExport> {
     if (acceptedLosses !== undefined && !/^[a-f0-9]{64}$/.test(acceptedLosses)) {
       throw new ApiError('invalid_request', 'The export loss consent digest is invalid.', 0)
     }
+    const regionParameter = regionParameters(region)
     const request = requestId()
     const reply = drawingExportReply(await this.write('/api/v1/operations', {
       contract: 1, request_id: request, profile: 'preserve-semantics', operation: 'document.export',
       parameters: {
-        format: 'pdf', document_id: documentId,
+        format: 'pdf', document_id: documentId, ...regionParameter,
         ...(acceptedLosses === undefined ? {} : { accepted_losses: acceptedLosses }),
       },
     }, 'reload'), request)
     const { result, model } = reply
-    const pages = pdfPageSizes(result.pages)
+    const pages = pdfPageSizes(result.pages, regionPageIndex(region))
     if (!isPdfContent(result.content) || result.media_type !== 'application/pdf' || pages === undefined ||
         result.page_count !== pages.length ||
         typeof result.font_bundle !== 'string' || result.font_bundle.length === 0 ||
         model !== PDF_EXPORT_MODEL || !isRecord(result.snapshot)) {
       throw new ApiError('incompatible_response', 'The service returned an invalid PDF drawing export.', 200)
     }
+    assertDrewRegion(region, result.region)
     const snapshot = DocumentClient.document({ api_version: API_VERSION, ...result.snapshot }).document
     if (snapshot.id !== documentId || snapshot.revision !== reply.revision) {
       throw new ApiError('incompatible_response', 'The export used a different drawing or revision.', 200)

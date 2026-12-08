@@ -1,0 +1,172 @@
+{
+  "id": "export-region",
+  "title": "A carbon chain on a 2-cell page grid exports its second page cell as an SVG whose view box is that cell, and a PDF of the selection of its first atom as one page of the selection's size, each with the chemical graph loss only",
+  "requirements": [
+    "RENDER-01",
+    "RENDER-02"
+  ],
+  "axis": "scene",
+  "kind": "accept",
+  "steps": [
+    {
+      "call": "create",
+      "bind": "d"
+    },
+    {
+      "call": "transact",
+      "document": "d",
+      "expected_revision": 0,
+      "commands": [
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "C",
+          "position": {
+            "x": 26,
+            "y": -15
+          },
+          "bond_to": {
+            "atom": "$0",
+            "order": "single"
+          }
+        },
+        {
+          "op": "add_atom",
+          "element": "O",
+          "position": {
+            "x": 52,
+            "y": 0
+          },
+          "bond_to": {
+            "atom": "$1",
+            "order": "single"
+          }
+        },
+        {
+          "op": "set_page_setup",
+          "page_setup": {
+            "preset": "custom",
+            "size_pt": {
+              "width": 200,
+              "height": 200
+            },
+            "margins_pt": {
+              "top": 20,
+              "right": 20,
+              "bottom": 20,
+              "left": 20
+            },
+            "origin_pt": {
+              "x": -60,
+              "y": -60
+            },
+            "columns": 2,
+            "rows": 1
+          }
+        }
+      ],
+      "expect": {
+        "document": {
+          "revision": 1
+        }
+      }
+    },
+    {
+      "call": "operation",
+      "document": "d",
+      "request": {
+        "contract": 1,
+        "request_id": "export-region-svg",
+        "profile": "preserve-semantics",
+        "operation": "document.export",
+        "parameters": {
+          "format": "svg",
+          "region": {
+            "kind": "page",
+            "index": 1
+          }
+        }
+      },
+      "expect": {
+        "outcome": "partial",
+        "result": {
+          "view_box": {
+            "x": 140,
+            "y": -60,
+            "width": 200,
+            "height": 200
+          },
+          "region": {
+            "kind": "page",
+            "index": 1
+          }
+        },
+        "loss_report": [
+          {
+            "feature": "chemical_graph",
+            "source_path": "document",
+            "disposition": "dropped",
+            "semantic_impact": "chemistry"
+          }
+        ]
+      }
+    },
+    {
+      "call": "operation",
+      "document": "d",
+      "request": {
+        "contract": 1,
+        "request_id": "export-region-pdf",
+        "profile": "preserve-semantics",
+        "operation": "document.export",
+        "parameters": {
+          "format": "pdf",
+          "region": {
+            "kind": "selection",
+            "selection": {
+              "atoms": [
+                "a1"
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "outcome": "partial",
+        "result": {
+          "page_count": 1,
+          "pages": [
+            {
+              "index": 0
+            }
+          ],
+          "region": {
+            "kind": "selection",
+            "selection": {
+              "objects": [],
+              "atoms": [
+                "a1"
+              ],
+              "bonds": []
+            }
+          }
+        },
+        "loss_report": [
+          {
+            "feature": "chemical_graph",
+            "source_path": "document",
+            "disposition": "dropped",
+            "semantic_impact": "chemistry"
+          }
+        ]
+      }
+    }
+  ]
+}

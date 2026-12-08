@@ -21,6 +21,7 @@ import {
   type DocumentListResponse,
   type DocumentResponse,
   type DocumentView,
+  type ExportRegion,
   type InterchangeFormat,
   type InterchangeInput,
   type LayoutApplied,
@@ -984,12 +985,12 @@ export function useDocumentEditor() {
       client.exportCt(id, format, ctab, acceptedLosses), []),
     exportInterchange: useCallback((id: string, format: InterchangeFormat, acceptedLosses?: string) =>
       guardedDrawingExport(id, () => client.exportInterchange(id, format, acceptedLosses)), [guardedDrawingExport]),
-    exportSvg: useCallback((id: string, acceptedLosses?: string) =>
-      guardedDrawingExport(id, () => client.exportSvg(id, acceptedLosses)), [guardedDrawingExport]),
-    exportPng: useCallback((id: string, settings: PngExportSettings, acceptedLosses?: string) =>
-      guardedDrawingExport(id, () => client.exportPng(id, settings, acceptedLosses)), [guardedDrawingExport]),
-    exportPdf: useCallback((id: string, acceptedLosses?: string) =>
-      guardedDrawingExport(id, () => client.exportPdf(id, acceptedLosses)), [guardedDrawingExport]),
+    exportSvg: useCallback((id: string, acceptedLosses?: string, region?: ExportRegion) =>
+      guardedDrawingExport(id, () => client.exportSvg(id, acceptedLosses, region)), [guardedDrawingExport]),
+    exportPng: useCallback((id: string, settings: PngExportSettings, acceptedLosses?: string, region?: ExportRegion) =>
+      guardedDrawingExport(id, () => client.exportPng(id, settings, acceptedLosses, region)), [guardedDrawingExport]),
+    exportPdf: useCallback((id: string, acceptedLosses?: string, region?: ExportRegion) =>
+      guardedDrawingExport(id, () => client.exportPdf(id, acceptedLosses, region)), [guardedDrawingExport]),
     importCt: useCallback((input: CtImport, snapshot: DocumentView, generation: number) =>
       importDocument(input, snapshot, generation, () => client.importCt(input)), [importDocument]),
     previewSmiles: useCallback((id: string, revision: number, source: string) =>

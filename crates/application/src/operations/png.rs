@@ -1,12 +1,14 @@
 //! The PNG picture export (P39 S1) as `document.export` with `format: "png"`: the SVG drawing of
 //! the same snapshot (`operations/svg.rs`) rasterized by the connected rasterizer
-//! (`crate::raster`). Export only; it changes neither the document nor its history.
+//! (`crate::raster`). The picture is of the region the request names, as the SVG export draws it
+//! (`operations/region.rs`). Export only; it changes neither the document nor its history.
 
 use serde::Serialize;
 use serde_json::Map;
 
 use super::interchange::export_consent_refusal;
 use super::png_losses::raster_losses;
+use super::region::{ExportRegion, region_losses, region_view_box};
 use super::{
     Diagnostic, DocumentResult, Known, OperationResponse, OperationResult, Outcome, converted,
     diagnostic, failure,
@@ -25,6 +27,9 @@ use crate::{Application, CapabilityCatalog, DocumentRepository, transport_base64
 pub(super) struct PngExportParameters {
     format: String,
     document_id: String,
+    /// The part of the drawing to draw. Absent means the whole drawing.
+    #[serde(default)]
+    region: Option<ExportRegion>,
     /// The pixels per inch of the picture, from 72 to 600. Absent means 96.
     #[serde(default)]
     dpi: Option<f64>,
@@ -36,16 +41,20 @@ pub(super) struct PngExportParameters {
     accepted_losses: Option<String>,
 }
 
-/// A PNG picture of the document's drawing, with the working copy it was drawn from. Its losses
-/// are the losses of the SVG drawing and the raster losses of the bundled fonts.
+/// A PNG picture of the document's drawing, or of the region the request named, with the working
+/// copy it was drawn from. Its losses are the losses of the SVG drawing and the raster losses of
+/// the bundled fonts.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PngExportResult {
     /// The PNG file in canonical base64.
     pub content: String,
     /// Always `image/png`.
     pub media_type: &'static str,
-    /// The drawing's `viewBox`, in pt.
+    /// The `viewBox` drawn, in pt: the drawing's, or the region's.
     pub view_box: ViewBox,
+    /// The region the export drew, as the request named it: `{ "kind": "drawing" }` when it named
+    /// none.
+    pub region: ExportRegion,
     /// The label advance table that the drawing's label widths were measured with.
     pub font_table: &'static str,
     /// The width of the picture, in pixels.
@@ -63,11 +72,11 @@ pub struct PngExportResult {
 }
 
 impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
-    /// Draws the picture from the document view taken under the session lock, so the lock is not
-    /// held while the picture is drawn. A size the resource policy refuses is refused before any
-    /// picture is allocated. The reply is checked against the reply limit as a whole, with its
-    /// snapshot and losses, and the losses are checked for consent against the PNG bytes before the
-    /// reply is returned.
+    /// Draws the picture of the requested region, or of the whole drawing, from the document view
+    /// taken under the session lock, so the lock is not held while the picture is drawn. A size the
+    /// resource policy refuses is refused before any picture is allocated. The reply is checked
+    /// against the reply limit as a whole, with its snapshot and losses, and the losses are checked
+    /// for consent against the PNG bytes before the reply is returned.
     pub(super) fn png_export(&self, known: &Known, p: PngExportParameters) -> OperationResponse {
         debug_assert_eq!(p.format, "png", "the dispatcher routes only PNG here");
         let dpi = p.dpi.unwrap_or(DEFAULT_DPI);
@@ -99,15 +108,21 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 );
             }
         };
-        // The layout is taken once: the SVG text and the drawn text both come from it.
-        let (layout, view_box) = svg::layout_and_view_box(&snapshot.document);
+        let region = p.region.unwrap_or_default();
+        // The layout is taken once: the region, the SVG text and the drawn text all come from it.
+        let (layout, drawing_box) = svg::layout_and_view_box(&snapshot.document);
+        let (drawn, view_box) =
+            match region_view_box(&region, &snapshot.document, &layout, drawing_box) {
+                Ok(resolved) => resolved,
+                Err(refusal) => return known.invalid(refusal),
+            };
         let (width_px, height_px) = match raster::pixel_size(view_box.width, view_box.height, dpi) {
             Ok(size) => size,
             Err(refusal) => return known.invalid(size_refusal(refusal)),
         };
         let svg_text = svg::write_document(&snapshot.document, &layout, view_box);
         let texts = drawn_text(&snapshot.document, &layout);
-        let mut losses = svg::svg_losses(&snapshot.document);
+        let mut losses = region_losses(&snapshot.document, drawn.as_ref());
         losses.extend(raster_losses(&texts, rasterizer.as_ref()));
         let png = match rasterizer.rasterize(&RasterRequest {
             svg: &svg_text,
@@ -132,6 +147,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             content: String::new(),
             media_type: "image/png",
             view_box,
+            region,
             font_table: ADVANCE_TABLE_ID,
             width_px,
             height_px,

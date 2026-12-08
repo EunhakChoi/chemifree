@@ -34,6 +34,7 @@ pub(crate) mod page;
 mod pdf;
 mod png;
 mod png_losses;
+mod region;
 mod render_scene;
 mod reply;
 mod scene_clipboard;

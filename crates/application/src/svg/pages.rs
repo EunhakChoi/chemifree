@@ -67,7 +67,7 @@ pub struct ScenePages {
 }
 
 /// An ink box `(left, top, right, bottom)` in pt.
-type Ink = (f64, f64, f64, f64);
+pub(super) type Ink = (f64, f64, f64, f64);
 
 /// The page grid of a view: `columns` by `rows` cells of `width` by `height` pt from the origin
 /// `(x, y)`, each cell's printable rectangle being the cell minus its margins.
@@ -82,6 +82,13 @@ struct Grid {
     left: f64,
     columns: u16,
     rows: u16,
+}
+
+/// The number of page cells of `view` and its cell at row-major `index` (`None` when `index` is
+/// outside the grid), without placing any unit; `None` when the document has no page setup.
+pub(super) fn grid_cell(view: &DocumentView, index: usize) -> Option<(usize, Option<PageCell>)> {
+    let grid = Grid::of(view)?;
+    Some((grid.cell_count(), grid.cell(index)))
 }
 
 impl Grid {
@@ -180,7 +187,7 @@ pub(crate) fn page_units(view: &DocumentView, layout: &DrawingLayout) -> Option<
 /// Every unit of `view` with its ink, in the order of `scene.roots`. A root instance gives one unit
 /// per connected component of the graph. Any other root gives one unit, whose ink is the ink of the
 /// object and of everything under it, and `None` when the layout draws none.
-fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUnit, Option<Ink>)> {
+pub(super) fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUnit, Option<Ink>)> {
     let lookup = Lookup::new(view, layout);
     let graph_components = components(view);
     let mut listed = Vec::new();
@@ -337,7 +344,7 @@ fn layout_id(object: &ObjectLayout) -> &str {
 }
 
 /// The smallest box that holds every box of `inks`, or `None` when none of them has ink.
-fn joined_ink(inks: impl Iterator<Item = Option<Ink>>) -> Option<Ink> {
+pub(super) fn joined_ink(inks: impl Iterator<Item = Option<Ink>>) -> Option<Ink> {
     inks.flatten().reduce(|first, second| {
         (
             first.0.min(second.0),
@@ -363,7 +370,7 @@ fn most_overlapped(cells: &[PageCell], ink: Ink) -> Option<usize> {
 }
 
 /// The area that `ink` and `rect` share, or 0 when they share no area of positive width and height.
-fn overlap_area(ink: Ink, rect: &PageRect) -> f64 {
+pub(super) fn overlap_area(ink: Ink, rect: &PageRect) -> f64 {
     let (left, top, right, bottom) = ink;
     let width = right.min(rect.x + rect.width) - left.max(rect.x);
     let height = bottom.min(rect.y + rect.height) - top.max(rect.y);
@@ -375,7 +382,7 @@ fn overlap_area(ink: Ink, rect: &PageRect) -> f64 {
 }
 
 /// Whether `ink` lies inside `printable`, its edges included.
-fn lies_within(ink: Ink, printable: &PageRect) -> bool {
+pub(super) fn lies_within(ink: Ink, printable: &PageRect) -> bool {
     let (left, top, right, bottom) = ink;
     left >= printable.x
         && top >= printable.y
