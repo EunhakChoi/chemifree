@@ -34,6 +34,7 @@ pub mod nickname_data;
 pub mod nmr_profile;
 mod operations;
 mod page_edit;
+pub mod pdf;
 pub mod phase4_aqsoldb;
 pub mod phase4_clogp;
 pub mod phase4_cmr;
@@ -178,6 +179,8 @@ pub struct Application<C, R> {
     smiles_codec: Option<Arc<dyn smiles::SmilesCodec>>,
     /// The rasterizer behind `document.export` with format `png`; none unless connected.
     rasterizer: Option<Arc<dyn raster::Rasterizer>>,
+    /// The PDF writer behind `document.export` with format `pdf`; none unless connected.
+    pdf_writer: Option<Arc<dyn pdf::PdfWriter>>,
     inchi_provider: Option<Arc<dyn inchi::InchiProvider>>,
     inchi_provider_error: Option<inchi::InchiError>,
     /// The labeler behind `chem.cip`; the built-in one unless replaced.
@@ -266,6 +269,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             },
             smiles_codec: None,
             rasterizer: None,
+            pdf_writer: None,
             inchi_provider: None,
             inchi_provider_error: None,
             cip_labeler: Arc::new(cip::BuiltinCip),
@@ -314,6 +318,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 .map(|codec| codec.binary_input_limit()),
             smiles: self.smiles_codec.as_ref().map(|codec| codec.limits()),
             raster: self.rasterizer.is_some(),
+            pdf: self.pdf_writer.is_some(),
         });
         Self {
             format_text,
@@ -400,6 +405,17 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
     pub fn with_rasterizer(self, rasterizer: impl raster::Rasterizer + 'static) -> Self {
         Self {
             rasterizer: Some(Arc::new(rasterizer)),
+            ..self
+        }
+        .with_format_text()
+    }
+
+    /// Connects the PDF writer behind `document.export` with `format: "pdf"`. PDF is listed
+    /// beside SVG, so it is executable only with a format codec connected too.
+    #[must_use]
+    pub fn with_pdf_writer(self, writer: impl pdf::PdfWriter + 'static) -> Self {
+        Self {
+            pdf_writer: Some(Arc::new(writer)),
             ..self
         }
         .with_format_text()

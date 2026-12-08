@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P40 S4a: PDF 내보내기 (HTTP·CLI·MCP)
+
+결정(2026-12-08): 사용자가 krilla·krilla-svg로 SVG 내보내기를 그리기로 정했고(usvg/resvg 0.47 트리 공존), 인쇄는 PDF 내려받기다. 나머지는 조언자 둘이 일치했다. `document.export` `format: "pdf"`은 페이지 설정이 있으면 칸마다 한 쪽을 만든다. 빈 칸도 넣고, 행 우선 순서이며, 쪽 크기는 칸이고, 칸 원점으로 옮긴 뒤 칸으로 자른다. 설정이 없으면 SVG view box 크기의 한 쪽이다. 거절 코드는 `pdf_empty_drawing`, `pdf_too_large`(한 변 14,400pt 초과, 또는 응답 8 MiB 초과), `pdf_render_failed`, `pdf_writer_unavailable`(unsupported)다. 손실은 SVG 손실(page_setup 제외) + `pdf_page_crossing`·`pdf_off_grid`(동의 필요, S2 page_units에서 계산) + PNG의 글꼴 손실(같은 코드)이고, digest는 PDF 바이트를 포함한다. 구성: 포트 `crates/application/src/pdf.rs`(`PdfWriter`), 연산 `operations/pdf.rs`, providers `KrillaPdfWriter`(`crates/providers/src/pdf.rs`), 공유 글꼴 모듈 `crates/providers/src/fonts.rs`(래스터화기와 함께 씀, PDF는 fontdb 0.23에 따로 적재), host 연결. 글자는 실제 텍스트로 넣고, 날짜가 없고 id는 내용 해시라 바이트가 결정적이다. 래스터화기와 같은 글꼴을 고르는지 시험한다. 모델 `chemifree-pdf-1`. MCP 내보내기 도구가 pdf를 받는다. 시험: `crates/providers/tests/pdf_writer.rs`, `crates/application/tests/pdf_export.rs`, conformance `pdf-export-pages`·`pdf-export-refused`, contract-smoke의 HTTP=CLI PDF 왕복(프로세스 간 결정성). 한계: 쪽마다 전체 그림을 다시 그려 칸이 많으면 파일이 커지고, 시간 제한은 없다. 다음: S4b(웹 Export 카드 PDF·Print).
+
 ## P40 S3: 웹 페이지 설정 카드와 페이지 격자
 
 결정(2026-12-08): 조언자 일치 항목에 더해, 사용자가 처음 격자를 한 칸으로, 위치를 오른쪽 카드로 정했다. Pages 스위치를 켜면 `set_page_setup` 하나를 보낸다(A4 세로, 여백 36pt, 1×1, 원점은 현재 `render.scene` view box 왼쪽 위에서 여백을 뺀 값의 정수 pt 내림, 빈 그림이나 배치가 없으면 (0,0)). 끄면 null을 보낸다. 원점 필드는 없다. 카드(`apps/web/src/components/page-setup-card.tsx`, 도우미 `editor/page-setup.ts`)에서 프리셋·방향·Custom 크기·여백·행/열을 표시 단위로 고친다. 변경마다 최신 스냅샷에서 만든 전체 설정을 보내고, 최신과 같으면 보내지 않는다. 앞선 값으로 되돌려 입력해도 큐에서 최신과 비교하므로 마지막 입력이 이긴다. 페이지 목록(1부터 센 이름, 멤버·crossing·off-grid 수)이 있고, Move/Duplicate는 계획을 보여 준 뒤 Confirm으로 실행한다. 캔버스는 설정이 있으면 `render.scene`을 요청하고, `editor/page-grid.tsx`가 `pages`만으로 칸·인쇄 영역·crossing 칸을 그린다. Fit은 칸을 포함하고, 상태 줄과 배치 실패 문구가 있다. 스타일 설정의 숫자 입력은 `LengthInput`으로 뽑아 함께 쓴다. 시험: `web-page-scene-client-check.mjs`, `web-page-setup-client-check.mjs`(test:client), 실제 서버 브라우저 검사 `web-pages-check.mjs`(`test:browser:pages`, CI 단계). 다음: S4(PDF, krilla).
@@ -1338,7 +1342,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 119개(implemented 74, partial 10, unverified 2, not_implemented 33) · conformance 사례 127개(passed 127: accept 92·reject 35, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 119개(implemented 74, partial 10, unverified 2, not_implemented 33) · conformance 사례 129개(passed 129: accept 93·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 

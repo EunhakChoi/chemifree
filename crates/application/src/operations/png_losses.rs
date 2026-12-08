@@ -1,17 +1,21 @@
-//! The raster losses of a PNG export (P39 S1), computed before rasterizing from the drawn text
-//! (`svg::drawn_text`) and the rasterizer's bundled faces. Feature order:
+//! The raster losses of a PNG or PDF export (P39 S1, P40 S4a), computed before the export draws
+//! the picture, from the drawn text (`svg::drawn_text`) and the bundled faces of the rasterizer or
+//! the PDF writer. Feature order:
 //! `raster_font_substituted`, then `raster_glyph_missing`; one loss per feature.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Loss, LossConsent, LossDisposition, SemanticImpact};
-use crate::raster::{BundledFace, FaceRequest, Rasterizer};
+use crate::raster::{BundledFace, BundledFonts, FaceRequest};
 use crate::svg::{DrawnText, TextOwner, id_list};
 
 /// The raster losses of drawing the `texts` (`svg::drawn_text`) with `rasterizer`:
 /// `raster_font_substituted` first, then `raster_glyph_missing`, each only when it applies.
 #[must_use]
-pub(super) fn raster_losses(texts: &[DrawnText], rasterizer: &dyn Rasterizer) -> Vec<Loss> {
+pub(super) fn raster_losses<F: BundledFonts + ?Sized>(
+    texts: &[DrawnText],
+    rasterizer: &F,
+) -> Vec<Loss> {
     substitutions(texts, rasterizer)
         .into_iter()
         .chain(missing_glyphs(texts, rasterizer))
@@ -21,7 +25,7 @@ pub(super) fn raster_losses(texts: &[DrawnText], rasterizer: &dyn Rasterizer) ->
 /// The loss of text that is drawn with a face other than the requested one. A requested face that
 /// the bundle lacks is drawn with the face the rasterizer resolves it to, and a character that the
 /// requested face lacks is drawn with another bundled face. `None` when neither happens.
-fn substitutions(texts: &[DrawnText], rasterizer: &dyn Rasterizer) -> Option<Loss> {
+fn substitutions<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F) -> Option<Loss> {
     // The rasterizer is asked once per request and once per (request, character) pair.
     let mut faces: BTreeMap<FaceRequest, Option<BundledFace>> = BTreeMap::new();
     let mut fallbacks: BTreeMap<(FaceRequest, char), Option<BundledFace>> = BTreeMap::new();
@@ -116,7 +120,7 @@ fn substitutions(texts: &[DrawnText], rasterizer: &dyn Rasterizer) -> Option<Los
 /// The loss of characters that no bundled face has a glyph for, so the picture does not draw them
 /// as written. It names the atoms and captions whose text holds them. `None` when every drawn
 /// character is covered.
-fn missing_glyphs(texts: &[DrawnText], rasterizer: &dyn Rasterizer) -> Option<Loss> {
+fn missing_glyphs<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F) -> Option<Loss> {
     // The rasterizer is asked once per character.
     let mut covered: BTreeMap<char, bool> = BTreeMap::new();
     let mut characters: BTreeSet<char> = BTreeSet::new();

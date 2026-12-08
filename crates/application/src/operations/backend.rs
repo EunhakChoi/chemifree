@@ -19,6 +19,9 @@ pub(super) enum Backend {
     /// The PNG picture of the SVG drawing: export only. Like SVG it is served only by an
     /// application with a format codec connected; the export itself checks the rasterizer.
     Png,
+    /// The PDF of the SVG drawing: export only. Like SVG and PNG it is served only by an
+    /// application with a format codec connected; the export itself checks the PDF writer.
+    Pdf,
     /// A raster format other than PNG (JPEG, GIF, BMP, TIFF or WebP): never read or written.
     OtherRaster,
     /// The format names a provider that is not connected.
@@ -58,13 +61,14 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             Some("mol" | "sdf" | "mol-v2000" | "mol-v3000") => {
                 (Backend::Ct, "MOL/SDF", self.ctfile_codec.is_some())
             }
-            // SVG, PNG and the other raster names have no codec of their own, so they have no
+            // SVG, PNG, PDF and the other raster names have no codec of their own, so they have no
             // `connected` check. Document import and export are executable only when a format
             // codec is attached (see `with_format_text`). Under preserve-semantics, a bare
             // `Application::new` refuses them all as not_running before this call; legacy-observed
             // refuses them earlier as profile_unavailable.
             Some("svg") => return Backend::Svg,
             Some("png") => return Backend::Png,
+            Some("pdf") => return Backend::Pdf,
             Some("jpeg" | "jpg" | "gif" | "bmp" | "tiff" | "tif" | "webp") => {
                 return Backend::OtherRaster;
             }

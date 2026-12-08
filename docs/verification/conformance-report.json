@@ -1,6 +1,6 @@
 {
   "report_version": 1,
-  "suite_version": 38,
+  "suite_version": 39,
   "results": [
     {
       "id": "caption-shadow-history",
@@ -192,7 +192,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "43d2b1ccc76055094158c9a356109b4f620d1e5cb78361acb70f2ee495e19078"
+      "case_sha256": "505084118b4d1b02b3dac8f06c0f74ad50ffecc629701c642e95045d46d3ea58"
     },
     {
       "id": "formula-and-mass",
@@ -1708,6 +1708,34 @@
       "case_sha256": "b903d7b6d77cd53380f33af6cc2b95acdfae40d00e0c67d689f20d057266adc2"
     },
     {
+      "id": "pdf-export-pages",
+      "title": "A carbon chain ending in an oxygen exports under an A4 page setup of two cells as a two-page PDF, one page per cell, each the A4 cell size, with exactly the loss of its SVG drawing",
+      "requirements": [
+        "RENDER-01",
+        "RENDER-02"
+      ],
+      "axis": "scene",
+      "kind": "accept",
+      "outcome": "passed",
+      "pending": null,
+      "failure": null,
+      "case_sha256": "1fd1afc90585da0d28e059d50be94c7bae5972ef1aa4ccb84fffedb1f9757a53"
+    },
+    {
+      "id": "pdf-export-refused",
+      "title": "PDF export refuses an empty drawing, a drawing over 14,400 pt with no page setup, an unknown parameter and an off-grid unit without consent, a PDF import is refused with unsupported_format, and no export changes the revision",
+      "requirements": [
+        "RENDER-01",
+        "RENDER-02"
+      ],
+      "axis": "scene",
+      "kind": "reject",
+      "outcome": "passed",
+      "pending": null,
+      "failure": null,
+      "case_sha256": "a6a4649b545ac6ac6ea784e43699458d397547c1d63349f50466b748d23e3442"
+    },
+    {
       "id": "render-scene-layout",
       "title": "render.scene returns the layout the SVG export draws for a carbon chain ending in an oxygen, as data, read-only",
       "requirements": [
@@ -1736,17 +1764,17 @@
   ],
   "counts": {
     "accept": {
-      "passed": 92,
+      "passed": 93,
       "failed": 0,
       "not_run": 0
     },
     "reject": {
-      "passed": 35,
+      "passed": 36,
       "failed": 0,
       "not_run": 0
     },
     "total": {
-      "passed": 127,
+      "passed": 129,
       "failed": 0,
       "not_run": 0
     }

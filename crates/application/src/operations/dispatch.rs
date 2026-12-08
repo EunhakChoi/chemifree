@@ -22,6 +22,7 @@ use super::inchi::InchiParameters;
 use super::layout::LayoutParameters;
 use super::molfile::{CtExportParameters, CtImportParameters, ct_format_alias};
 use super::page;
+use super::pdf::PdfExportParameters;
 use super::png::PngExportParameters;
 use super::render_scene::RenderSceneParameters;
 use super::reply::{
@@ -559,6 +560,11 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     "PNG is written by document.export only; it cannot be imported.",
                     Map::new(),
                 )),
+                Backend::Pdf => known.invalid(diagnostic(
+                    "unsupported_format",
+                    "PDF is written by document.export only; it cannot be imported.",
+                    Map::new(),
+                )),
                 Backend::OtherRaster => known.invalid(other_raster()),
                 Backend::NotConnected(provider) => known.invalid(not_connected(provider)),
             },
@@ -584,6 +590,10 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 },
                 Backend::Png => match parameters::<PngExportParameters>(parameters_value) {
                     Ok(p) => self.png_export(known, p),
+                    Err(invalid) => known.invalid(invalid),
+                },
+                Backend::Pdf => match parameters::<PdfExportParameters>(parameters_value) {
+                    Ok(p) => self.pdf_export(known, p),
                     Err(invalid) => known.invalid(invalid),
                 },
                 Backend::OtherRaster => known.invalid(other_raster()),

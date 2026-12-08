@@ -1,5 +1,5 @@
 {
-  "suite_version": 38,
+  "suite_version": 39,
   "cases": [
     "cases/caption-shadow-history.json",
     "cases/transaction-all-or-nothing.json",
@@ -126,6 +126,8 @@
     "cases/svg-import-refused.json",
     "cases/png-export-drawing.json",
     "cases/png-export-refused.json",
+    "cases/pdf-export-pages.json",
+    "cases/pdf-export-refused.json",
     "cases/render-scene-layout.json",
     "cases/render-scene-unknown-parameter-refused.json"
   ]

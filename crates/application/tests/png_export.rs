@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use chemifree_application::raster::{
-    BundledFace, FaceRequest, RasterError, RasterRequest, Rasterizer,
+    BundledFace, BundledFonts, FaceRequest, RasterError, RasterRequest, Rasterizer,
 };
 use chemifree_application::{Application, transport_base64};
 use chemifree_providers::interchange_codec::LocalInterchangeCodec;
@@ -47,11 +47,7 @@ struct FakeRasterizer {
     bytes: Vec<u8>,
 }
 
-impl Rasterizer for FakeRasterizer {
-    fn font_bundle(&self) -> &'static str {
-        "fake"
-    }
-
+impl BundledFonts for FakeRasterizer {
     fn face_for(&self, request: FaceRequest) -> Option<BundledFace> {
         Some(BundledFace {
             name: "fake",
@@ -66,6 +62,12 @@ impl Rasterizer for FakeRasterizer {
 
     fn fallback_for(&self, _request: FaceRequest, _character: char) -> Option<BundledFace> {
         None
+    }
+}
+
+impl Rasterizer for FakeRasterizer {
+    fn font_bundle(&self) -> &'static str {
+        "fake"
     }
 
     fn rasterize(&self, _request: &RasterRequest<'_>) -> Result<Vec<u8>, RasterError> {

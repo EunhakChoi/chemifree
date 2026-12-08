@@ -9,5 +9,6 @@ Chemifree's independently authored code is MIT licensed. Dependencies retain the
 
 - The service bundles unmodified fonts for PNG export (`crates/providers/assets/fonts/`): [Geist](https://github.com/vercel/geist-font) 1.9.2 Regular and Medium (Copyright 2024 The Geist Project Authors) and [Liberation](https://github.com/liberationfonts/liberation-fonts) 2.1.5 Serif and Mono Regular (Copyright 2010 Google Corporation, Copyright 2012 Red Hat, Inc., Reserved Font Name Liberation), under SIL Open Font License 1.1. [Geist license](crates/providers/assets/fonts/Geist-OFL-1.1.txt), [Liberation license](crates/providers/assets/fonts/Liberation-OFL-1.1.txt).
 - PNG rasterization uses [resvg](https://github.com/linebender/resvg) 0.50 (Apache-2.0 OR MIT) and its tiny-skia (BSD-3-Clause) and font dependencies, pinned in Cargo.lock.
+- PDF export uses [krilla](https://github.com/LaurenzV/krilla) 0.8.2 and krilla-svg 0.8.1 (MIT OR Apache-2.0) with usvg/resvg 0.47 and their font and PDF dependencies (MIT, Apache-2.0, Unicode-3.0), pinned in Cargo.lock.
 
 These license files are also copied to the web distribution at `/licenses/`. npm and Cargo dependencies are pinned in their lockfiles. No proprietary vendor code, chemical engines, or model datasets are distributed by this scaffold.

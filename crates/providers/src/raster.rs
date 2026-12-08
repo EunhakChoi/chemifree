@@ -1,40 +1,20 @@
 //! The PNG rasterizer (P39 S1): resvg 0.50 draws the SVG drawing with four bundled OFL-1.1 faces
-//! (Geist Regular and Medium for sans-serif, Liberation Serif and Liberation Mono Regular for serif
-//! and monospace). No system font is ever loaded and no image path is read from disk.
+//! from `fonts.rs` (Geist Regular and Medium for sans-serif, Liberation Serif and Liberation Mono
+//! Regular for serif and monospace). No system font is ever loaded and no image path is read
+//! from disk.
 
 use std::sync::Arc;
 
 use chemifree_application::raster::{
-    Background, BundledFace, FaceRequest, GenericFamily, RasterError, RasterRequest, Rasterizer,
+    Background, BundledFace, BundledFonts, FaceRequest, GenericFamily, RasterError, RasterRequest,
+    Rasterizer,
 };
 use resvg::usvg::fontdb;
 use resvg::{tiny_skia, usvg};
 use skrifa::MetadataProvider;
 
-/// The id of the bundled fonts, reported as `font_bundle`.
-pub const FONT_BUNDLE: &str = "chemifree-raster-fonts-1";
-
-/// The bundled faces: the font file bytes and the name that each face is reported under. The
-/// order is the load order of the font database, which is the order that usvg's fallback selector
-/// searches.
-const FACES: [(&[u8], &str); 4] = [
-    (
-        include_bytes!("../assets/fonts/Geist-Regular.ttf"),
-        "Geist Regular",
-    ),
-    (
-        include_bytes!("../assets/fonts/Geist-Medium.ttf"),
-        "Geist Medium",
-    ),
-    (
-        include_bytes!("../assets/fonts/LiberationSerif-Regular.ttf"),
-        "Liberation Serif Regular",
-    ),
-    (
-        include_bytes!("../assets/fonts/LiberationMono-Regular.ttf"),
-        "Liberation Mono Regular",
-    ),
-];
+use crate::fonts::BUNDLED_FONTS;
+pub use crate::fonts::FONT_BUNDLE;
 
 /// Draws SVG drawings with resvg and the bundled faces, which it loads once into a font database
 /// of its own. It loads no system font and reads no image reference other than a data URI.
@@ -48,8 +28,8 @@ impl ResvgRasterizer {
     /// Loads the bundled faces and maps the generic families to the faces that they name.
     pub fn new() -> Self {
         let mut database = fontdb::Database::new();
-        let mut faces = Vec::with_capacity(FACES.len());
-        for (data, name) in FACES {
+        let mut faces = Vec::with_capacity(BUNDLED_FONTS.len());
+        for (data, name) in BUNDLED_FONTS {
             let before = database.len();
             database.load_font_data(data.to_vec());
             // A file that does not parse adds no face. The newest face then belongs to an earlier
@@ -115,7 +95,7 @@ impl Default for ResvgRasterizer {
     }
 }
 
-impl Rasterizer for ResvgRasterizer {
+impl BundledFonts for ResvgRasterizer {
     /// The bundled face that usvg's fallback selector draws `character` with when the face that
     /// `request` resolves to lacks it. `None` when that face has the character, or when no bundled
     /// face has it.
@@ -145,19 +125,21 @@ impl Rasterizer for ResvgRasterizer {
         None
     }
 
-    fn font_bundle(&self) -> &'static str {
-        FONT_BUNDLE
-    }
-
     fn face_for(&self, request: FaceRequest) -> Option<BundledFace> {
         let id = self.query(request)?;
         self.bundled(id)
     }
 
     fn covers(&self, character: char) -> bool {
-        FACES.iter().any(|&(data, _)| {
+        BUNDLED_FONTS.iter().any(|&(data, _)| {
             skrifa::FontRef::new(data).is_ok_and(|font| has_glyph(&font, character))
         })
+    }
+}
+
+impl Rasterizer for ResvgRasterizer {
+    fn font_bundle(&self) -> &'static str {
+        FONT_BUNDLE
     }
 
     fn rasterize(&self, request: &RasterRequest<'_>) -> Result<Vec<u8>, RasterError> {
