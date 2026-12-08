@@ -30,6 +30,7 @@ mod layout;
 mod layout_apply;
 mod molfile;
 mod molfile_layout;
+pub(crate) mod page;
 mod png;
 mod png_losses;
 mod render_scene;

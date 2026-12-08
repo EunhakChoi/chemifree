@@ -30,7 +30,7 @@ const BLESS: &str = "CHEMIFREE_BLESS_SVG";
 const EPSILON: f64 = 1e-9;
 /// The model of the drawing's markup, and the model of the layout that `render.scene` returns.
 const SVG_MODEL_ID: &str = "chemifree-svg-6";
-const SCENE_MODEL_ID: &str = "chemifree-scene-4";
+const SCENE_MODEL_ID: &str = "chemifree-scene-5";
 /// The identity orientation: the stored PNG is drawn as it is stored.
 const IDENTITY: ImageOrientationView = ImageOrientationView {
     quarter_turns: 0,

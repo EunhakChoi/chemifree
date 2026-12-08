@@ -2,7 +2,7 @@ import { isImageOrientation, type ImageOrientation, type Position } from '@/lib/
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-4'
+export const SCENE_MODEL = 'chemifree-scene-5'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -32,7 +32,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-4` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-5` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. The layout's `table` and `instances` are checked for their type only, because atoms, bonds
  * and labels stay in TypeScript geometry.

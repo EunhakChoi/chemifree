@@ -24,6 +24,10 @@ pub enum OperationId {
     DocumentTemplateReplace,
     DocumentClipboardSceneCopy,
     DocumentClipboardScenePaste,
+    DocumentPageMovePlan,
+    DocumentPageMove,
+    DocumentPageDuplicatePlan,
+    DocumentPageDuplicate,
     DocumentTransaction,
     HistoryUndo,
     HistoryRedo,
@@ -53,7 +57,7 @@ pub enum OperationId {
 
 impl OperationId {
     /// Every operation, in catalog order.
-    pub const ALL: [Self; 40] = [
+    pub const ALL: [Self; 44] = [
         Self::CapabilitiesInspect,
         Self::DocumentCreate,
         Self::DocumentSnapshot,
@@ -69,6 +73,10 @@ impl OperationId {
         Self::DocumentTemplateReplace,
         Self::DocumentClipboardSceneCopy,
         Self::DocumentClipboardScenePaste,
+        Self::DocumentPageMovePlan,
+        Self::DocumentPageMove,
+        Self::DocumentPageDuplicatePlan,
+        Self::DocumentPageDuplicate,
         Self::DocumentTransaction,
         Self::HistoryUndo,
         Self::HistoryRedo,
@@ -113,6 +121,10 @@ impl OperationId {
             Self::DocumentTemplateReplace => "document.template_replace",
             Self::DocumentClipboardSceneCopy => "document.clipboard_scene_copy",
             Self::DocumentClipboardScenePaste => "document.clipboard_scene_paste",
+            Self::DocumentPageMovePlan => "document.page_move_plan",
+            Self::DocumentPageMove => "document.page_move",
+            Self::DocumentPageDuplicatePlan => "document.page_duplicate_plan",
+            Self::DocumentPageDuplicate => "document.page_duplicate",
             Self::DocumentTransaction => "document.transaction",
             Self::HistoryUndo => "history.undo",
             Self::HistoryRedo => "history.redo",

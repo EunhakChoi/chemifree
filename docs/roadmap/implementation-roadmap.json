@@ -1679,7 +1679,7 @@
     "P39",
     "P12"
    ],
-   "note": "문서 모델이 페이지 하나로 고정돼 있어 첫 PR은 모델 확장(파일 형식 migration 포함)이다. 렌더러 단일화(P38) 뒤에 둔다(docs/ARCHITECTURE.md). 사용자 결정(2026-12-08, 조언자 불일치를 사용자가 정함): 페이지는 하나의 캔버스 위에 놓인 같은 크기 칸의 격자다(페이지가 객체를 소유하지 않고 그래프는 하나). 새 설정의 기본은 A4 세로·여백 36pt, PDF는 krilla(+krilla-svg, resvg 0.47 트리 공존)로 SVG에서 만든다. 인쇄는 PDF 내려받기, 내보내기에 region(drawing·page·selection)을 더해 P39의 crop을 닫는다. 순서: S1 모델·v32, S2 페이지 연산·render.scene 페이지 사각형, S3 웹, S4 PDF, S5 region 내보내기, S6 마감. S1(2026-12-08): 선택적 page_setup(preset·size_pt·margins_pt·origin_pt·columns·rows, orientation은 파생)과 set_page_setup 명령(undo 가능), 스냅샷 필드, 네이티브 v32(v1–31은 키 금지·설정 없음으로 읽음), 제목을 손실로 보고하는 내보내기(SVG·PNG, CDXML/CDX, SMILES)에 page_setup 손실(동의 불필요)을 더했다. 그리기는 바뀌지 않는다."
+   "note": "문서 모델이 페이지 하나로 고정돼 있어 첫 PR은 모델 확장(파일 형식 migration 포함)이다. 렌더러 단일화(P38) 뒤에 둔다(docs/ARCHITECTURE.md). 사용자 결정(2026-12-08, 조언자 불일치를 사용자가 정함): 페이지는 하나의 캔버스 위에 놓인 같은 크기 칸의 격자다(페이지가 객체를 소유하지 않고 그래프는 하나). 새 설정의 기본은 A4 세로·여백 36pt, PDF는 krilla(+krilla-svg, resvg 0.47 트리 공존)로 SVG에서 만든다. 인쇄는 PDF 내려받기, 내보내기에 region(drawing·page·selection)을 더해 P39의 crop을 닫는다. 순서: S1 모델·v32, S2 페이지 연산·render.scene 페이지 사각형, S3 웹, S4 PDF, S5 region 내보내기, S6 마감. S1(2026-12-08): 선택적 page_setup(preset·size_pt·margins_pt·origin_pt·columns·rows, orientation은 파생)과 set_page_setup 명령(undo 가능), 스냅샷 필드, 네이티브 v32(v1–31은 키 금지·설정 없음으로 읽음), 제목을 손실로 보고하는 내보내기(SVG·PNG, CDXML/CDX, SMILES)에 page_setup 손실(동의 불필요)을 더했다. 그리기는 바뀌지 않는다. S2(2026-12-08, 조언자 일치·사용자 결정: 소속은 그린 잉크, 단위는 instance의 연결 성분과 바깥 객체, 가장 많이 겹치는 칸, 경계를 넘는 단위는 이동·복제 거절): render.scene에 pages(칸·인쇄 영역·멤버·crossing·off_grid, chemifree-scene-5)를 더하고, document.page_move(_plan)(두 칸 맞바꿈)와 document.page_duplicate(_plan)(빈 칸으로 복사, 화학은 같은 그래프에 새 원자로)를 냈다."
   },
   {
    "phase": "layout",

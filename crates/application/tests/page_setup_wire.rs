@@ -1,7 +1,7 @@
 //! The page setup over the operation contract (P40 S1): `set_page_setup` as an undoable transaction
-//! command, its snapshot and refusals, its saved form, and the loss rows and `not_laid_out`
-//! entries that report it. The application runs against the real file store, the format codecs and
-//! the bundled-font rasterizer that the export tests attach.
+//! command, its snapshot and refusals, its saved form, the loss rows that the exports report for it,
+//! and the page grid that `render.scene` lays out from it. The application runs against the real
+//! file store, the format codecs and the bundled-font rasterizer that the export tests attach.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 type App = Application<LocalCapabilities, FileDocumentRepository>;
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-/// The feature that a page setup reports in a loss row and in `not_laid_out`.
+/// The feature that the SVG, PNG, CDXML, CDX and SMILES loss rows report for a page setup.
 const FEATURE: &str = "page_setup";
 /// The source path of a page setup's loss row.
 const SOURCE_PATH: &str = "document.page_setup";
@@ -486,7 +486,7 @@ fn the_page_setup_loss_row_is_reported_where_the_title_is_and_nowhere_else() -> 
 }
 
 #[test]
-fn render_scene_lists_a_page_setup_as_not_laid_out_only_when_one_is_set() -> TestResult {
+fn render_scene_lays_out_a_page_setup_and_never_lists_it_as_not_laid_out() -> TestResult {
     let directory = tempfile::tempdir()?;
     let app = new_app(directory.path());
     let plain = new_document(&app)?;
@@ -502,16 +502,31 @@ fn render_scene_lists_a_page_setup_as_not_laid_out_only_when_one_is_set() -> Tes
             .any(|feature| feature.as_str() == FEATURE),
         "a document without a setup lists no page_setup: {without}"
     );
+    assert_eq!(
+        without["result"].get("pages"),
+        Some(&Value::Null),
+        "a document without a setup states pages as null: {without}"
+    );
     let with = send(&app, "render.scene", json!({"document_id": paged}))?;
     expect_outcome(&with, "ok")?;
-    let features = not_laid_out(&with)?;
-    assert_eq!(
-        features
+    assert!(
+        !not_laid_out(&with)?
             .iter()
-            .filter(|feature| feature.as_str() == FEATURE)
-            .count(),
+            .any(|feature| feature.as_str() == FEATURE),
+        "the page grid is laid out, so page_setup is never listed as not laid out: {with}"
+    );
+    let pages = &with["result"]["pages"];
+    assert!(
+        pages.is_object(),
+        "a page setup lays out a page grid: {with}"
+    );
+    let cells = pages["cells"]
+        .as_array()
+        .ok_or_else(|| format!("the page grid has no cells list: {with}"))?;
+    assert_eq!(
+        cells.len(),
         1,
-        "a document with a setup lists page_setup once: {with}"
+        "a4_portrait is one column by one row: {with}"
     );
     Ok(())
 }

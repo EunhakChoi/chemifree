@@ -19,7 +19,7 @@ use crate::tools::{ChemifreeServer, OperationCall};
 /// The executable operations of the catalog that no tool offers, each with its reason. Together with the tools, this
 /// list names every operation that the catalog marks executable. S2 in a reason is the edit slice of `tools`: create,
 /// transaction, undo, redo, save and close.
-pub const NOT_EXPOSED: [(&str, &str); 16] = [
+pub const NOT_EXPOSED: [(&str, &str); 20] = [
     (
         "document.selection_scope",
         "Not exposed yet: the read-only movement targets of a selection given in the request; editor selection and arrangement planning is not exposed in this slice.",
@@ -67,6 +67,22 @@ pub const NOT_EXPOSED: [(&str, &str); 16] = [
     (
         "document.template_replace",
         "Not exposed yet: an atomic edit that replaces a terminal atom with a template anchor; edit operations beyond S2 are a later scope.",
+    ),
+    (
+        "document.page_move_plan",
+        "Not exposed yet: a read-only preview of swapping the contents of two page cells at expected_revision; editor-workflow operations beyond S2 are a later scope.",
+    ),
+    (
+        "document.page_move",
+        "Not exposed yet: an atomic undoable edit that swaps the contents of two page cells; edit operations beyond S2 are a later scope.",
+    ),
+    (
+        "document.page_duplicate_plan",
+        "Not exposed yet: a read-only preview of copying the contents of one page cell into an empty cell at expected_revision; editor-workflow operations beyond S2 are a later scope.",
+    ),
+    (
+        "document.page_duplicate",
+        "Not exposed yet: an atomic undoable edit that copies the contents of one page cell into an empty cell; edit operations beyond S2 are a later scope.",
     ),
     (
         "document.import",
