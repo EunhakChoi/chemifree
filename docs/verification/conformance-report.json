@@ -1683,27 +1683,29 @@
       "id": "png-export-drawing",
       "title": "A carbon chain ending in an oxygen exports as a PNG picture at 144 dpi on white, with the pixel size of its drawing and exactly the loss of its SVG drawing",
       "requirements": [
-        "RENDER-01"
+        "RENDER-01",
+        "RENDER-02"
       ],
       "axis": "scene",
       "kind": "accept",
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "501c59ed80da6be8d510c6a82aac9ce79045bdff195c5a711962f3eba0802f08"
+      "case_sha256": "044cf63e07815de4fbba637302c43487b2ffb391531027ef84bcc370f7350a49"
     },
     {
       "id": "png-export-refused",
       "title": "PNG export refuses an empty drawing and a dpi outside 72 to 600, and a PNG import is refused with unsupported_format; the document revision stays unchanged",
       "requirements": [
-        "RENDER-01"
+        "RENDER-01",
+        "RENDER-02"
       ],
       "axis": "scene",
       "kind": "reject",
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "62e8e23405e2e7a18194e09c0984cb87139bd8d9187ddcf6aa97c59faa48c70e"
+      "case_sha256": "b903d7b6d77cd53380f33af6cc2b95acdfae40d00e0c67d689f20d057266adc2"
     },
     {
       "id": "render-scene-layout",
