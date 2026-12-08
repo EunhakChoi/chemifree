@@ -717,8 +717,8 @@ Native document/draft v31 stores image states with `kind: "image"`,
 object `{ quarter_turns, reflected }` (T3 R4b). Pixel dimensions are derived
 when read. v30 stored images without `orientation` and is read with the identity;
 versions 1–30 forbid the `orientation` key, and versions 1–29 forbid image objects
-anywhere in current/undo/redo states, before retention; future v32 is refused
-untouched. Valid older files
+anywhere in current/undo/redo states, before retention. Native v32 adds the page setup
+(see [Page setup](#page-setup-p40)); future v33 is refused untouched. Valid older files
 keep their existing graph, scene and history behavior, with exact original
 document/draft bytes archived before first replacement/recovery. The 64 MiB
 provider file limit and earlier strict graphic/style profiles remain in force.
@@ -1897,12 +1897,13 @@ Not implemented, and refused rather than approximated: see the first paragraph o
 
 **Baseline.** Labels are centred with `text-anchor="middle"` and `dominant-baseline="central"`. Some non-browser viewers ignore `dominant-baseline`; in those, labels may not be centred on their atoms.
 
-**Losses.** The loss features are the 15 below, in this fixed order; a drawing reports the ones it contains. Each has disposition `dropped`, a `source_path` that starts with `document`, and ID lists in ascending ID order. The consent column says whether the feature needs `accepted_losses`; a `no` loss still appears in `loss_report` and makes the outcome `partial`. Every drawing with an atom reports `chemical_graph`, so a plain drawing exports without consent but with outcome `partial`: the SVG is a picture, and its graph is not machine-readable.
+**Losses.** The loss features are the 16 below, in this fixed order; a drawing reports the ones it contains. Each has disposition `dropped`, a `source_path` that starts with `document`, and ID lists in ascending ID order. The consent column says whether the feature needs `accepted_losses`; a `no` loss still appears in `loss_report` and makes the outcome `partial`. Every drawing with an atom reports `chemical_graph`, so a plain drawing exports without consent but with outcome `partial`: the SVG is a picture, and its graph is not machine-readable.
 
 | feature | `source_path` | `semantic_impact` | consent | when |
 | --- | --- | --- | --- | --- |
 | `chemical_graph` | `document` | `chemistry` | no | any atom: the graph, IDs and states are a picture, not machine-readable |
 | `title` | `document.title` | `document` | no | a non-empty title other than the default |
+| `page_setup` | `document.page_setup` | `document` | no | a page setup is set; the export covers the drawing, not page cells |
 | `selection` | `document.selection` | `document` | no | a non-empty selection |
 | `scene_references` | `document.scene.references` | `document` | no | any reference |
 | `scene_group` | `document.scene.objects[sN]` | `document` | no | each group, which has no ink of its own |
@@ -2477,6 +2478,20 @@ HTTP answers 200 with every operation result, whatever its outcome, and 400 with
 
 Version transitions. Within contract 1, new operations, new optional parameters, new reply and catalog fields, new diagnostic codes, and new sub-operations may be added; clients ignore unknown fields and treat an unknown diagnostic code by its outcome. The browser's readers of server replies follow this rule, except that a `stored` record must equal the snapshot's own record key for key; the readers of the closed native clipboard and template formats do not and refuse unknown fields, and the page builds what it sends from the fields it knows, because the service refuses unknown request fields. Removing or renaming anything, changing a type or a default, making a parameter required, or adding values to `outcome`, `envelope`, `representation`, `execution`, `severity`, `disposition`, or `semantic_impact` needs contract 2. A service that adds contract 2 keeps answering contract 1 requests as before and lists both in `contracts`; a request for a contract it does not speak gets `unsupported_contract` with the supported list. The HTTP `v1` routes are a separate contract and are not changed by this one.
 
+## Page setup (P40)
+
+User decisions (2026-12-08): a page is a grid of equal page cells laid over the one existing canvas; pages do not own objects, and the document keeps one graph. A document without a page setup keeps today's unbounded canvas. P40 S1 adds only the model, the command, the snapshot field, storage and loss reporting; page operations, page rectangles in `render.scene`, the web page controls, PDF and region exports are later slices.
+
+**Shape.** `page_setup` is `null` or `{ preset, size_pt: { width, height }, orientation, margins_pt: { top, right, bottom, left }, origin_pt: { x, y }, columns, rows }`. `preset` is `a4`, `letter` or `custom`; `size_pt` is the laid-out page size in pt with the orientation already applied; `orientation` (`portrait` or `landscape`, landscape exactly when width > height) is derived and only reported, never stored or sent; `origin_pt` is the top-left of the grid's first cell in canvas coordinates. The snapshot always carries `page_setup` (`null` without one). A new setup made by the later slices starts at A4 portrait with 36 pt margins (user decision); this slice stores only what a command sends.
+
+**Rules (Chemifree policy).** Every number is finite. Width and height are 72 to 14,400 pt (14,400 pt is the PDF user-space page limit). `a4` needs 595.2756 × 841.8898 pt and `letter` 612 × 792 pt, either way round, within 0.01 pt; `custom` takes any valid size. Each margin is at least 0, and left + right is less than the width and top + bottom less than the height, so a printable area remains. `columns` and `rows` are 1 to 64 each with at most 256 cells. `origin_pt` and the far edges of the whole grid stay within the document coordinate limit (100,000 pt). The checks run in that order; the first failure is `invalid_command` with reason `page_setup_invalid`, and the message names the field (`page_setup.<field> <rule>`; columns × rows over 256 is reported on `rows`, a grid edge beyond the limit on `origin_pt.x` or `origin_pt.y`, a margin pair on `margins_pt`).
+
+**Command.** `{ "op": "set_page_setup", "page_setup": { ... } | null }` sets or removes the setup (the snapshot shape without `orientation`; `columns` and `rows` are integers). It is one ordinary transaction command: atomic, undoable, replayed by `request_id`, and a no-op when unchanged. The setup is not part of the document settings, so clipboard payload settings and their settings match, templates, preferences and new-document settings are unchanged.
+
+**Storage.** Native document and draft v32 carry `page_setup` (null or the object without `orientation`) in the current state, and every undo/redo entry carries a required `page_setup` change (`null` when unchanged, else `{ before, after }`). Versions 1–31 forbid the key and are read without a setup; v33 is refused untouched; the original bytes are archived before the first replacement, as for earlier versions. The persistence reservation is 512 bytes for each present setup side.
+
+**Losses.** An export that reports the document title as a dropped loss also reports a set page setup as `page_setup` (`document.page_setup`, semantic impact `document`, no consent): the SVG export (and so PNG and `render.scene`'s `not_laid_out`), CDXML/CDX and SMILES.
+
 ## Documents
 
 A document is a titled drawing: one chemical graph (`m1`) and one page (`p1`) with an ordered tree of molecule instances, groups, and simple line, rectangle, or arrow graphics. Each instance draws the whole graph with one position per atom. A directed reference owned by a scene object can name another scene object, an atom, or a bond, independently of containment; it records a relationship without assigning it chemical meaning. Drawing the graph twice keeps one set of atoms and bonds and two sets of positions. Atom and bond states remain as recorded until an explicit edit; the bounded valence, aromaticity and property inspections do not edit them. Bond marks and stated configurations are set and cleared by `set_bond_mark`, `set_atom_configuration`, `set_bond_configuration` and `set_configuration_from_drawing` and shown (see below), and stereochemistry (CIP labels, derivation of a drawing from a configuration, and any check that a mark and a configuration agree) and layout are not calculated; `set_configuration_from_drawing` reads a configuration off the marks and positions only when it is sent, and then replaces the stored record of every item it processes, whatever that record is (a configuration stated by hand, `unknown` and a different label included); it writes nothing for an item it skips or does not name. A drawn mark never blocks a stated configuration when that is written, but this command reads marks, so it replaces the statement for what it processes. Several graphs and pages, reactions, and specialized scene objects remain unimplemented. Independent captions are bounded by P35a–g below.
@@ -2578,6 +2593,7 @@ Transaction body: `{ "request_id": string, "expected_revision": number, "command
 | `move_objects` | `objects`, `delta: { x, y }` | Moves graphics and instance positions in the selected subtrees once, even when an ancestor and child are both named |
 | `add_reference`, `remove_reference` | `source`, `target: { kind, id }` | Add or remove a directed reference; no chemical semantics are inferred |
 | `update_settings` | optional `bond_length_pt`, `line_width_pt`, `label_font`, `label_weight`, `label_style`, `label_underline`, `label_outline`, `label_shadow`, `label_size_pt`, `carbon_labels`, `display_unit` | Changes the named document settings; omitted fields remain unchanged |
+| `set_page_setup` | `page_setup`: a page setup object or `null` | Sets or removes the document's page grid (P40 S1); [page setup](#page-setup-p40) |
 | `set_bond_mark` | `bond` (an ID or `$N`), `mark`: `null` or `{ kind: "wedge" \| "hash", narrow: "begin" \| "end" }`, `{ kind: "wavy" }`, `{ kind: "crossed" }` | Sets or clears how the bond is drawn; `null` clears. Both keys are required |
 | `set_atom_configuration` | `atom` (an ID or `$N`), `configuration`: `null`, `{ kind: "tetrahedral", neighbors: [four slots], turn }` or `{ kind: "unknown", neighbors: [four slots] }` | States or clears a stereocenter's configuration; neighbors may be listed in any order |
 | `set_bond_configuration` | `bond` (an ID or `$N`), `configuration`: `null`, `{ kind: "relative", begin_neighbor, end_neighbor, relation: "same_side" \| "opposite_sides" }` or `{ kind: "unknown" }` | States or clears a double bond's configuration |

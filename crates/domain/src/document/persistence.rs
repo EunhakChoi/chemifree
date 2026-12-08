@@ -25,6 +25,10 @@ const STEREO: usize = 256;
 // unchanged; reserve extra physical bytes for current and both history sides.
 const SETTINGS_ADMISSION: usize = 256;
 const SETTINGS: usize = 320;
+// v32 page setup: at most 402 compact JSON bytes per present side (eight finite floats at
+// 32 bytes each, plus keys). A "page_setup":null key fits the existing 4096-byte document and
+// 256-byte history envelopes, like v23's empty display_labels key.
+const PAGE_SETUP: usize = 512;
 // Three IDs in content; the history form also carries both optional terminal IDs.
 const ABBREVIATION: usize = 192;
 
@@ -128,6 +132,7 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // Current or history-only polygons activate these budgets; original two-point graphics
 // retain their exact 256-byte weight. Polygon reservations do not increase the bound.
 // This leaves >5 MiB reserve; the 4 KiB envelope already covers document/draft metadata.
+// v32 page setups add <=512*(1+2*100)=102,912 physical bytes, for <=61,537,754.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())
@@ -193,6 +198,7 @@ impl Content {
         // Format/draft envelopes, counters, document metadata and all fixed list keys.
         4096 + text_weight(&self.title)
             + settings_weight
+            + self.page_setup.map_or(0, |_| PAGE_SETUP)
             + self.atoms.len() * ATOM
             + self.bonds.len() * BOND
             + self.positions.len() * POSITION
@@ -272,6 +278,10 @@ impl ChangeSet {
         if self.settings.is_some() {
             total += 2 * settings_weight;
         }
+        if let Some(change) = &self.page_setup {
+            total +=
+                change.before.map_or(0, |_| PAGE_SETUP) + change.after.map_or(0, |_| PAGE_SETUP);
+        }
         if let Some(roots) = &self.roots {
             total += ids_weight(roots.before.len()) + ids_weight(roots.after.len());
         }
@@ -298,7 +308,7 @@ impl Document {
     /// Conservative persistence reservation for current content and both history stacks.
     /// This is neither memory usage nor an exact serialized size; providers must verify
     /// that their encoding fits it. States with variable-sized text, polygons or splines reserve at most
-    /// 61,434,842 bytes (48 MiB + 1,024,000 + 8 MiB × 6/5 + 12,864), below the 64 MiB
+    /// 61,537,754 bytes (48 MiB + 1,024,000 + 8 MiB × 6/5 + 12,864 + 102,912), below the 64 MiB
     /// native limit, including fixed file/draft envelopes.
     #[must_use]
     pub fn persistence_weight(&self) -> usize {

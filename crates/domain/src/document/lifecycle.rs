@@ -39,6 +39,7 @@ impl Document {
                 display_labels: BTreeMap::new(),
                 title: title.to_owned(),
                 settings,
+                page_setup: None,
                 atoms: BTreeMap::new(),
                 bonds: BTreeMap::new(),
                 scene: SceneTree::with_instance(ObjectId(1)),
@@ -128,6 +129,7 @@ impl Document {
             display_labels: parts.display_labels.into_iter().collect(),
             title: parts.title,
             settings: parts.settings,
+            page_setup: parts.page_setup,
             atoms: parts.atoms.into_iter().collect(),
             bonds: parts.bonds.into_iter().collect(),
             scene: SceneTree {
@@ -360,6 +362,7 @@ impl Document {
             revision: self.revision,
             title: self.content.title.clone(),
             settings: self.content.settings.clone(),
+            page_setup: self.content.page_setup,
             atoms: self.atoms().map(|(id, atom)| (id, atom.clone())).collect(),
             bonds: self.bonds().map(|(id, bond)| (id, bond.clone())).collect(),
             roots: self.content.scene.roots.clone(),

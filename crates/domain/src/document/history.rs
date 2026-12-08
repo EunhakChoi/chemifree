@@ -234,6 +234,13 @@ fn step(content: &mut Content, set: &ChangeSet, direction: Direction) -> Result<
         }
         next.settings.clone_from(to);
     }
+    if let Some(change) = &set.page_setup {
+        let (from, to) = change.sides(direction);
+        if next.page_setup != *from {
+            return Err(());
+        }
+        next.page_setup = *to;
+    }
     if let Some(change) = &set.roots {
         let (from, to) = change.sides(direction);
         if next.scene.roots != *from {

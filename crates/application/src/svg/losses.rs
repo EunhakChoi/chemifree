@@ -47,6 +47,7 @@ pub(crate) fn svg_losses(view: &DocumentView) -> Vec<Loss> {
 pub(crate) fn layout_gaps(view: &DocumentView) -> Vec<Loss> {
     [
         title(view),
+        page_setup(view),
         selection(view),
         scene_references(view),
         scene_groups(view),
@@ -88,6 +89,19 @@ fn title(view: &DocumentView) -> Option<Loss> {
             SemanticImpact::Document,
             LossConsent::NotRequired,
             "The document title is not drawn.",
+        )
+    })
+}
+
+/// Same condition as the CDXML/CDX and SMILES `page_setup` rows: the document has a page setup.
+fn page_setup(view: &DocumentView) -> Option<Loss> {
+    view.page_setup.is_some().then(|| {
+        loss(
+            "page_setup",
+            "document.page_setup".into(),
+            SemanticImpact::Document,
+            LossConsent::NotRequired,
+            "The page setup is not drawn; the export covers the drawing, not page cells.",
         )
     })
 }
@@ -587,6 +601,7 @@ mod tests {
                 carbon_labels,
                 display_unit: DisplayUnitDto::Pt,
             },
+            page_setup: None,
             stereo: StereoView::default(),
         }
     }

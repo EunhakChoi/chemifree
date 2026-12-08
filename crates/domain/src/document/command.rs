@@ -5,6 +5,7 @@ use super::{
     GroupRef, NewAtomPositions, ObjectId, Point, RingPattern, RingSize, Vector,
 };
 use crate::image::{Image, ImageSize};
+use crate::page_setup::PageSetup;
 use crate::scene::{
     Caption, DeleteMode, Graphic, ObjectArrangement, SceneReference, Selection, SelectionTransform,
 };
@@ -247,6 +248,9 @@ pub enum Command {
     },
     /// Changes the named style settings as part of this transaction.
     UpdateSettings(SettingsEdit),
+    /// Sets the document's page setup (a grid of equal page cells over the one canvas), or with
+    /// `None` removes it. It is not part of the settings.
+    SetPageSetup(Option<PageSetup>),
     /// Sets or, with `None`, clears how a bond is drawn. The mark must fit the bond's order. The
     /// bond's `begin` and `end` stay as they are.
     SetBondMark {

@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P40 S1: 페이지 설정 모델과 네이티브 v32
+
+사용자 결정(2026-12-08)을 따른다. 조언자 둘이 갈린 페이지 의미는 사용자가 Opus 안을 골랐다. 페이지는 하나의 캔버스 위 같은 크기 칸의 격자이고, 페이지가 객체를 소유하지 않으며 그래프는 하나다. 새 설정의 기본은 A4 세로·여백 36pt다. PDF는 krilla+krilla-svg로 SVG에서 만들고 resvg 0.47 트리를 함께 둔다. 인쇄는 PDF 내려받기로 대신하고, 내보내기에 region(drawing·page·selection)을 더해 P39의 crop을 닫는다. 순서는 S1 모델·v32 → S2 페이지 연산·render.scene 페이지 사각형 → S3 웹 → S4 PDF → S5 region → S6 마감이다. 이번 S1에서는 도메인 `page_setup` 모듈(`Preset`, `PageSetup`, 검증 10단계와 `page_setup_invalid`)을 만들었다. 문서는 선택적 `page_setup`을 갖고, orientation은 파생해서 스냅샷에만 보고한다. 명령 `set_page_setup`(null이면 제거)은 원자적이고 undo·replay가 되며 바뀐 것이 없으면 no-op이다. 설정과 분리했기 때문에 클립보드 settings match, 템플릿, 환경설정은 그대로다. 스냅샷에는 `page_setup`이 늘 실린다(없으면 null). 네이티브 v32는 현재 상태와 모든 undo/redo 항목에 `page_setup`(변경은 `{before, after}`)을 싣는다. v1–31은 키를 금지하고 설정 없음으로 읽으며, v33은 거절한다. 내보내기는 제목을 손실로 보고하는 곳(SVG·PNG·render.scene, CDXML/CDX, SMILES)에 `page_setup` 손실(동의 불필요)을 더했다. 연산 카탈로그에 `set_page_setup` 명령 행을 더했다(66행). clippy `result_large_err` 때문에 `ApplicationError`의 `invalid_stereo_group`·`invalid_aromaticity`와 새 page setup 사유를 `invalid_reason` 하나로 합쳤다(동작 같음). 시험: `crates/domain/tests/page_setup.rs`, `crates/providers/tests/page_setup_format.rs`, `crates/application/tests/page_setup_wire.rs`, 버전 고정 시험·스크립트 31→32 정리, 명령 스키마 corpus 갱신. 다음: S2(페이지 연산과 render.scene 페이지 사각형).
+
 ## P39 마감 기록
 
 P39(PNG와 기본 이미지 export)를 문서화한 한계와 함께 `done`으로 닫았다(2026-12-08). 납품은 #312(S1 서비스)와 #313(S2 웹·이미지 복사·다른 raster 형식 거절)이고, 마지막 코드 납품은 #313(병합 `2e40af34`, main CI 47973929681 성공)이다. 근거와 한계는 `docs/verification/p39-completion.md`에 있다. 여기에는 범위를 읽은 방식, 수락 기준별 근거, 벡터·raster 비교 기준(SVG는 바이트·구조·parity로, PNG는 크기·모서리·표본 픽셀·글꼴 선택과 버전에 묶인 checksum으로 비교하고 버전 간 바이트 비교는 하지 않음)이 들어 있다. 추적: RENDER-02가 partial이 됐다. 새 부분 RENDER-02.png(implemented)를 두고, RENDER-02.rest의 후속에서 P39를 뺐다(crop·선택 내보내기와 다른 raster 형식은 P40 등). 다음 트랙 순서는 P40(페이지·PDF; 첫 PR은 문서 모델 확장), 그다음 P36, P37이다. P40의 '페이지' 의미는 시작할 때 조언자 둘에게 묻는다(열린 결정 (c)).

@@ -4,6 +4,7 @@ use chemifree_domain::image::ImageOrientation;
 use serde::Serialize;
 
 use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto, RadicalDto};
+use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
     CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto, ReferenceDto,
@@ -27,6 +28,9 @@ pub struct DocumentView {
     pub scene: SceneView,
     pub selection: SelectionDto,
     pub settings: SettingsDto,
+    /// The optional page grid laid over the canvas, with its derived orientation. Added within
+    /// v1; always present, `null` when the document has none. `scene.pages` keeps its one page.
+    pub page_setup: Option<PageSetupView>,
     /// Stated stereo configurations. Added within v1; always present, with empty lists when no
     /// configuration is stated. No record means "unspecified": it says nothing about whether an
     /// atom or bond is stereogenic.

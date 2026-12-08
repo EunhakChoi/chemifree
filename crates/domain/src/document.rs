@@ -40,6 +40,7 @@ pub use error::{Applied, EditError, HistoryError, Outcome, RevisionsExhausted, T
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
+use crate::page_setup::PageSetup;
 use crate::scene::{SceneObject, SceneReference, SceneTree, Selection};
 use crate::settings::Settings;
 use crate::stereo::{StereoKey, StereoState, StereoTable};
@@ -172,6 +173,7 @@ struct Content {
     display_labels: BTreeMap<PositionKey, String>,
     title: String,
     settings: Settings,
+    page_setup: Option<PageSetup>,
     atoms: BTreeMap<AtomId, Atom>,
     bonds: BTreeMap<BondId, Bond>,
     scene: SceneTree,
@@ -231,6 +233,8 @@ pub struct DocumentParts {
     pub revision: u64,
     pub title: String,
     pub settings: Settings,
+    /// The optional page grid over the one canvas (v32); `None` for every document without one.
+    pub page_setup: Option<PageSetup>,
     pub atoms: Vec<(AtomId, Atom)>,
     pub bonds: Vec<(BondId, Bond)>,
     /// The page's root objects in order. Every scene object is on page [`PAGE_ID`], and every

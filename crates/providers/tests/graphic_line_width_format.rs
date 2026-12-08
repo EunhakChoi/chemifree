@@ -61,8 +61,26 @@ fn v25(mut raw: Value) -> Value {
         }
     }
     strip(&mut raw);
+    strip_page_setup(&mut raw);
     raw["format_version"] = json!(25);
     raw
+}
+/// Removes every `page_setup` key at any depth. Versions below 32 forbid the key.
+fn strip_page_setup(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.remove("page_setup");
+            for child in object.values_mut() {
+                strip_page_setup(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_page_setup(child);
+            }
+        }
+        _ => {}
+    }
 }
 fn save_template(root: &tempfile::TempDir, repo: &FileDocumentRepository, doc: &Document) -> Value {
     repo.save(doc, None).unwrap();
@@ -79,7 +97,7 @@ fn widths_round_trip_both_history_sides_drafts_and_null_reset() {
     doc.apply(&[set(None)]).unwrap();
     doc.undo().unwrap();
     let raw = save_template(&root, &repo, &doc);
-    assert_eq!(raw["format_version"], 31);
+    assert_eq!(raw["format_version"], 32);
     assert_eq!(raw["document"]["objects"][1]["state"]["line_width_pt"], 0.1);
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     let mut reopened = repo.load(doc.id()).unwrap().unwrap();
@@ -157,7 +175,7 @@ fn current_and_history_fields_are_required_and_invalid_values_refuse_without_rew
         }
     }
     let mut future = template;
-    future["format_version"] = json!(32);
+    future["format_version"] = json!(33);
     let path = root.path().join("documents/width-native.json");
     let bytes = serde_json::to_vec(&future).unwrap();
     fs::write(&path, &bytes).unwrap();

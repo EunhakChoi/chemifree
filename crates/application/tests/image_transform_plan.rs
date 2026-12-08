@@ -1,6 +1,6 @@
 //! T3 R4b image transforms through the operation boundary. The plan reports each image's box and
 //! orientation without editing, the transaction applies that plan with its history, an off-quarter
-//! turn refuses the whole transaction, a zero turn changes nothing, and a saved version 31 file
+//! turn refuses the whole transaction, a zero turn changes nothing, and a saved version 32 file
 //! reopens with the same orientation while `render.scene` keeps the `chemifree-scene-4` model.
 
 use std::error::Error;
@@ -372,7 +372,7 @@ fn saved_orientation_reopens_and_render_scene_keeps_its_model() -> TestResult {
 
     let path = root.path().join("documents").join(format!("{id}.json"));
     let stored: Value = serde_json::from_slice(&fs::read(&path)?)?;
-    assert_eq!(stored["format_version"], 31, "{}", path.display());
+    assert_eq!(stored["format_version"], 32, "{}", path.display());
     let stored_objects = stored["document"]["objects"]
         .as_array()
         .ok_or("the saved document has no objects array")?;

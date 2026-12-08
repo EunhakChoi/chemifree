@@ -412,6 +412,14 @@ pub(crate) fn drawing_losses(
             "The drawing's title is not written; a SMILES string has no title.",
         );
     }
+    if smiles && doc.page_setup.is_some() {
+        push(
+            ".page_setup",
+            "page_setup",
+            SemanticImpact::Document,
+            "The drawing's page setup is not written; a SMILES string has no pages.",
+        );
+    }
     if !doc.atoms.is_empty() || !doc.bonds.is_empty() {
         push(
             ".ids",

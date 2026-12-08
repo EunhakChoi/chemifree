@@ -1,8 +1,9 @@
-//! The version 31 shapes: document, history, scene objects, references, selection, groups and
+//! The version 32 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
 
+use super::page_setup::{StoredPageSetup, StoredPageSetupChange};
 use super::records::{
     AtomState, BondState, Keyed, PositionChange, Stored, StoredChange, StoredMolecule, StoredPage,
     StoredPoint, StoredStereoState,
@@ -10,7 +11,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v31 scene/history: groups, styled/aligned captions, and Et display maps.
+/// Current v32 scene/history: groups, styled/aligned captions, and Et display maps.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -44,6 +45,10 @@ pub(super) struct SceneDocument {
     pub(super) revision: u64,
     pub(super) title: String,
     pub(super) settings: StoredSettings,
+    /// v32: required, `null` or the page setup; v1–31 forbid the key (`check_page_setup_fields`).
+    /// The default serves migration only.
+    #[serde(default)]
+    pub(super) page_setup: Option<StoredPageSetup>,
     pub(super) molecule: StoredMolecule<AtomState, BondState>,
     pub(super) pages: Vec<StoredPage>,
     pub(super) roots: Vec<String>,
@@ -244,6 +249,10 @@ pub(super) struct SceneChangeSet {
     pub(super) title: Option<StoredChange<String>>,
     #[serde(deserialize_with = "required_option")]
     pub(super) settings: Option<StoredChange<StoredSettings>>,
+    /// v32: required, `null` when unchanged; v1–31 forbid the key. The default serves
+    /// migration only.
+    #[serde(default)]
+    pub(super) page_setup: Option<StoredPageSetupChange>,
     pub(super) atoms: Vec<Keyed<AtomState>>,
     pub(super) bonds: Vec<Keyed<BondState>>,
     pub(super) roots: Option<StoredChange<Vec<String>>>,

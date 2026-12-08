@@ -115,7 +115,7 @@ only, no new port).
   The single graph and single page are constants, not assumptions spread through the code.
 - **Decision:** multi-page documents (P40) and reaction roles (P49) each start with a
   model-widening PR that includes the file-format migration, before any feature work.
-- The native file format is version 31 (image orientation, T3 R4b). Older versions, including their undo history, are
+- The native file format is version 32 (page setup, P40 S1; image orientation since v31). Older versions, including their undo history, are
   migrated in memory when read.
 
 ## Rendering

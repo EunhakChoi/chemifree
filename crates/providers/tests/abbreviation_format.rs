@@ -68,6 +68,7 @@ fn collapse() -> Command {
     }
 }
 fn v8(mut value: Value) -> Value {
+    strip_page_setup(&mut value);
     strip_caption_styles(&mut value);
     strip_label_weights(&mut value);
     value["format_version"] = json!(8);
@@ -100,7 +101,7 @@ fn v9_document_and_draft_round_trip_display_undo_redo_and_unicode_caption() {
     let value: Value =
         serde_json::from_slice(&fs::read(root.path().join("documents/ethyl-native.json")).unwrap())
             .unwrap();
-    assert_eq!(value["format_version"], 31);
+    assert_eq!(value["format_version"], 32);
     assert_eq!(
         value["document"]["abbreviations"],
         json!([{"instance":"s1","anchor":"a2","terminal":"a3"}])
@@ -235,7 +236,7 @@ fn v8_drafts_migrate_with_caption_and_keep_original_bytes_before_recovery() {
     app.autosave("ethyl-native", Some("rewrite-v9-ethyl"))
         .unwrap();
     let rewritten: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(rewritten["format_version"], 31);
+    assert_eq!(rewritten["format_version"], 32);
     assert_eq!(rewritten["document"]["revision"], edited.document.revision);
     assert_eq!(
         fs::read(repo.migrated_draft_path(doc.id(), 8)).unwrap(),
@@ -328,6 +329,24 @@ fn caption_persistence_reserves_current_and_both_history_display_records() {
             "display history must fit its reservation in undo and redo (undo={undo})"
         );
         assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
+    }
+}
+
+/// Removes every `page_setup` key at any depth. Versions below 32 forbid the key.
+fn strip_page_setup(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.remove("page_setup");
+            for child in object.values_mut() {
+                strip_page_setup(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_page_setup(child);
+            }
+        }
+        _ => {}
     }
 }
 

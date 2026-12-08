@@ -1,4 +1,4 @@
-//! Change-set codecs: version 31 change sets in both directions, and version 2 and 3 change sets
+//! Change-set codecs: version 32 change sets in both directions, and version 2 and 3 change sets
 //! read into domain change sets.
 
 use chemifree_domain::document::{Change, ChangeSet, PositionKey};
@@ -13,6 +13,7 @@ use super::objects::{
     read_fragment_display, read_reference, read_scene_state, read_selection,
     stored_fragment_display, stored_reference, stored_scene_state, stored_selection,
 };
+use super::page_setup::{StoredPageSetupChange, read_page_setup, stored_page_setup};
 use super::records::{
     AtomRecord, BondRecord, InstanceState, Keyed, PositionChange, StoredChange, StoredChangeSet,
     StoredPoint,
@@ -86,6 +87,15 @@ pub(super) fn read_scene_change_set(
         before: to_settings(&change.before),
         after: to_settings(&change.after),
     });
+    set.page_setup = stored
+        .page_setup
+        .map(|change| {
+            Ok::<_, String>(Change {
+                before: change.before.as_ref().map(read_page_setup).transpose()?,
+                after: change.after.as_ref().map(read_page_setup).transpose()?,
+            })
+        })
+        .transpose()?;
     set.roots = stored
         .roots
         .map(|change| {
@@ -208,6 +218,10 @@ pub(super) fn stored_scene_change_set(set: &ChangeSet) -> SceneChangeSet {
             before: stored_settings(&change.before),
             after: stored_settings(&change.after),
         }),
+        page_setup: set.page_setup.as_ref().map(|change| StoredPageSetupChange {
+            before: change.before.as_ref().map(stored_page_setup),
+            after: change.after.as_ref().map(stored_page_setup),
+        }),
         atoms: set
             .atoms
             .iter()
@@ -299,6 +313,7 @@ pub(super) fn to_change_set<A: AtomRecord, B: BondRecord>(
             after: change.after,
         }),
         settings: None,
+        page_setup: None,
         atoms: stored
             .atoms
             .into_iter()

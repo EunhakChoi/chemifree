@@ -72,9 +72,10 @@ fn old_document_bytes_and_history_survive_read_and_first_v9_save() {
     let path = root.path().join("documents/caption-native.json");
     let mut stored: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_caption_shadows(&mut stored);
-    assert_eq!(stored["format_version"], 31);
+    assert_eq!(stored["format_version"], 32);
     strip_abbreviations(&mut stored);
     strip_label_weights(&mut stored);
+    strip_page_setup(&mut stored);
     stored["format_version"] = json!(7);
     let original = serde_json::to_vec_pretty(&stored).unwrap();
     fs::write(&path, &original).unwrap();
@@ -117,6 +118,7 @@ fn old_draft_bytes_are_preserved_before_the_first_changed_v9_draft() {
     strip_caption_shadows(&mut stored);
     strip_abbreviations(&mut stored);
     strip_label_weights(&mut stored);
+    strip_page_setup(&mut stored);
     stored["format_version"] = json!(7);
     let original = serde_json::to_vec(&stored).unwrap();
     fs::write(&path, &original).unwrap();
@@ -169,7 +171,7 @@ fn old_draft_bytes_are_preserved_before_the_first_changed_v9_draft() {
         Some(edited.document.revision)
     );
     let rewritten: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(rewritten["format_version"], 31);
+    assert_eq!(rewritten["format_version"], 32);
     assert_eq!(rewritten["document"]["revision"], edited.document.revision);
     assert_eq!(
         fs::read(repo.migrated_draft_path(doc.id(), 7)).unwrap(),
@@ -223,6 +225,7 @@ fn v7_rejects_history_only_captions_and_v9_rejects_invalid_caption_states() {
     let mut old = original.clone();
     strip_abbreviations(&mut old);
     strip_label_weights(&mut old);
+    strip_page_setup(&mut old);
     old["format_version"] = json!(7);
     fs::write(&path, serde_json::to_vec(&old).unwrap()).unwrap();
     assert!(
@@ -405,6 +408,7 @@ fn v9_caption_current_history_and_draft_migrate_without_rewriting_and_archive_ex
     let mut v9: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_caption_styles(&mut v9);
     strip_label_weights(&mut v9);
+    strip_page_setup(&mut v9);
     v9["format_version"] = json!(9);
     let original = serde_json::to_vec_pretty(&v9).unwrap();
     fs::write(&path, &original).unwrap();
@@ -428,6 +432,7 @@ fn v9_caption_current_history_and_draft_migrate_without_rewriting_and_archive_ex
     let mut draft: Value = serde_json::from_slice(&fs::read(&draft_path).unwrap()).unwrap();
     strip_caption_styles(&mut draft);
     strip_label_weights(&mut draft);
+    strip_page_setup(&mut draft);
     draft["format_version"] = json!(9);
     let old_draft = serde_json::to_vec_pretty(&draft).unwrap();
     fs::write(&draft_path, &old_draft).unwrap();
@@ -484,6 +489,7 @@ fn v10_requires_style_fields_and_v9_refuses_them_even_in_history_only_captions()
         if version < 18 {
             strip_label_weights(&mut invalid);
         }
+        strip_page_setup(&mut invalid);
         invalid["format_version"] = json!(version);
         let run = invalid["history"]["redo"][0]["objects"][0]["after"]["runs"][0]
             .as_object_mut()
@@ -592,6 +598,7 @@ fn v8_to_v15_caption_migration_keeps_current_history_and_exact_document_and_draf
             if version < 18 {
                 strip_label_weights(&mut stored);
             }
+            strip_page_setup(&mut stored);
             stored["format_version"] = json!(version);
             let bytes = serde_json::to_vec_pretty(&stored).unwrap();
             fs::write(&path, &bytes).unwrap();
@@ -684,6 +691,7 @@ fn alignment_is_strict_in_current_and_history_for_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 // v11 needs alignment in every caption, before changing the chosen state.
                 if version == 11 {
@@ -838,6 +846,7 @@ fn font_fields_are_strict_in_current_and_history_in_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -970,6 +979,7 @@ fn size_fields_are_strict_in_current_history_documents_and_drafts_and_never_rewr
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -1166,6 +1176,7 @@ fn color_fields_are_strict_in_current_and_history_in_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -1408,6 +1419,7 @@ fn underline_is_strict_in_current_and_history_for_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -1511,6 +1523,7 @@ fn outline_is_strict_in_current_and_history_for_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -1637,6 +1650,7 @@ fn maximum_metadata_v15_109_caption_edit_case(undone: bool, draft: bool) {
     strip_caption_shadows(&mut stored);
     strip_caption_outlines(&mut stored);
     strip_label_weights(&mut stored);
+    strip_page_setup(&mut stored);
     stored["format_version"] = json!(15);
     let original = serde_json::to_vec(&stored).unwrap();
     fs::write(&path, &original).unwrap();
@@ -1790,6 +1804,7 @@ fn shadow_is_strict_in_current_and_history_for_documents_and_drafts() {
                 if version < 18 {
                     strip_label_weights(&mut stored);
                 }
+                strip_page_setup(&mut stored);
                 stored["format_version"] = json!(version);
                 let state = if history {
                     &mut stored["history"]["redo"][0]["objects"][0]["after"]
@@ -1901,6 +1916,7 @@ fn maximal_109_caption_edit_case(version: u32, undone: bool, draft: bool) {
     strip_label_weights(&mut stored);
     // v18 already requires weight; v19 also requires style in every state.
     restore_settings_fields(&mut stored, version);
+    strip_page_setup(&mut stored);
     stored["format_version"] = json!(version);
     let original = serde_json::to_vec(&stored).unwrap();
     fs::write(&path, &original).unwrap();
@@ -2245,6 +2261,24 @@ fn restore_settings_fields(value: &mut Value, version: u32) {
         Value::Array(values) => {
             for child in values {
                 restore_settings_fields(child, version);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// v32 writes `page_setup` everywhere; versions 1–31 forbid the key.
+fn strip_page_setup(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            object.remove("page_setup");
+            for child in object.values_mut() {
+                strip_page_setup(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_page_setup(child);
             }
         }
         _ => {}
