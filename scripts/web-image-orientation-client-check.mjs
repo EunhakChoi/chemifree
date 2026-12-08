@@ -87,7 +87,7 @@ function sceneReply(objects) {
     result: {
       model: 'chemifree-scene-5', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: DOCUMENT_ID, revision: 3 }, layout: { table: 'table', instances: [], objects },
-      not_laid_out: [],
+      not_laid_out: [], pages: null,
     },
   }
 }

@@ -84,6 +84,7 @@ import { stillApplicable } from '@/editor/commands'
 import { queryDescription, queryLabel } from '@/editor/label'
 import { deletePlacement, duplicatePlacement, movePlacement } from '@/editor/placement'
 import { sceneGeometry, sceneGeometryCommands, type SceneGeometryAction } from '@/editor/scene-geometry'
+import { EMPTY_SCENE_LAYOUT, type SceneLayoutState } from '@/editor/scene-layout'
 import { groupableSceneObjects } from '@/editor/scene-selection'
 import { selectionTransform } from '@/editor/selection-geometry'
 import { StructureCanvas, type DrawnKind, type DrawnOrder, type Tool } from '@/editor/structure-canvas'
@@ -93,6 +94,8 @@ import { DocumentStyleButton, PreferencesButton } from '@/components/style-setti
 import { InterchangeCreationNotice } from '@/components/cdxml-import'
 import { ImportCard } from '@/components/import-card'
 import { ExportCard } from '@/components/export-card'
+import { PageOperations } from '@/components/page-operations'
+import { PageSetupCard } from '@/components/page-setup-card'
 import { NativeClipboardPanel } from '@/components/native-clipboard-panel'
 import { UserTemplatePanel } from '@/components/user-template-panel'
 import { CaptionPanel } from '@/components/caption-panel'
@@ -627,6 +630,8 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
   const [bondLabels, setBondLabels] = useState(false)
   // The Group labels switch is the same kind of client policy: off by default, not persisted, never part of the document.
   const [groupLabels, setGroupLabels] = useState(false)
+  // The scene layout state the canvas reports for this drawing (its painted layout and failure); the page list reads it.
+  const [sceneLayout, setSceneLayout] = useState<SceneLayoutState>(EMPTY_SCENE_LAYOUT)
   const { view: agreement, checkNow } = useStereoAgreement({
     document,
     serviceGeneration: editor.serviceGeneration,
@@ -925,6 +930,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
             groupLabels={groupMarkList}
             layoutGhost={layoutController.ghost}
             onDragging={setDragging}
+            onSceneLayout={setSceneLayout}
             disabled={editor.busy}
           />
         </div>
@@ -955,6 +961,9 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           <UserTemplatePanel key={`templates-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} activePlacement={activePlacement} />
           <ImportCard key={`import-${document.id}`} document={document} editor={editor} />
           <ExportCard key={`export-${document.id}`} document={document} editor={editor} />
+          <PageSetupCard key={`pages-${document.id}`} document={document} editor={editor}>
+            <PageOperations key={`page-ops-${document.id}`} document={document} editor={editor} scene={sceneLayout} />
+          </PageSetupCard>
           <PropertiesPanel document={document} editor={editor} />
           <AromaticityPanel document={document} editor={editor} />
           <LayoutPanel layout={layoutController} busy={editor.busy} />

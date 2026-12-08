@@ -33,7 +33,13 @@ import {
   type NativeClipboardPasteAttempt,
   type NativeSceneClipboardCopy,
   type NativeSceneClipboardPasteAttempt,
+  type PageEditCommit,
+  type PageEditInput,
+  type PageEditKind,
+  type PageEditPlan,
+  type PageSetupInput,
   type PngExportSettings,
+  type RenderScene,
   type RingInsertionAttempt,
   type RingSize,
   type RingPattern,
@@ -193,6 +199,7 @@ export function sameContent(a: DocumentView, b: DocumentView) {
     JSON.stringify(stereoOf(a)) === JSON.stringify(stereoOf(b)) &&
     JSON.stringify(a.scene) === JSON.stringify(b.scene) &&
     JSON.stringify(a.settings) === JSON.stringify(b.settings) &&
+    JSON.stringify(a.page_setup ?? null) === JSON.stringify(b.page_setup ?? null) &&
     JSON.stringify(a.abbreviations ?? []) === JSON.stringify(b.abbreviations ?? []) &&
     JSON.stringify(a.fragment_displays ?? []) === JSON.stringify(b.fragment_displays ?? [])
   )
@@ -337,7 +344,7 @@ export function useDocumentEditor() {
   }, [])
 
   const mutate = useCallback(
-    (call: Call, onReply?: (response: DocumentResponse) => void) =>
+    (call: Call, onReply?: (response: DocumentResponse) => void, ownFailure?: (failure: ApiError) => void) =>
       run(async () => {
         const document = currentRef.current
         if (!document) return
@@ -372,7 +379,7 @@ export function useDocumentEditor() {
           setCurrent(next)
           onReply?.(next)
         }
-      }),
+      }, { ownFailure }),
     [run, setCurrent],
   )
 
@@ -1039,6 +1046,41 @@ export function useDocumentEditor() {
         if (applied !== null && applied.response === response) onApplied(applied)
       })
     }, [mutate]),
+    /** `render.scene` of a document, for the default page origin. Read-only. */
+    renderScene: useCallback((documentId: string): Promise<RenderScene> => client.renderScene(documentId), []),
+    /**
+     * Sends one `set_page_setup` built from the latest drawing: `build` returns the full setup, null to remove it, or
+     * undefined to send nothing. A refusal goes to `ownFailure`, not to the page.
+     */
+    setPageSetup: useCallback((build: (latest: DocumentView) => PageSetupInput | null | undefined, ownFailure: (failure: ApiError) => void): Promise<void> => {
+      const pressed = new Set(selectionRef.current)
+      return mutate((document, restartedFrom) => {
+        if (restartedFrom) return null
+        const next = build(document.document)
+        if (next === undefined) return null
+        return client.transact(document.document.id, document.document.revision, [{ op: 'set_page_setup', page_setup: next }], { before: selectionSnapshot(pressed, document.document) })
+      }, undefined, ownFailure)
+    }, [mutate]),
+    planPageEdit: useCallback((kind: PageEditKind, input: PageEditInput): Promise<PageEditPlan> => client.planPageEdit(kind, input), []),
+    /**
+     * Commits `plan` with its exact input in the queue. Resolves the commit, or null when nothing was sent (another
+     * document or service process); rejects with the service's refusal (a stale revision is `revision_conflict`).
+     */
+    commitPageEdit: useCallback((plan: PageEditPlan, generation: number): Promise<PageEditCommit | null> => new Promise<PageEditCommit | null>((resolve, reject) => {
+      let committed: PageEditCommit | null = null
+      void mutate((document, restartedFrom) => {
+        if (restartedFrom || generation !== serviceGenerationRef.current || document.document.id !== plan.input.document_id) return null
+        return client.commitPageEdit(plan.kind, plan.input).then((reply) => {
+          committed = reply
+          return reply.snapshot
+        })
+      }, (response) => {
+        if (committed === null || committed.snapshot !== response) return
+        adoptSelection(plan.kind === 'duplicate'
+          ? selectionIds(response.document.selection)
+          : selectionIds(selectionSnapshot(selectionRef.current, response.document)))
+      }, reject).then(() => resolve(committed))
+    }), [mutate, adoptSelection]),
     error,
     autosave,
     copyNotice,

@@ -6,7 +6,7 @@ import { PolygonDraftControls } from '@/components/polygon-draft-controls'
 import { appendPolygonVertex, polygonDraftCurrent, polygonVerticesValid, type PolygonCreation } from '@/editor/polygon'
 import { graphicMarks } from '@/editor/graphic-marks'
 import { SceneGraphic } from '@/editor/scene-graphic'
-import { heldPreviewActive, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, type HeldPreview, type ImageLayout } from '@/editor/scene-layout'
+import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, type HeldPreview, type ImageLayout, type SceneLayoutState } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
 import { translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
 import { compactDisplaysIn, abbreviationTargets, compactView, ethylLabel } from '@/editor/abbreviation'
@@ -30,6 +30,8 @@ import { layoutGhostSegments, type LayoutGhost } from '@/editor/layout-ghost'
 import { isMarkKind, type MarkIntent } from '@/editor/mark-gestures'
 import { CipLabelLayer } from '@/editor/cip-label-layer'
 import { GroupLabelLayer } from '@/editor/group-label-layer'
+import { PageGridLayer } from '@/editor/page-grid'
+import { pageGridStatus } from '@/editor/page-setup'
 import { groupLabelAt, groupLabelBoxes, type GroupMark } from '@/editor/stereo-groups'
 import { labelAt, type CipMark } from '@/editor/cip-labels'
 import type { AgreementRing, ItemRef } from '@/editor/stereo-agreement'
@@ -189,6 +191,8 @@ interface StructureCanvasProps {
   layoutGhost?: LayoutGhost | null
   /** Called when a pointer gesture starts (true) and ends (false). */
   onDragging?: (dragging: boolean) => void
+  /** Told the scene layout state (the painted layout and the failure of this document) whenever it changes, so the page list reads the same state. */
+  onSceneLayout?: (state: SceneLayoutState) => void
   disabled: boolean
 }
 
@@ -227,6 +231,7 @@ export function StructureCanvas({
   groupLabels = NO_GROUP_LABELS,
   layoutGhost = null,
   onDragging,
+  onSceneLayout,
   disabled,
 }: StructureCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
@@ -252,6 +257,10 @@ export function StructureCanvas({
   // The last layout of this document, also while a newer one is pending (never another document's).
   const laidOut = paintedLayout(sceneLayout, document)
   const layoutFailure = shownFailure(sceneLayout, document, serviceGeneration)
+  // The grid is drawn only while the drawing has a page setup, from the last laid-out pages of this document.
+  const pageGrid = useMemo(() => (document.page_setup ? (laidOut?.pages ?? null) : null), [document.page_setup, laidOut])
+  const pageStatus = pageGrid === null ? null : pageGridStatus(pageGrid)
+  useEffect(() => { onSceneLayout?.(sceneLayout) }, [sceneLayout, onSceneLayout])
   // A released move or endpoint drag stays drawn until the layout of a newer revision arrives or
   // fails; with no edit pending and the revision unchanged (nothing was changed) it ends at once.
   const heldActive = held !== null && heldPreviewActive(held, document, settledRevision(sceneLayout, document), disabled)
@@ -434,7 +443,7 @@ export function StructureCanvas({
           ...drawings.flatMap((drawing) => drawing.view.atoms.map((atom) => atom.position)),
           ...(document.scene?.objects?.flatMap((object) => object.kind === 'graphic' ? object.points : object.kind === 'caption' ? [object.anchor] : object.kind === 'image' ? imageCorners(object) : []) ?? []),
         ],
-        [...captionBoxes.values(), ...drawings.flatMap((drawing) => [
+        [...(pageGrid?.cells.map((cell) => cell.rect) ?? []), ...captionBoxes.values(), ...drawings.flatMap((drawing) => [
           ...drawing.view.atoms.flatMap((atom) => labelBox(drawing.labels, atom.id, atom.position) ?? []),
           ...(drawing.frame ? [drawing.frame.box] : []),
           // Group labels are an overlay, but a clipped one is unreadable: they count only while drawn.
@@ -442,7 +451,7 @@ export function StructureCanvas({
         ])],
         drawings[0]?.reach ?? 0,
       ),
-    [document.scene, document.bonds, drawings, groupLabels, captionBoxes],
+    [document.scene, document.bonds, drawings, groupLabels, captionBoxes, pageGrid],
   )
 
   const captionCount = document.scene?.objects?.filter((object) => object.kind === 'caption').length ?? 0
@@ -1084,7 +1093,7 @@ export function StructureCanvas({
         </Field>
       )}
       <p className="text-xs text-muted-foreground" role="status">Atom and bond movement: {activePlacement ?? (document.scene ? 'choose a placement' : 'drawing')}. Graph edits affect every placement. Switching placement clears atom and bond selection.</p>
-      {layoutFailure && <p className="text-xs text-muted-foreground" role="status" data-scene-layout-failure="">{sceneLayoutFailureText(layoutFailure)}</p>}
+      {layoutFailure && <p className="text-xs text-muted-foreground" role="status" data-scene-layout-failure="">{sceneLayoutFailureText(layoutFailure, layoutPartsOf(document))}</p>}
       <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-lg bg-card ring-1 ring-border">
     <svg
       ref={svgRef}
@@ -1115,6 +1124,7 @@ export function StructureCanvas({
       onLostPointerCapture={(event) => { if (pointer.current?.id === event.pointerId) cancelPointer() }}
       onPointerLeave={() => setHover(null)}
     >
+      <PageGridLayer pages={pageGrid} unitsPerPixel={unitsPerPixel} />
       {sceneObjects ? sceneObjects.map((object) => {
         if (object.kind === 'group') return null
         if (object.kind === 'image') return (
@@ -1209,6 +1219,7 @@ export function StructureCanvas({
       )}
     </svg>
       </div>
+      {pageStatus && <p role="status" data-testid="page-grid-status" className="text-xs text-muted-foreground">{pageStatus}</p>}
       <p id="canvas-view-help" className="text-xs text-muted-foreground">Ctrl/⌘ + wheel: zoom at pointer. Focus canvas: +/− zoom, 0 reset, F fit, arrows pan. Hold Space or middle-drag to pan; Pan view (H) also works with touch. View changes are not saved. Select: Shift-click toggles; drag empty canvas to select atom centers in the active placement and fully contained graphics. Shift-drag adds to the selection. Select whole placements and groups in Scene.</p>
     </div>
   )

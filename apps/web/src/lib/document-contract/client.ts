@@ -37,6 +37,10 @@ import {
 } from '@/lib/document-contract/layout'
 import { readRenderScene, type RenderScene } from '@/lib/document-contract/render-scene'
 import {
+  pageEditOperation, readPageCommitReply, readPagePlanReply, type PageEditCommit, type PageEditInput, type PageEditKind,
+  type PageEditPlan,
+} from '@/lib/document-contract/pages'
+import {
   MAX_CLIPBOARD_MOL_BYTES, MAX_CLIPBOARD_SMILES_BYTES, clipboardIncompatible, clipboardId, clipboardMappings,
   clipboardPayloadIds, clipboardReply, clipboardSelection, clipboardTextFits, operationDataReply, sameClipboardIds,
   type Command, type NativeClipboardCopy, type NativeClipboardCutAttempt, type NativeClipboardMolImportAttempt,
@@ -1680,6 +1684,26 @@ export class DocumentClient {
     const scene = readRenderScene(value, documentId)
     if (scene === null) throw new ApiError('incompatible_response', 'The local service returned an incompatible scene layout.', 200)
     return scene
+  }
+
+  /** A page move or duplicate plan (CONTRACT.md "Page operations (P40 S2)"): read-only and bound to `input.expected_revision`. */
+  async planPageEdit(kind: PageEditKind, input: PageEditInput): Promise<PageEditPlan> {
+    const sent = structuredClone(input)
+    const request = requestId()
+    const value = await this.write('/api/v1/operations', {
+      contract: 1, request_id: request, profile: 'preserve-semantics', operation: pageEditOperation(kind, true), parameters: sent,
+    }, 'reload')
+    return readPagePlanReply(value, request, kind, sent)
+  }
+
+  /** Commits a planned page edit with the plan's exact input: one undoable transaction, or a no-op. A stale revision is refused. */
+  async commitPageEdit(kind: PageEditKind, input: PageEditInput): Promise<PageEditCommit> {
+    const sent = structuredClone(input)
+    const request = requestId()
+    const value = await this.write('/api/v1/operations', {
+      contract: 1, request_id: request, profile: 'preserve-semantics', operation: pageEditOperation(kind, false), parameters: sent,
+    }, 'reload')
+    return readPageCommitReply(value, request, kind, sent)
   }
 
   async list(query?: ListQuery): Promise<DocumentListResponse> {

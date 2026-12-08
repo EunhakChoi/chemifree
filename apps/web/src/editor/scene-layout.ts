@@ -5,7 +5,7 @@
  * the hook (`hooks/use-scene-layout.ts`) only wires it to React.
  */
 import type { TwoPointGraphicObject } from '@/editor/graphic-points'
-import type { DocumentView, GraphicMark, Position, RenderScene, SceneObjectLayout } from '@/lib/document-contract'
+import type { DocumentView, GraphicMark, Position, RenderScene, SceneObjectLayout, ScenePages } from '@/lib/document-contract'
 
 /** A graphic of the layout, as `render.scene` lists it. */
 export type GraphicLayout = Extract<SceneObjectLayout, { kind: 'graphic' }>
@@ -20,10 +20,12 @@ export interface SceneSnapshotKey {
   generation: number
 }
 
-/** The graphics and images of one answered snapshot, by object id. */
+/** The graphics and images of one answered snapshot, by object id, and its page grid. */
 export interface LaidOutScene extends SceneSnapshotKey {
   graphics: ReadonlyMap<string, GraphicLayout>
   images: ReadonlyMap<string, ImageLayout>
+  /** The page grid of the answer, or null without a page setup. */
+  pages: ScenePages | null
 }
 
 /** The last request that failed, for the snapshot it asked about. */
@@ -53,15 +55,31 @@ export interface SceneLayoutSource {
 /** The answer of one request: the layout the service sent, or the reason it sent none. */
 type SceneReply = { kind: 'ok'; scene: RenderScene } | { kind: 'failed'; message: string }
 
-const EMPTY: SceneLayoutState = { layout: null, failure: null }
+/** The state with no layout and no failure. */
+export const EMPTY_SCENE_LAYOUT: SceneLayoutState = { layout: null, failure: null }
+
+/** The parts of a drawing that `render.scene` lays out: its graphics and images, and its page grid. */
+export interface LayoutParts {
+  graphics: boolean
+  pages: boolean
+}
 
 /**
- * Whether the drawing has a graphic or an image; only then is `render.scene` asked for. The kinds (graphic, image)
- * are the ones the web paints from `render.scene` (docs/CONTRACT.md, the `render.scene` row; docs/ARCHITECTURE.md,
- * "## Rendering"), and they must change with them.
+ * The parts of the drawing that `render.scene` is asked for: a graphic or an image, and a page setup (the page grid is
+ * drawn from `pages`). The kinds (graphic, image) are the ones the web paints from `render.scene` (docs/CONTRACT.md,
+ * the `render.scene` row; docs/ARCHITECTURE.md, "## Rendering"), and they must change with them.
  */
+export function layoutPartsOf(document: DocumentView): LayoutParts {
+  return {
+    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image') ?? false,
+    pages: document.page_setup !== undefined && document.page_setup !== null,
+  }
+}
+
+/** Whether `render.scene` is asked for the drawing: it has a graphic, an image or a page setup (see `layoutPartsOf`). */
 export function wantsSceneLayout(document: DocumentView): boolean {
-  return document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image') ?? false
+  const parts = layoutPartsOf(document)
+  return parts.graphics || parts.pages
 }
 
 /** Whether two snapshot keys name the same revision of the same document from the same service process. */
@@ -82,16 +100,17 @@ function layoutOf(key: SceneSnapshotKey, scene: RenderScene): LaidOutScene {
     if (object.kind === 'graphic') graphics.set(object.id, object)
     else if (object.kind === 'image') images.set(object.id, object)
   }
-  return { ...key, graphics, images }
+  return { ...key, graphics, images, pages: scene.pages }
 }
 
 /**
  * Asks the service for the layout of the drawing on screen: one request at a time, and one request per
  * snapshot. A reply is painted only when it lays out the snapshot on screen when it arrives. A request
- * that was retired (the document switched, the runner detached, no graphic or image is left) reports nothing.
+ * that was retired (the document switched, the runner detached, no graphic, image or page setup is left)
+ * reports nothing.
  */
 export class SceneLayoutRunner {
-  private state: SceneLayoutState = EMPTY
+  private state: SceneLayoutState = EMPTY_SCENE_LAYOUT
   private readonly listeners = new Set<() => void>()
   private source: SceneLayoutSource
   private attached = false
@@ -149,16 +168,16 @@ export class SceneLayoutRunner {
     if (!this.attached) return
     const { document, generation } = this.source
     if (!wantsSceneLayout(document)) {
-      // Without a graphic or an image nothing is asked, and the layout of a deleted last graphic is cleared.
+      // Without a graphic, an image or a page setup nothing is asked, and the layout of the last one removed is cleared.
       this.retire()
       this.asked = null
-      this.set(EMPTY)
+      this.set(EMPTY_SCENE_LAYOUT)
       return
     }
     if (this.inFlight !== null && this.inFlight.documentId !== document.id) this.retire()
     // A document switch drops the layout and the failure of the document that was on screen before.
     if ([this.state.layout, this.state.failure].some((entry) => entry !== null && !onScreen(entry, document))) {
-      this.set(EMPTY)
+      this.set(EMPTY_SCENE_LAYOUT)
     }
     const wanted: SceneSnapshotKey = { documentId: document.id, revision: document.revision, generation }
     if (this.inFlight !== null || (this.asked !== null && sameKey(this.asked, wanted))) return
@@ -220,10 +239,33 @@ export function shownFailure(
   return { message: failure.message, layoutShown: paintedLayout(state, document) !== null }
 }
 
-/** The status text of a failed layout, saying whether the last layout of the same document is shown. */
-export function sceneLayoutFailureText(failure: { message: string; layoutShown: boolean }): string {
+/**
+ * The status text of a failed layout: what the layout is for (`parts`, from `layoutPartsOf`), why it failed, and whether
+ * the last layout of the same document is still shown.
+ */
+export function sceneLayoutFailureText(failure: { message: string; layoutShown: boolean }, parts: LayoutParts): string {
   const outcome = failure.layoutShown ? 'Their last layout is shown.' : 'They are not shown.'
-  return `Graphics and images could not be laid out (${failure.message}). ${outcome}`
+  return `${layoutSubject(parts)} could not be laid out (${failure.message}). ${outcome}`
+}
+
+/** The subject of a failure sentence. A failure exists only for a drawing that asks render.scene for a layout. */
+function layoutSubject({ graphics, pages }: LayoutParts): string {
+  if (graphics && pages) return 'Graphics, images and pages'
+  return pages ? 'The pages' : 'Graphics and images'
+}
+
+/**
+ * What the page list of the drawing on screen shows: the pages of its last answered layout or, while there are none,
+ * the failure of their request or the wait for the first answer.
+ */
+export type PageListView = { kind: 'pages'; pages: ScenePages } | { kind: 'status'; text: string }
+
+/** The page list of the drawing on screen (see `PageListView`). A failure is shown only while it belongs to the snapshot on screen. */
+export function pageListView(state: SceneLayoutState, document: DocumentView, generation: number): PageListView {
+  const pages = paintedLayout(state, document)?.pages ?? null
+  if (pages !== null) return { kind: 'pages', pages }
+  const failure = shownFailure(state, document, generation)
+  return { kind: 'status', text: failure === null ? 'Laying out the pages…' : `The pages could not be laid out (${failure.message}).` }
 }
 
 /** A graphic moved by `delta`, as a new layout: the answered layout is not changed. */

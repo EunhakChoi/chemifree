@@ -55,7 +55,7 @@ function replyFor(testCase) {
     document_revision: doc.revision, model_id: 'chemifree-scene-5', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
       model: 'chemifree-scene-5', font_table: fixture.table, view_box: { x: 0, y: 0, width: 100, height: 80 },
-      snapshot: { document_id: doc.id, revision: doc.revision }, layout: structuredClone(testCase.layout), not_laid_out: [],
+      snapshot: { document_id: doc.id, revision: doc.revision }, layout: structuredClone(testCase.layout), not_laid_out: [], pages: null,
     },
   }
 }

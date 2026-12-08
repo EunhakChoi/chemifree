@@ -16,7 +16,7 @@ export type {
   SceneObject, ReferenceTarget, SceneReference, SelectionView, SelectionSnapshots, SceneView,
   BondView, LabelFont, LabelWeight, LabelStyle, CarbonLabels, DisplayUnit, DocumentSettings,
   SettingsEdit, NumericSetting, FragmentDisplayRun, FragmentDisplayView, AbbreviationView,
-  DocumentView,
+  DocumentView, PageSetupView,
 } from '@/lib/document-contract/model'
 export { onlyKeys } from '@/lib/document-contract/guards'
 export { ApiError, ComputeStopped } from '@/lib/document-contract/responses'
@@ -27,7 +27,7 @@ export type {
 } from '@/lib/document-contract/responses'
 export {
   SETTING_FIELDS, isDocumentSettings, isCaptionColor, validCaptionRuns, validDisplayLabel,
-  validFragmentDisplayRuns, isDocumentResponse,
+  validFragmentDisplayRuns, isDocumentResponse, isPageSetupView,
 } from '@/lib/document-contract/readers'
 export {
   SubstructureRefusal, sameInspectionSnapshot, samePropertySnapshot, settingsOf, sameConversionSnapshot,
@@ -46,7 +46,7 @@ export type {
   LayoutScope, LayoutRequest, LayoutOverlap, LayoutPreview, LayoutApplied,
 } from '@/lib/document-contract/layout'
 export { SCENE_MODEL, readRenderScene } from '@/lib/document-contract/render-scene'
-export type { GraphicMark, SceneObjectLayout, RenderScene } from '@/lib/document-contract/render-scene'
+export type { GraphicMark, SceneObjectLayout, RenderScene, PageRect, PageUnit, PageCellLayout, ScenePages } from '@/lib/document-contract/render-scene'
 export {
   MAX_NATIVE_CLIPBOARD_BYTES, MAX_CLIPBOARD_SMILES_BYTES, MAX_CLIPBOARD_MOL_BYTES, placements,
 } from '@/lib/document-contract/editing'
@@ -56,8 +56,10 @@ export type {
   TemplateParameters, TemplateReplacementParameters, TemplateReplacementOffer, TemplateInspection,
   TemplateAttachmentOffer, NativeClipboardPasteAttempt, NativeClipboardCutAttempt, NativeClipboardMolImportAttempt,
   SmilesClipboardImportAttempt, AtomRef, NewAtomPlacement, AtomStates, BondKind, ArrangementMode, SelectionTransform,
-  Command, Placement,
+  Command, Placement, PagePreset, PageSetupInput,
 } from '@/lib/document-contract/editing'
+export { pageEditOperation } from '@/lib/document-contract/pages'
+export type { PageEditKind, PageEditInput, PageDelta, PageEditPlan, PageEditCommit } from '@/lib/document-contract/pages'
 export {
   ConsentRequired, describeSpan,
 } from '@/lib/document-contract/interchange'
