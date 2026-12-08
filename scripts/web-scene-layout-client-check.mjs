@@ -19,6 +19,7 @@ const {
 } = await import('../apps/web/src/editor/scene-layout.ts')
 
 const EMPTY_STATE = { layout: null, failure: null }
+const GRAPHICS_ONLY = { graphics: true, pages: false }
 const INSTANCE = { kind: 'instance', id: 'a1' }
 const DELTA = { x: 12, y: -5 }
 const HELD_MOVE = { kind: 'move', documentId: 'd', revision: 4, objects: new Set(['s2']), delta: { x: 1, y: 1 } }
@@ -243,7 +244,7 @@ test('a failed request is shown as not laid out when no layout came before it', 
   await rejectRequest(service, 0, new Error('boom'))
   const failure = shownFailure(runner.getState(), drawing('d', 1), 1)
   assert.deepEqual(failure, { message: 'boom', layoutShown: false })
-  assert.equal(sceneLayoutFailureText(failure), 'Graphics and images could not be laid out (boom). They are not shown.')
+  assert.equal(sceneLayoutFailureText(failure, GRAPHICS_ONLY), 'Graphics and images could not be laid out (boom). They are not shown.')
   assert.deepEqual(service.asked(), ['d@1'])
 })
 
@@ -256,7 +257,7 @@ test('a failure next to the last layout of the same document says that the layou
   await rejectRequest(service, 1, new Error('boom'))
   const failure = shownFailure(runner.getState(), drawing('d', 2), 1)
   assert.deepEqual(failure, { message: 'boom', layoutShown: true })
-  assert.equal(sceneLayoutFailureText(failure), 'Graphics and images could not be laid out (boom). Their last layout is shown.')
+  assert.equal(sceneLayoutFailureText(failure, GRAPHICS_ONLY), 'Graphics and images could not be laid out (boom). Their last layout is shown.')
   assert.deepEqual(service.asked(), ['d@1', 'd@2'])
 })
 

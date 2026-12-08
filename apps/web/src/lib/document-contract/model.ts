@@ -228,6 +228,17 @@ export function fragmentDisplayRuns(item: FragmentDisplayView): FragmentDisplayR
 
 export interface AbbreviationView { instance: string; anchor: string; terminal: string; display_label: string }
 
+/** A document's page setup as the snapshot reports it (CONTRACT.md "Page setup (P40)"), in pt. `orientation` is derived from the size and only reported. */
+export interface PageSetupView {
+  preset: 'a4' | 'letter' | 'custom'
+  size_pt: { width: number; height: number }
+  orientation: 'portrait' | 'landscape'
+  margins_pt: { top: number; right: number; bottom: number; left: number }
+  origin_pt: Position
+  columns: number
+  rows: number
+}
+
 export interface DocumentView {
   /** User-named fragment presentation; the full chemical graph remains retained. */
   fragment_displays?: FragmentDisplayView[]
@@ -248,6 +259,8 @@ export interface DocumentView {
   selection?: SelectionView
   /** Omitted by services predating document style settings. */
   settings?: DocumentSettings
+  /** The page grid over the one canvas; null without one. Omitted by a service from before P40 S1. */
+  page_setup?: PageSetupView | null
   /**
    * Stated stereo configurations, added within v1: omitted by an older service, and filled in
    * as empty. No record means "unspecified", not "non-stereogenic".

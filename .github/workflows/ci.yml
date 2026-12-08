@@ -156,6 +156,8 @@ jobs:
         run: npm run test:browser:user-template
       - name: Autosave process ownership and explicit restart reconciliation
         run: npm run test:browser:autosave-restart
+      - name: Page setup card, page grid, and page move and duplicate
+        run: npm run test:browser:pages
       # Reuses the debug build this job compiles, not a release build, to stay within its 30-minute budget.
       - name: Build the web app and debug binaries for the product and MCP checks
         run: npm run build:web && cargo build --locked --package chemifree-api --package chemifree-cli --package chemifree-mcp

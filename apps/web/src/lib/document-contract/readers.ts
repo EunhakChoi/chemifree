@@ -3,7 +3,7 @@ import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
   type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
-  type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, SETTING_RANGES,
+  type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   isImageOrientation, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
@@ -62,6 +62,18 @@ export function isSettings(value: unknown, complete: boolean, reading: SettingsR
 /** Complete document settings with only supported fields and bounded values. */
 export function isDocumentSettings(value: unknown): value is DocumentSettings {
   return isSettings(value, true, 'closed')
+}
+
+/** A snapshot `page_setup` object (CONTRACT.md "Page setup (P40)"): its shape only; the service checks the ranges. Unknown fields are ignored. */
+export function isPageSetupView(value: unknown): value is PageSetupView {
+  if (!isRecord(value)) return false
+  const { preset, size_pt: size, orientation, margins_pt: margins, origin_pt: origin, columns, rows } = value
+  return (preset === 'a4' || preset === 'letter' || preset === 'custom') &&
+    isRecord(size) && isFiniteNumber(size.width) && isFiniteNumber(size.height) &&
+    (orientation === 'portrait' || orientation === 'landscape') &&
+    isRecord(margins) && [margins.top, margins.right, margins.bottom, margins.left].every(isFiniteNumber) &&
+    isRecord(origin) && isFiniteNumber(origin.x) && isFiniteNumber(origin.y) &&
+    isCount(columns) && columns >= 1 && isCount(rows) && rows >= 1
 }
 
 function isRecovery(value: unknown): value is RecoveryView | null {
@@ -408,6 +420,7 @@ export function isDocumentResponse(value: unknown): value is DocumentResponse {
     isFragmentDisplays(document, document.atoms, document.bonds) &&
     isSceneTree(document, document.atoms, document.bonds) &&
     (document.settings === undefined || isSettings(document.settings, true, 'open')) &&
+    (document.page_setup === undefined || document.page_setup === null || isPageSetupView(document.page_setup)) &&
     isRecord(session) &&
     isCount(session.saved_revision) &&
     typeof session.unsaved_changes === 'boolean' &&

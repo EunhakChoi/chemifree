@@ -68,8 +68,65 @@ const MASS_DECIMAL_NAMES = Object.fromEntries(
   Array.from({ length: 9 }, (_, value) => [String(value), value > 5 ? `${value} (set by another client)` : String(value)]),
 )
 
-function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+/** Ends editing of a committed-on-blur input when Enter is pressed. */
+export function blurOnEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') event.currentTarget.blur()
+}
+
+/**
+ * A length stored in pt, shown and typed in `unit`. A typed value is committed on blur or Enter
+ * through `onCommit`, with the text, the value in pt when typing began and the unit it was typed
+ * in. The draft stays shown until the returned promise settles, so earlier queued writes do not
+ * overwrite what is being typed.
+ */
+export function LengthInput({
+  id,
+  value,
+  unit,
+  invalid = false,
+  disabled = false,
+  onCommit,
+}: {
+  id: string
+  value: number
+  unit: DisplayUnit
+  invalid?: boolean
+  disabled?: boolean
+  onCommit: (text: string, initial: number, unit: DisplayUnit) => Promise<void>
+}) {
+  const shown = String(toDisplay(value, unit))
+  // Keep a draft and the unit it was typed in while earlier requests update the document.
+  const [draft, setDraft] = useState<{ text: string; unit: DisplayUnit; initial: number } | null>(null)
+  const editing = useRef<typeof draft>(null)
+
+  function commit() {
+    const pending = editing.current
+    if (!pending) return
+    editing.current = null
+    const clear = () => setDraft((current) => current === pending ? null : current)
+    void onCommit(pending.text, pending.initial, pending.unit).then(clear, clear)
+  }
+
+  return (
+    <>
+      <Input
+        id={id}
+        value={draft?.text ?? shown}
+        inputMode="decimal"
+        disabled={disabled}
+        aria-invalid={invalid || undefined}
+        className="w-24 font-mono"
+        onChange={(event) => {
+          const next = { ...(editing.current ?? { unit, initial: value }), text: event.currentTarget.value }
+          editing.current = next
+          setDraft(next)
+        }}
+        onKeyDown={blurOnEnter}
+        onBlur={commit}
+      />
+      <span className="text-sm text-muted-foreground">{UNITS[draft?.unit ?? unit].label}</span>
+    </>
+  )
 }
 
 /**
@@ -94,30 +151,19 @@ function NumberSetting({
   onSet: (edit: SettingsEdit) => Promise<void>
   onStep: (field: NumericSetting, direction: 1 | -1) => void
 }) {
-  const shown = String(toDisplay(value, unit))
   const [invalid, setInvalid] = useState(false)
-  // Keep a draft and the unit it was typed in while earlier requests update the document.
-  const [draft, setDraft] = useState<{ text: string; unit: DisplayUnit; initial: number } | null>(null)
-  const editing = useRef<typeof draft>(null)
   const [low, high] = SETTING_RANGES[field]
   const name = label.toLowerCase()
 
-  function commit() {
-    const pending = editing.current
-    if (!pending) return
-    editing.current = null
-    const typed = typedSetting(field, pending.text, pending.initial, pending.unit)
+  function commit(text: string, initial: number, typedUnit: DisplayUnit): Promise<void> {
+    const typed = typedSetting(field, text, initial, typedUnit)
     setInvalid(typed.kind === 'invalid')
-    if (typed.kind === 'invalid') {
-      setDraft(null)
-      return
-    }
+    if (typed.kind === 'invalid') return Promise.resolve()
     const edit: SettingsEdit = {}
     // An earlier queued write may change the value before this edit runs. Preserve the
     // exact shown value and let the queue compare it with the latest settings.
-    edit[field] = typed.kind === 'set' ? typed.pt : pending.initial
-    const clear = () => setDraft((current) => current === pending ? null : current)
-    void onSet(edit).then(clear, clear)
+    edit[field] = typed.kind === 'set' ? typed.pt : initial
+    return onSet(edit)
   }
 
   return (
@@ -127,21 +173,7 @@ function NumberSetting({
         <Button size="icon-sm" variant="outline" aria-label={`Decrease ${name}`} onClick={() => onStep(field, -1)}>
           <MinusIcon aria-hidden="true" />
         </Button>
-        <Input
-          id={id}
-          value={draft?.text ?? shown}
-          inputMode="decimal"
-          aria-invalid={invalid || undefined}
-          className="w-24 font-mono"
-          onChange={(event) => {
-            const next = { ...(editing.current ?? { unit, initial: value }), text: event.currentTarget.value }
-            editing.current = next
-            setDraft(next)
-          }}
-          onKeyDown={blurOnEnter}
-          onBlur={commit}
-        />
-        <span className="text-sm text-muted-foreground">{UNITS[draft?.unit ?? unit].label}</span>
+        <LengthInput id={id} value={value} unit={unit} invalid={invalid} onCommit={commit} />
         <Button size="icon-sm" variant="outline" aria-label={`Increase ${name}`} onClick={() => onStep(field, 1)}>
           <PlusIcon aria-hidden="true" />
         </Button>

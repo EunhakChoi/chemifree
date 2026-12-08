@@ -20,6 +20,37 @@ export type SceneObjectLayout =
   | { kind: 'graphic'; id: string; width: number; marks: GraphicMark[] }
   | { kind: 'image'; id: string; x: number; y: number; width: number; height: number; orientation: ImageOrientation }
 
+/**
+ * A unit on the page grid: one connected component of a root instance, or one outermost graphic, image,
+ * caption or group.
+ */
+export type PageUnit = { instance: string; atoms: string[] } | { object: string }
+
+/** A rectangle in pt. */
+export interface PageRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** One page cell of `render.scene` `pages`; `index` is 0-based row-major. */
+export interface PageCellLayout {
+  index: number
+  column: number
+  row: number
+  rect: PageRect
+  printableRect: PageRect
+  members: PageUnit[]
+  crossing: PageUnit[]
+}
+
+/** `render.scene` `pages` (CONTRACT.md "Page operations (P40 S2)"). */
+export interface ScenePages {
+  cells: PageCellLayout[]
+  offGrid: PageUnit[]
+}
+
 /** A checked `render.scene` reply. */
 export interface RenderScene {
   model: string
@@ -28,14 +59,17 @@ export interface RenderScene {
   snapshot: { documentId: string; revision: number }
   objects: SceneObjectLayout[]
   notLaidOut: string[]
+  /** The page grid, or null without a page setup. */
+  pages: ScenePages | null
 }
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
  * well-formed `chemifree-scene-5` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
- * reply. The layout's `table` and `instances` are checked for their type only, because atoms, bonds
- * and labels stay in TypeScript geometry.
+ * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
+ * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
+ * labels stay in TypeScript geometry.
  */
 export function readRenderScene(value: unknown, documentId: string): RenderScene | null {
   if (!isRecord(value) || value.outcome !== 'ok' || value.model_id !== SCENE_MODEL) return null
@@ -49,11 +83,12 @@ export function readRenderScene(value: unknown, documentId: string): RenderScene
   const snapshot = readSnapshot(result.snapshot, documentId, revision)
   const objects = readLayout(result.layout)
   const notLaidOut = result.not_laid_out
+  const pages = result.pages === null ? null : readPages(result.pages)
   if (typeof fontTable !== 'string' || fontTable === '' || viewBox === null || snapshot === null ||
-      objects === null || !isStrings(notLaidOut)) {
+      objects === null || !isStrings(notLaidOut) || (result.pages !== null && pages === null)) {
     return null
   }
-  return { model: SCENE_MODEL, fontTable, viewBox, snapshot, objects, notLaidOut }
+  return { model: SCENE_MODEL, fontTable, viewBox, snapshot, objects, notLaidOut, pages }
 }
 
 function readViewBox(value: unknown): RenderScene['viewBox'] | null {
@@ -156,6 +191,51 @@ function readMark(value: unknown): GraphicMark | null {
   }
 }
 
+/**
+ * Reads the page grid of a reply whose `pages` is not null. Null unless it has the shape of CONTRACT.md
+ * "Page operations (P40 S2)".
+ */
+function readPages(value: unknown): ScenePages | null {
+  if (!isRecord(value)) return null
+  const cells = readList(value.cells, readCell)
+  const offGrid = readList(value.off_grid, readUnit)
+  if (cells === null || offGrid === null || !cells.every((cell, position) => cell.index === position)) return null
+  return { cells, offGrid }
+}
+
+function readCell(value: unknown): PageCellLayout | null {
+  if (!isRecord(value)) return null
+  const { index, column, row } = value
+  const rect = readRect(value.rect_pt)
+  const printableRect = readRect(value.printable_rect_pt)
+  const members = readList(value.members, readUnit)
+  const crossing = readList(value.crossing, readUnit)
+  if (!isCount(index) || !isCount(column) || !isCount(row) || rect === null || printableRect === null ||
+      members === null || crossing === null) {
+    return null
+  }
+  return { index, column, row, rect, printableRect, members, crossing }
+}
+
+function readRect(value: unknown): PageRect | null {
+  if (!isRecord(value)) return null
+  const { x, y, width, height } = value
+  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isPositiveNumber(width) || !isPositiveNumber(height)) return null
+  return { x, y, width, height }
+}
+
+/** `{ object }` or `{ instance, atoms }` (atoms non-empty and distinct); a unit with both or neither is refused. */
+function readUnit(value: unknown): PageUnit | null {
+  if (!isRecord(value)) return null
+  const { instance, atoms, object } = value
+  if (typeof object === 'string' && object !== '' && instance === undefined && atoms === undefined) return { object }
+  if (typeof instance === 'string' && instance !== '' && object === undefined &&
+      isStrings(atoms) && atoms.length > 0 && distinct(atoms)) {
+    return { instance, atoms: [...atoms] }
+  }
+  return null
+}
+
 /** Reads every item of a list with `readItem`. Null when the value is not a list or one item does not read. */
 function readList<T>(value: unknown, readItem: (item: unknown) => T | null): T[] | null {
   if (!Array.isArray(value)) return null
@@ -168,5 +248,10 @@ function readList<T>(value: unknown, readItem: (item: unknown) => T | null): T[]
   return items
 }
 
-const isPositiveNumber = (value: unknown): value is number => isFiniteNumber(value) && value > 0
-const isNonNegativeNumber = (value: unknown): value is number => isFiniteNumber(value) && value >= 0
+function isPositiveNumber(value: unknown): value is number {
+  return isFiniteNumber(value) && value > 0
+}
+
+function isNonNegativeNumber(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0
+}
