@@ -6,13 +6,14 @@ import { parseGraphicColor } from '@/editor/graphic-style'
 import { parseRotationDegrees } from '@/editor/selection-rotation'
 import { symbolKindLabel } from '@/editor/symbol-creation'
 import { rotatedSymbolAngle, symbolAppearanceUnchanged, symbolEditCommands, type SymbolEdit, type SymbolObject } from '@/editor/symbol-edit'
+import { soleSelectedObject } from '@/editor/sole-selection'
+import { useComposition } from '@/hooks/use-composition'
 import type { DocumentEditor } from '@/hooks/use-document-editor'
 import type { DocumentView } from '@/lib/document-contract'
 
 /** The symbol form when exactly one selected item is a symbol; otherwise nothing (CONTRACT.md "Scientific symbols (P36 S3a)"). */
 export function SymbolPanel({ document, editor }: { document: DocumentView; editor: DocumentEditor }) {
-  const chosen = document.scene?.objects?.filter((object) => editor.selection.has(object.id)) ?? []
-  const symbol = editor.selection.size === 1 && chosen.length === 1 && chosen[0].kind === 'symbol' ? chosen[0] : null
+  const symbol = soleSelectedObject(document, editor.selection, 'symbol')
   return symbol ? <SymbolForm key={`${document.id}:${symbol.id}:${symbol.angle_deg}:${symbol.color}`} document={document} symbol={symbol} editor={editor} /> : null
 }
 
@@ -21,7 +22,7 @@ function SymbolForm({ document, symbol, editor }: { document: DocumentView; symb
   const id = useId()
   const [angleText, setAngleText] = useState(String(symbol.angle_deg))
   const [colorText, setColorText] = useState(symbol.color ?? '')
-  const [composing, setComposing] = useState(false)
+  const { composing, handlers: composition } = useComposition()
   const angle = parseRotationDegrees(angleText)
   const color = parseGraphicColor(colorText)
   const valid = angle !== null && color !== undefined
@@ -42,7 +43,7 @@ function SymbolForm({ document, symbol, editor }: { document: DocumentView; symb
       <Field data-invalid={angle === null}>
         <FieldLabel htmlFor={`${id}-angle`}>Angle</FieldLabel>
         <Input id={`${id}-angle`} value={angleText} inputMode="decimal" disabled={editor.busy} aria-invalid={angle === null} aria-describedby={`${id}-angle-help`}
-          onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={(event) => setAngleText(event.target.value)} />
+          {...composition} onChange={(event) => setAngleText(event.target.value)} />
         <FieldDescription id={`${id}-angle-help`}>Degrees, clockwise. Any finite number; the stored angle is kept in 0 to 360.</FieldDescription>
       </Field>
       <div className="flex flex-wrap gap-2">
@@ -52,7 +53,7 @@ function SymbolForm({ document, symbol, editor }: { document: DocumentView; symb
       <Field data-invalid={color === undefined}>
         <FieldLabel htmlFor={`${id}-color`}>Color</FieldLabel>
         <Input id={`${id}-color`} value={colorText} placeholder="Theme foreground" disabled={editor.busy} aria-invalid={color === undefined} aria-describedby={`${id}-color-help`}
-          onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} onChange={(event) => setColorText(event.target.value)} />
+          {...composition} onChange={(event) => setColorText(event.target.value)} />
         <FieldDescription id={`${id}-color-help`}>Blank follows the theme foreground (black in exports). Use opaque sRGB #RRGGBB with uppercase hex digits.</FieldDescription>
         {color === undefined && <FieldError role="alert">Enter #RRGGBB with uppercase hex digits, or leave the colour blank.</FieldError>}
       </Field>
