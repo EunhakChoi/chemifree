@@ -1,6 +1,7 @@
-//! The version 36 shapes: document, history, scene objects, references, selection, groups and
+//! The version 37 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
+use chemifree_domain::image::ImageCrop;
 use serde::{Deserialize, Serialize};
 
 use super::page_setup::{StoredPageSetup, StoredPageSetupChange};
@@ -11,7 +12,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v36 scene/history: groups, styled/aligned captions, Et display maps, symbols, and
+/// Current v37 scene/history: groups, styled/aligned captions, Et display maps, symbols, and
 /// orbitals.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -109,22 +110,26 @@ pub(super) enum SceneState {
         size_pt: StoredPoint,
         #[serde(default)]
         orientation: Option<StoredImageOrientation>,
+        /// v37: required, `null` or the crop; v1–36 forbid the key (`check_image_crop_fields`). The
+        /// default serves migration only.
+        #[serde(default)]
+        crop: Option<StoredImageCrop>,
     },
     Graphic {
         shape: StoredShape,
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–36: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–37: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34–36: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–37: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
     },
-    /// v35–36 (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// v35–37 (`check_symbol_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Symbol {
         symbol: StoredSymbolKind,
@@ -132,7 +137,7 @@ pub(super) enum SceneState {
         angle_deg: f64,
         color: Option<String>,
     },
-    /// v36 only (`check_orbital_fields`): every key required, `color` as null or the colour.
+    /// v36–37 (`check_orbital_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Orbital {
         orbital: StoredOrbitalKind,
@@ -151,6 +156,39 @@ pub(super) enum SceneState {
 pub(super) struct StoredImageOrientation {
     pub(super) quarter_turns: u8,
     pub(super) reflected: bool,
+}
+
+/// An image's crop (v37): a rectangle of the stored PNG in its pixels before orientation. v1–36
+/// files have none.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredImageCrop {
+    pub(super) x: u32,
+    pub(super) y: u32,
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
+impl From<ImageCrop> for StoredImageCrop {
+    fn from(crop: ImageCrop) -> Self {
+        Self {
+            x: crop.x,
+            y: crop.y,
+            width: crop.width,
+            height: crop.height,
+        }
+    }
+}
+
+impl From<StoredImageCrop> for ImageCrop {
+    fn from(stored: StoredImageCrop) -> Self {
+        Self {
+            x: stored.x,
+            y: stored.y,
+            width: stored.width,
+            height: stored.height,
+        }
+    }
 }
 
 #[derive(Deserialize, Serialize)]

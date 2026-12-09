@@ -51,6 +51,12 @@ const SYMBOL: usize = 224;
 // bytes (shaded is as long as filled and not allowed on hybrids); 256 is the next multiple of 32.
 // An orbital is fixed-size.
 const ORBITAL: usize = 256;
+// v37: one non-null image crop reserves 64 bytes. Its longest JSON,
+// `,"crop":{"x":1024,"y":1024,"width":1024,"height":1024}`, is 54 bytes (a PNG edge is at most
+// 2048 px, so each value has at most four digits); 64 is the next multiple of 32. The 12-byte
+// `,"crop":null` of an uncropped image fits the image's 512-byte reservation, so the weights of
+// uncropped images stay unchanged.
+const IMAGE_CROP: usize = 64;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -89,7 +95,10 @@ fn admission_object_weight(object: &SceneObject) -> usize {
 fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
     match object {
         SceneObject::Instance => 128,
-        SceneObject::Image(image) => 512 + image.asset.data_base64().len() * 2,
+        SceneObject::Image(image) => {
+            512 + image.asset.data_base64().len() * 2
+                + if image.crop.is_some() { IMAGE_CROP } else { 0 }
+        }
         // Each polygon or cubic defining point reserves two finite coordinate lexemes and JSON field overhead.
         SceneObject::Graphic(graphic)
             if matches!(graphic.shape, GraphicShape::Polygon | GraphicShape::Spline) =>
@@ -185,6 +194,9 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // Symbols have equal admission and physical weights, so they add no reserve over admission.
 // v36 adds orbital objects at a fixed ORBITAL reservation; orbitals have equal admission and
 // physical weights, so they add no reserve over admission.
+// v37 adds a nullable `crop` key to every image state. A non-null crop reserves IMAGE_CROP more
+// bytes for admission and physical encoding. Images have equal admission and physical weights,
+// so they add no reserve over admission.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())

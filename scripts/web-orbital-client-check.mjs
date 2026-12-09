@@ -1,5 +1,5 @@
 // Checks the web's reading of scene orbitals (P36 S4a): the validator that the snapshot reader and the scene clipboard
-// share, the clipboard v10 version choice, the chemifree-scene-9 render.scene reader for path marks, the layout index and
+// share, the clipboard v10 version choice, the chemifree-scene-10 render.scene reader for path marks, the layout index and
 // the render.scene request, the commands that name an orbital, the restart list, selection, marquee, move and pivot by
 // position, the hit target, fit square and tint helpers, the Orbital tool's creation and edit commands with their labels,
 // fills, size and angle parsing (S4b), and the tool's presence in two web source files.

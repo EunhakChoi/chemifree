@@ -467,6 +467,21 @@ impl Draft {
                     image.validate()?;
                 }
             }
+            Command::SetImageCrop { object, crop } => {
+                let SceneObject::Image(current) = self.content.scene.get(*object)? else {
+                    return Err(EditError::ObjectKindMismatch {
+                        object: *object,
+                        expected: ObjectKind::Image,
+                    });
+                };
+                // `recropped` returns the image unchanged for the same canonical crop, so the
+                // change set is empty and the command is a no-op.
+                let updated = current.recropped(*crop)?;
+                self.content
+                    .scene
+                    .objects
+                    .insert(*object, SceneObject::Image(updated));
+            }
             Command::AddGraphic {
                 graphic,
                 parent,

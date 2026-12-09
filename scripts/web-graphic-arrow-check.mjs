@@ -175,11 +175,11 @@ createRoot(document.getElementById('root')).render(<Harness/>)
   assert.equal(writes.length, queueWrites + 1)
   assert.deepEqual((await graphicAt(spline.id)).arrow, { start: 'half_right', end: 'full', variant: 'single' })
 
-  stage = 'native v36 save and reopen keep every arrow'
+  stage = 'native v37 save and reopen keep every arrow'
   await button('Save arrows').click()
   await page.waitForFunction(() => JSON.parse(document.querySelector('[aria-label="Arrow snapshot"]').textContent).session.unsaved_changes === false)
   const native = JSON.parse(readFileSync(join(work, 'documents', `${id}.json`), 'utf8'))
-  assert.equal(native.format_version, 36)
+  assert.equal(native.format_version, 37)
   const stored = (await snapshot()).document
   await page.reload(); await button('Select arrow').click()
   assert.deepEqual((await snapshot()).document.scene, stored.scene)

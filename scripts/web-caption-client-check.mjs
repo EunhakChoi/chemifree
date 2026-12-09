@@ -247,7 +247,7 @@ describe('structure canvas loaded through the web app Vite config', () => {
   describe('label shadows paint with their run of instances', () => {
     const A = instance('s1')
     const B = instance('s2')
-    const IMAGE = { kind: 'image', id: 'img', parent: null, mime_type: 'image/png', data_base64: 'iVBORw0KGgo=', origin: { x: -10, y: -10 }, size_pt: { x: 200, y: 200 }, pixel_width: 1, pixel_height: 1 }
+    const IMAGE = { kind: 'image', id: 'img', parent: null, mime_type: 'image/png', data_base64: 'iVBORw0KGgo=', origin: { x: -10, y: -10 }, size_pt: { x: 200, y: 200 }, pixel_width: 1, pixel_height: 1, crop: null }
     const CAPTION = { kind: 'caption', id: 'cap', parent: null, anchor: { x: 100, y: 40 }, alignment: 'left', runs: runs() }
     const GRAPHIC = { kind: 'graphic', id: 'line', parent: null, shape: 'line', points: [{ x: 1, y: 2 }, { x: 31, y: 2 }] }
     const GROUP = { kind: 'group', id: 'grp', parent: null, children: [] }

@@ -223,8 +223,8 @@ fn render_scene_names_its_model_and_states_pages_as_null_without_a_page_setup() 
     draw(&app, &id, Value::Array(zigzag_chain(3)))?;
     let reply = render_scene(&app, &id)?;
     expect_outcome(&reply, "ok")?;
-    assert_eq!(reply["model_id"], "chemifree-scene-9", "{reply}");
-    assert_eq!(reply["result"]["model"], "chemifree-scene-9", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-scene-10", "{reply}");
+    assert_eq!(reply["result"]["model"], "chemifree-scene-10", "{reply}");
     assert_eq!(
         reply["result"].get("pages"),
         Some(&Value::Null),

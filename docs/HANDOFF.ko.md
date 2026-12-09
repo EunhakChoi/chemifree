@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S5a: 이미지 crop
+
+조언자 둘이 일치했고(REA에는 그림 crop 동작이 없어 Chemifree 정책), 줄어든 상자는 서버가 계산하고 숨은 픽셀은 내보낼 때 알린다는 것은 사용자가 골랐다. 이미지에 `crop`(null 또는 원본 PNG 정수 픽셀 `{x,y,width,height}`, 방향 적용 전, 전체면 null) 추가. `set_image_crop {object, crop}`은 축별 배율을 유지하고 보이는 픽셀을 제자리에 두도록 상자를 다시 계산한다(홀수 회전은 축 교환, null은 전체 복원). 잘못된 값은 `image_crop_invalid`. `update_image_geometry`와 변환은 crop을 바꾸지 않는다. 그리기는 재인코딩 없이 중첩 `<svg viewBox>`로 자르고 PNG·PDF는 SVG를 따른다(`chemifree-svg-11`, `chemifree-scene-10`, crop 없는 이미지는 바이트 동일). SVG·PDF 내보내기는 crop된 이미지가 있으면 `image_crop_hidden_pixels`(Retained, 동의 불필요)를 알리고 PNG는 알리지 않는다. 네이티브 v37(v1–36은 키 금지·null로 읽음, v38 거절, crop 하나 64바이트). 시험: `crates/application/tests/image_crop.rs`, `crates/providers/tests/image_crop_format.rs`, `scripts/web-image-crop-client-check.mjs`(골든 `image-crops-layout.json`·`image-crops.svg`와 웹 그리기 대조), 기존 고정값 갱신, render_scene의 null 허용 목록에 `/crop`. 다음: S5b(웹 crop 폼).
+
 ## CI check 제한 시간 40분
 
 #329와 그 병합 뒤 main의 `check` 작업이 25분 제한에 걸려 conformance 단계에서 취소됐다(테스트 3310개는 모두 통과). 코드 변화가 아니라 느린 runner 때문이다(차가운 빌드 6m33s→8m38s, nextest 402s→635s). `.github/workflows/ci.yml`의 `check` 제한을 40분으로 올렸다. #329는 `check`가 끝나기 전에 병합됐으므로, 이 PR의 CI와 병합 뒤 main CI가 #329를 포함한 main의 첫 완전한 `check`다.

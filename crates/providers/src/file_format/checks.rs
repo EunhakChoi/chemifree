@@ -88,6 +88,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -102,6 +103,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -115,6 +117,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -127,6 +130,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -138,6 +142,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -148,6 +153,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -164,6 +170,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
         format,
         Version::Current
             | Version::ThirtyFive
+            | Version::ThirtySix
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo
@@ -207,6 +214,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
                 format,
                 Version::Current
                     | Version::ThirtyFive
+                    | Version::ThirtySix
                     | Version::ThirtyFour
                     | Version::ThirtyThree
                     | Version::ThirtyTwo
@@ -233,6 +241,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -278,6 +287,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
                 format,
                 Version::Current
                     | Version::ThirtyFive
+                    | Version::ThirtySix
                     | Version::ThirtyFour
                     | Version::ThirtyThree
                     | Version::ThirtyTwo
@@ -317,6 +327,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         format,
         Version::Current
             | Version::ThirtyFive
+            | Version::ThirtySix
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo
@@ -345,6 +356,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -371,6 +383,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -396,6 +409,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -420,6 +434,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
             format,
             Version::Current
                 | Version::ThirtyFive
+                | Version::ThirtySix
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -465,6 +480,7 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
         format,
         Version::Current
             | Version::ThirtyFive
+            | Version::ThirtySix
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo
@@ -487,7 +503,7 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
     Ok(())
 }
 
-/// v33–36 require a nullable `arrow` on every graphic state, current and history; v1–32
+/// v33–37 require a nullable `arrow` on every graphic state, current and history; v1–32
 /// forbid the key, even as null and even in a history-only state.
 pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
@@ -495,14 +511,18 @@ pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), St
         "arrow",
         matches!(
             format,
-            Version::Current | Version::ThirtyFive | Version::ThirtyFour | Version::ThirtyThree
+            Version::Current
+                | Version::ThirtySix
+                | Version::ThirtyFive
+                | Version::ThirtyFour
+                | Version::ThirtyThree
         ),
         serde_json::Value::is_object,
-        "Graphic arrow is required as null or an object in v33–36 and forbidden in v1–32, including history.",
+        "Graphic arrow is required as null or an object in v33–37 and forbidden in v1–32, including history.",
     )
 }
 
-/// v34–36 require a nullable `style` on every graphic state, current and history, as null or an
+/// v34–37 require a nullable `style` on every graphic state, current and history, as null or an
 /// object with the keys color, dash and fill; v1–33 forbid the key, even as null and even in a
 /// history-only state.
 pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), String> {
@@ -511,7 +531,7 @@ pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), St
         "style",
         matches!(
             format,
-            Version::Current | Version::ThirtyFive | Version::ThirtyFour
+            Version::Current | Version::ThirtySix | Version::ThirtyFive | Version::ThirtyFour
         ),
         |style| {
             style.as_object().is_some_and(|fields| {
@@ -520,7 +540,7 @@ pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), St
                     .all(|key| fields.contains_key(*key))
             })
         },
-        "Graphic style is required as null or an object with color, dash and fill in v34–36 and forbidden in v1–33, including history.",
+        "Graphic style is required as null or an object with color, dash and fill in v34–37 and forbidden in v1–33, including history.",
     )
 }
 
@@ -605,32 +625,60 @@ fn check_colored_kind(bytes: &[u8], kind: &ColoredKind, allowed: bool) -> Result
     })
 }
 
-/// v35–36 require `color` (null or a string) on every symbol state, current and history; v1–34
+/// v35–37 require `color` (null or a string) on every symbol state, current and history; v1–34
 /// forbid symbol objects, even in a history-only state.
 pub(super) fn check_symbol_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const SYMBOL: ColoredKind = ColoredKind {
         tag: "symbol",
         name: "Symbol",
         forbidden: "v1–34",
-        required: "v35–36",
+        required: "v35–37",
     };
     check_colored_kind(
         bytes,
         &SYMBOL,
-        matches!(format, Version::Current | Version::ThirtyFive),
+        matches!(
+            format,
+            Version::Current | Version::ThirtySix | Version::ThirtyFive
+        ),
     )
 }
 
-/// v36 requires `color` (null or a string) on every orbital state, current and history; v1–35
+/// v36–37 require `color` (null or a string) on every orbital state, current and history; v1–35
 /// forbid orbital objects, even in a history-only state.
 pub(super) fn check_orbital_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const ORBITAL: ColoredKind = ColoredKind {
         tag: "orbital",
         name: "Orbital",
         forbidden: "v1–35",
-        required: "v36",
+        required: "v36–37",
     };
-    check_colored_kind(bytes, &ORBITAL, format == Version::Current)
+    check_colored_kind(
+        bytes,
+        &ORBITAL,
+        matches!(format, Version::Current | Version::ThirtySix),
+    )
+}
+
+/// v37 requires `crop` on every image state, current and history: null or an object with exactly
+/// `x`, `y`, `width` and `height` (their values are checked by the stored shape and the domain).
+/// v1–36 forbid the key, even as null, including history.
+pub(super) fn check_image_crop_fields(bytes: &[u8], format: Version) -> Result<(), String> {
+    let required = format == Version::Current;
+    check_object_kind(bytes, "image", &|object| {
+        match (required, object.get("crop")) {
+            (true, Some(serde_json::Value::Null)) | (false, None) => Ok(()),
+            (true, Some(serde_json::Value::Object(crop))) if has_crop_keys(crop) => Ok(()),
+            (true, _) => Err("Image crop is required as null or an object with exactly x, y, width and height in v37, including history.".into()),
+            (false, Some(_)) => Err("Image crop is forbidden in v1–36, including history.".into()),
+        }
+    })
+}
+
+/// Whether `crop` has exactly the four keys of a crop rectangle.
+fn has_crop_keys(crop: &serde_json::Map<String, serde_json::Value>) -> bool {
+    let keys = ["x", "y", "width", "height"];
+    crop.len() == keys.len() && keys.iter().all(|key| crop.contains_key(*key))
 }
 
 /// Required caption fields are versioned for every current and historical state.
@@ -715,6 +763,7 @@ pub(super) fn refuse_earlier_captions(
         format,
         Version::Current
             | Version::ThirtyFive
+            | Version::ThirtySix
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo

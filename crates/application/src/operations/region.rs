@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::{Diagnostic, Loss, LossConsent, LossDisposition, SemanticImpact, diagnostic};
-use crate::contract::{DocumentView, SelectionDto};
+use crate::contract::{DocumentView, SceneObjectView, SelectionDto};
 use crate::page_edit::{PAGE_INDEX_OUT_OF_RANGE, PAGE_SETUP_MISSING};
 use crate::svg::{
     self, DrawingLayout, DrawnRegion, PageUnit, RegionRefusal, RegionRequest, ViewBox, id_list,
@@ -150,6 +150,41 @@ pub(super) fn region_losses(view: &DocumentView, drawn: Option<&DrawnRegion>) ->
     losses.retain(|loss| loss.feature != "page_setup");
     losses.extend(region_crossing(drawn));
     losses
+}
+
+/// The losses of an SVG or PDF export that writes the drawing's markup: `region_losses`, then the
+/// cropped-image notice.
+pub(super) fn markup_export_losses(view: &DocumentView, drawn: Option<&DrawnRegion>) -> Vec<Loss> {
+    let mut losses = region_losses(view, drawn);
+    losses.extend(image_crop_notice(view));
+    losses
+}
+
+/// The no-consent notice of an SVG or PDF export whose document holds a cropped image (P36 S5a):
+/// the export clips the image but embeds the whole original PNG, so the cropped-away pixels remain
+/// in the file. Every export writes the whole drawing's markup (a region changes only the view box
+/// or the page), so every cropped image of the document is named. The PNG export rasterises the
+/// drawing and keeps only visible pixels, so it never reports this.
+pub(super) fn image_crop_notice(view: &DocumentView) -> Option<Loss> {
+    let ids: Vec<&str> = view
+        .scene
+        .objects
+        .iter()
+        .filter_map(|object| match object {
+            SceneObjectView::Image {
+                id, crop: Some(_), ..
+            } => Some(id.as_str()),
+            _ => None,
+        })
+        .collect();
+    id_list(ids).map(|list| Loss {
+        feature: "image_crop_hidden_pixels".into(),
+        source_path: format!("document.scene.objects{list}"),
+        disposition: LossDisposition::Retained,
+        reason: "The image is cropped only in view: the whole original PNG, including the cropped-away pixels, is embedded in the file and can be recovered from it.".into(),
+        semantic_impact: SemanticImpact::Document,
+        consent: LossConsent::NotRequired,
+    })
 }
 
 /// The consent loss of the units whose ink crosses the edge of `drawn`, or `None` when no unit

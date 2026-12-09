@@ -163,6 +163,19 @@ impl From<GraphicStyleDto> for GraphicStyle {
     }
 }
 
+/// The part of the stored PNG an image shows (`set_image_crop`, P36 S5a), in the PNG's pixels
+/// before orientation. The values are read as JSON numbers so that a fraction or a negative value
+/// is refused as `invalid_command` with reason `image_crop_invalid`, not as a malformed body.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ImageCropDto {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
 /// A scientific symbol's glyph (P36 S3a). Appearance only: no charge, radical, electron or
 /// reaction meaning.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

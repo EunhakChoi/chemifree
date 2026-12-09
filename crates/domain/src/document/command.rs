@@ -4,7 +4,7 @@ use super::{
     Atom, AtomEdit, AtomId, AtomRef, BondId, BondOrder, BondRef, BondTo, FragmentDisplayRun,
     GroupRef, NewAtomPositions, ObjectId, Point, RingPattern, RingSize, Vector,
 };
-use crate::image::{Image, ImageSize};
+use crate::image::{Image, ImageCrop, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
     ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, Orbital,
@@ -149,6 +149,12 @@ pub enum Command {
         object: ObjectId,
         origin: Point,
         size_pt: ImageSize,
+    },
+    /// Sets the part of an image's stored PNG drawn in its box (P36 S5a), keeping its scale; `None`
+    /// shows the whole PNG. The PNG bytes are never changed.
+    SetImageCrop {
+        object: ObjectId,
+        crop: Option<ImageCrop>,
     },
     /// Adds a graphic under `parent` (a group, or the page when `None`) at `index` among its
     /// children (the end when `None`).

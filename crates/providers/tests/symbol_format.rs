@@ -1,9 +1,9 @@
 //! Native version 35 scientific symbols. Every symbol state of a document or draft, the current
 //! objects and both sides of each undo and redo entry, holds exactly the keys `kind`, `symbol`,
 //! `position`, `angle_deg` and `color`, and no history entry changes a symbol's glyph. Versions 1
-//! to 34 forbid symbol objects anywhere, including history, and version 37 is refused untouched.
+//! to 34 forbid symbol objects anywhere, including history, and version 38 is refused untouched.
 //! A version 34 file without symbols reads unchanged, and its original bytes are archived before
-//! the first version 36 write. One symbol's persistence reservation covers its longest encoding,
+//! the first version 37 write. One symbol's persistence reservation covers its longest encoding,
 //! and a worst-case file fits its reservation.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, DocumentParts, ObjectId, Point};
@@ -50,7 +50,7 @@ const WORST_ANGLE: &str = "1.2345678901234567e-100";
 /// The refusal of an angle or colour that the domain does not store as written.
 const SYMBOL_REFUSAL: &str = "A symbol's angle_deg must be finite, stored in [0, 360) with no negative zero, and its color null or canonical opaque #RRGGBB with uppercase hex digits.";
 /// The refusal of a version 35 symbol state without its `color` key.
-const MISSING_COLOR: &str = "Symbol color is required as null or a string in v35–36.";
+const MISSING_COLOR: &str = "Symbol color is required as null or a string in v35–37.";
 /// The refusal of a symbol object in versions 1 to 34, including history.
 const FORBIDDEN_SYMBOL: &str = "Symbol objects are forbidden in v1–34, including history.";
 /// The refusal of a history entry that changes an object's kind, which a glyph change does.
@@ -492,7 +492,7 @@ fn assert_no_orbitals(value: &Value) {
     }
 }
 
-/// Rewrites a version 36 file of [`graphics_document`] as `version`. Version 34 keeps each graphic's
+/// Rewrites a version 37 file of [`graphics_document`] as `version`. Version 34 keeps each graphic's
 /// style, and versions below 34 forbid it.
 fn downgraded(mut value: Value, version: u64) -> Value {
     assert_no_orbitals(&value);
@@ -518,12 +518,12 @@ fn object_entry<'a>(value: &'a Value, id: &str) -> Option<&'a Value> {
     }
 }
 
-/// Every symbol state of a stored version 36 file holds its exact stored form, and the file has
+/// Every symbol state of a stored version 37 file holds its exact stored form, and the file has
 /// [`SYMBOL_STATES`] of them, current and history.
 fn assert_symbol_states(label: &str, value: &Value) -> TestResult {
     assert_eq!(
-        value["format_version"], 36,
-        "{label}: the file must be version 36"
+        value["format_version"], 37,
+        "{label}: the file must be version 37"
     );
     let pointers = kind_pointers(value, "symbol");
     assert_eq!(
@@ -742,7 +742,7 @@ fn earlier_versions_forbid_symbols_anywhere() -> TestResult {
 }
 
 #[test]
-fn v34_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
+fn v34_reads_and_is_archived_before_the_first_v37_save() -> TestResult {
     let store = Store::new()?;
     let document = graphics_document()?;
     store.repo.save(&document, None)?;
@@ -767,7 +767,7 @@ fn v34_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 34);
     assert!(
         archived.is_file(),
-        "the version 34 bytes must be archived before the first version 36 write, at {}",
+        "the version 34 bytes must be archived before the first version 37 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -777,8 +777,8 @@ fn v34_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
     );
     assert_eq!(
         store.read(Kind::Document)?["format_version"],
-        36,
-        "the first save after reading must write version 36"
+        37,
+        "the first save after reading must write version 37"
     );
 
     store.repo.write_draft(&draft_of(&loaded))?;
@@ -806,17 +806,17 @@ fn v34_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
 }
 
 #[test]
-fn version_37_is_refused_untouched() -> TestResult {
+fn version_38_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&symbols_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(37);
+        value["format_version"] = json!(38);
         store.assert_refused(
-            &format!("{kind:?} as version 37"),
+            &format!("{kind:?} as version 38"),
             kind,
             &value,
-            "version 37",
+            "version 38",
         )?;
     }
     Ok(())

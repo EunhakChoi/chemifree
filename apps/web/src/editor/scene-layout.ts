@@ -303,6 +303,7 @@ export function translatedImageLayout(image: ImageLayout, delta: Position): Imag
     width: image.width,
     height: image.height,
     orientation: image.orientation,
+    crop: image.crop,
   }
 }
 
@@ -374,6 +375,20 @@ export function imagePaint(image: ImageLayout): ImagePaint {
     height: odd ? image.width : image.height,
     matrix: [a, b, c, d, e, f],
   }
+}
+
+/** How a cropped image's stored PNG fills the rectangle of `imagePaint` (`cropped_image_lines`, crates/application/src/svg/writer.rs): a nested viewport whose `viewBox` is the crop in stored-PNG pixels, holding the whole PNG at its pixel size, so only the crop fills the rectangle. */
+export interface ImageCropPaint {
+  viewBox: string
+  pixelWidth: number
+  pixelHeight: number
+}
+
+/** The crop paint of `image`, whose stored PNG is `pixelWidth` x `pixelHeight` pixels, or null when the image is not cropped and `imagePaint` alone paints it. */
+export function imageCropPaint(image: ImageLayout, pixelWidth: number, pixelHeight: number): ImageCropPaint | null {
+  const crop = image.crop
+  if (crop === null) return null
+  return { viewBox: `${crop.x} ${crop.y} ${crop.width} ${crop.height}`, pixelWidth, pixelHeight }
 }
 
 /**

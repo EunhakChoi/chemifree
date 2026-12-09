@@ -113,7 +113,7 @@ function webPaintList(document){
   if(object.kind==='graphic')return [{kind:'graphic',id:object.id,...graphicMarks(object,settingsOf(document).line_width_pt),style:object.style}]
   if(object.kind==='image'){
    const [origin,end]=imageCorners(object)
-   return [{kind:'image',id:object.id,x:origin.x,y:origin.y,width:end.x-origin.x,height:end.y-origin.y,orientation:object.orientation}]
+   return [{kind:'image',id:object.id,x:origin.x,y:origin.y,width:end.x-origin.x,height:end.y-origin.y,orientation:object.orientation,crop:object.crop}]
   }
   if(object.kind==='caption')return [webCaption(document,object)]
   return []

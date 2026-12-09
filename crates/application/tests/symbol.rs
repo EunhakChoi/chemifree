@@ -311,7 +311,7 @@ fn assert_refusal(reply: &Value, code: &str, reason: &str) {
 fn render_reply(application: &App, id: &str) -> TestResult<Value> {
     let reply = call(application, "render.scene", json!({"document_id": id}))?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-scene-9", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-scene-10", "{reply}");
     Ok(reply)
 }
 
@@ -369,7 +369,7 @@ fn svg_reply(application: &App, id: &str, extra: Value) -> TestResult<Value> {
     }
     let reply = call(application, "document.export", parameters)?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-svg-10", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-svg-11", "{reply}");
     Ok(reply)
 }
 

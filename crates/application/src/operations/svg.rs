@@ -10,7 +10,7 @@
 use serde::Serialize;
 
 use super::interchange::export_consent_refusal;
-use super::region::{ExportRegion, region_losses, region_view_box};
+use super::region::{ExportRegion, markup_export_losses, region_view_box};
 use super::{
     DocumentResult, Known, OperationResponse, OperationResult, Outcome, converted, failure,
 };
@@ -77,7 +77,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 Err(refusal) => return known.invalid(refusal),
             };
         let content = svg::write_document(&snapshot.document, &layout, view_box);
-        let losses = region_losses(&snapshot.document, drawn.as_ref());
+        let losses = markup_export_losses(&snapshot.document, drawn.as_ref());
         if let Some(refusal) =
             export_consent_refusal(&losses, content.as_bytes(), p.accepted_losses.as_deref())
         {

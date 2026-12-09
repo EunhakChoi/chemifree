@@ -12,8 +12,8 @@ use super::page_setup::PageSetupDto;
 use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
-    FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto,
-    ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
+    FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, ImageCropDto, OrbitalFillDto,
+    OrbitalKindDto, ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -264,6 +264,15 @@ pub enum CommandDto {
         object: String,
         origin: PointDto,
         size_pt: PointDto,
+    },
+    SetImageCrop {
+        object: String,
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<ImageCropDto>")
+        )]
+        crop: Option<ImageCropDto>,
     },
     AddGraphic {
         shape: GraphicShapeDto,

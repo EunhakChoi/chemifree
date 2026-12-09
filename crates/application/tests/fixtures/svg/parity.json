@@ -3968,6 +3968,7 @@
               "parent": null
             },
             {
+              "crop": null,
               "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==",
               "id": "s2",
               "kind": "image",
@@ -4161,6 +4162,7 @@
             "kind": "instance"
           },
           {
+            "crop": null,
             "height": 10.0,
             "id": "s2",
             "kind": "image",

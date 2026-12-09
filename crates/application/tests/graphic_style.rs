@@ -1231,11 +1231,11 @@ fn render_scene_carries_the_style() -> TestResult {
     )?;
 
     let before = render_reply(&application, &id)?;
-    assert_eq!(before["model_id"], "chemifree-scene-9", "{before}");
-    assert_eq!(before["result"]["model"], "chemifree-scene-9", "{before}");
+    assert_eq!(before["model_id"], "chemifree-scene-10", "{before}");
+    assert_eq!(before["result"]["model"], "chemifree-scene-10", "{before}");
     let marks = layout_graphic(&before, "s2")?["marks"].clone();
     let svg = svg_reply(&application, &id)?;
-    assert_eq!(svg["model_id"], "chemifree-svg-10", "{svg}");
+    assert_eq!(svg["model_id"], "chemifree-svg-11", "{svg}");
     let mut plain = Vec::new();
     for (format, signature, model) in PICTURES {
         plain.push(picture(&application, &id, format, signature, model)?);
@@ -1259,7 +1259,7 @@ fn render_scene_carries_the_style() -> TestResult {
         "a style leaves the marks of the graphic as they were"
     );
     let styled_svg = svg_reply(&application, &id)?;
-    assert_eq!(styled_svg["model_id"], "chemifree-svg-10", "{styled_svg}");
+    assert_eq!(styled_svg["model_id"], "chemifree-svg-11", "{styled_svg}");
 
     for ((format, signature, model), before_bytes) in PICTURES.into_iter().zip(plain) {
         let bytes = picture(&application, &id, format, signature, model)?;
