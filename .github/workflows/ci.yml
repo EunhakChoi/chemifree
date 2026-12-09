@@ -16,8 +16,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     # The budget leaves room for a cold Rust build on the runner. Rust tests run in parallel under
-    # cargo-nextest; the timing-sensitive ones run alone (see .config/nextest.toml).
-    timeout-minutes: 25
+    # cargo-nextest; the timing-sensitive ones run alone (see .config/nextest.toml). 40 minutes since
+    # 2026-12-10: a slower runner took the job past 25 (cold build 8m38s, tests 635s, against 6m33s
+    # and 402s on the previous main run).
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
