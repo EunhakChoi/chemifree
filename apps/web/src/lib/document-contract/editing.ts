@@ -1,7 +1,7 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
   ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, GraphicStyle, Hydrogens,
-  Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
+  OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
 import { ApiError, type DocumentResponse } from '@/lib/document-contract/responses'
@@ -211,6 +211,10 @@ export type Command =
   | { op: 'add_symbol'; symbol: SymbolKind; position: Position; angle_deg?: number; color?: string | null; parent?: string; index?: number }
   /** Replaces the angle and colour together; the glyph and position are kept. */
   | { op: 'update_symbol'; object: string; angle_deg: number; color: string | null }
+  /** A free-floating orbital; size defaults to 20, angle_deg to 0, fill to open and color to null (the theme foreground). */
+  | { op: 'add_orbital'; orbital: OrbitalKind; position: Position; size?: number; angle_deg?: number; fill?: OrbitalFill; color?: string | null; parent?: string; index?: number }
+  /** Replaces size, angle, fill and colour together; the kind and position are kept. */
+  | { op: 'update_orbital'; object: string; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
   | { op: 'group'; objects: string[] }
   | { op: 'ungroup'; group: string }
   | { op: 'reorder'; object: string; index: number }

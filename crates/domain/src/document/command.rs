@@ -7,8 +7,8 @@ use super::{
 use crate::image::{Image, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
-    ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, SceneReference,
-    Selection, SelectionTransform, Symbol,
+    ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, Orbital,
+    OrbitalFill, SceneReference, Selection, SelectionTransform, Symbol,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -221,6 +221,22 @@ pub enum Command {
     UpdateSymbol {
         object: ObjectId,
         angle_deg: f64,
+        color: Option<String>,
+    },
+    /// Adds an orbital under `parent` (a group, or the page when `None`) at `index` (the end when
+    /// `None`). Its angle is normalized into [0, 360). It has no chemical meaning.
+    AddOrbital {
+        orbital: Orbital,
+        parent: Option<ObjectId>,
+        index: Option<usize>,
+    },
+    /// Replaces an orbital's size, angle, fill and colour together; its kind and position are
+    /// kept.
+    UpdateOrbital {
+        object: ObjectId,
+        size: f64,
+        angle_deg: f64,
+        fill: OrbitalFill,
         color: Option<String>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of

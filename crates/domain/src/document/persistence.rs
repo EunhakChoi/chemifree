@@ -45,6 +45,12 @@ const STYLE_KEY: usize = 32;
 // with three 24-byte f64 lexemes, is 197 bytes; 224 is the next multiple of 32. A symbol is
 // fixed-size, so it is not a variable-size object.
 const SYMBOL: usize = 224;
+// v36: one orbital state reserves 256 bytes. Its longest JSON,
+// `{"id":"s1000000000","state":{"kind":"orbital","orbital":"hybrid_minus","position":{"x":X,"y":Y},"size":S,"angle_deg":A,"fill":"filled","color":"#RRGGBB"}}`
+// with 24-byte x and y lexemes, an 18-byte size (4–200, no exponent) and a 23-byte angle, is 239
+// bytes (shaded is as long as filled and not allowed on hybrids); 256 is the next multiple of 32.
+// An orbital is fixed-size.
+const ORBITAL: usize = 256;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -100,6 +106,7 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
         }
         SceneObject::Group { children } => 128 + ids_weight(children.len()),
         SceneObject::Symbol(_) => SYMBOL,
+        SceneObject::Orbital(_) => ORBITAL,
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
                 .saturating_add(if admission {
@@ -176,6 +183,8 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // 61,537,754-byte whole-file bound is unchanged.
 // v35 adds symbol objects at a fixed SYMBOL reservation; earlier weights are unchanged.
 // Symbols have equal admission and physical weights, so they add no reserve over admission.
+// v36 adds orbital objects at a fixed ORBITAL reservation; orbitals have equal admission and
+// physical weights, so they add no reserve over admission.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())

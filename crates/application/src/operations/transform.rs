@@ -58,16 +58,16 @@ pub struct TransformedImageView {
     pub after: ImageBoxView,
 }
 
-/// A symbol's centre and clockwise angle.
+/// A symbol's centre, or an orbital's nucleus point, with its clockwise angle.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct SymbolPlacementView {
     pub position: PositionView,
     pub angle_deg: f64,
 }
 
-/// An exact symbol target: its centre and angle before and after (P36 S3a).
+/// An exact symbol or orbital target: its position and angle before and after (P36 S3a, S4a).
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct TransformedSymbolView {
+pub struct TransformedPlacementView {
     pub object: String,
     pub before: SymbolPlacementView,
     pub after: SymbolPlacementView,
@@ -84,7 +84,8 @@ pub struct TransformPlanResult {
     pub positions: Vec<TransformedPositionView>,
     pub graphics: Vec<TransformedGraphicView>,
     pub images: Vec<TransformedImageView>,
-    pub symbols: Vec<TransformedSymbolView>,
+    pub symbols: Vec<TransformedPlacementView>,
+    pub orbitals: Vec<TransformedPlacementView>,
     pub drawing_stereo_may_change: bool,
 }
 
@@ -148,10 +149,11 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             },
             orientation: image.orientation.into(),
         };
-        let placement = |symbol: &chemifree_domain::scene::Symbol| SymbolPlacementView {
-            position: position(symbol.position),
-            angle_deg: symbol.angle_deg,
-        };
+        let placement =
+            |at: chemifree_domain::document::Point, angle_deg: f64| SymbolPlacementView {
+                position: position(at),
+                angle_deg,
+            };
         let revision = snapshot.document.revision;
         let result = TransformPlanResult {
             snapshot: snapshot.into(),
@@ -197,10 +199,19 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             symbols: plan
                 .symbols
                 .into_iter()
-                .map(|target| TransformedSymbolView {
+                .map(|target| TransformedPlacementView {
                     object: target.object.to_string(),
-                    before: placement(&target.before),
-                    after: placement(&target.after),
+                    before: placement(target.before.position, target.before.angle_deg),
+                    after: placement(target.after.position, target.after.angle_deg),
+                })
+                .collect(),
+            orbitals: plan
+                .orbitals
+                .into_iter()
+                .map(|target| TransformedPlacementView {
+                    object: target.object.to_string(),
+                    before: placement(target.before.position, target.before.angle_deg),
+                    after: placement(target.after.position, target.after.angle_deg),
                 })
                 .collect(),
             drawing_stereo_may_change: plan.drawing_stereo_may_change,

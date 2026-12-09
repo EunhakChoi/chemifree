@@ -457,6 +457,7 @@ fn every_scene_reason_code_is_distinct_and_stable() {
             "graphic_arrow_invalid",
             "graphic_style_invalid",
             "symbol_invalid",
+            "orbital_invalid",
             "polygon_persistence_limit",
             "spline_persistence_limit",
             "image_invalid",

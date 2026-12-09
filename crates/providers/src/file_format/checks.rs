@@ -87,6 +87,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -100,6 +101,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -112,6 +114,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -123,6 +126,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -133,6 +137,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -142,6 +147,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
         matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -157,6 +163,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
     let current = matches!(
         format,
         Version::Current
+            | Version::ThirtyFive
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo
@@ -199,6 +206,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             != matches!(
                 format,
                 Version::Current
+                    | Version::ThirtyFive
                     | Version::ThirtyFour
                     | Version::ThirtyThree
                     | Version::ThirtyTwo
@@ -224,6 +232,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
         let rich = matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -268,6 +277,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             != matches!(
                 format,
                 Version::Current
+                    | Version::ThirtyFive
                     | Version::ThirtyFour
                     | Version::ThirtyThree
                     | Version::ThirtyTwo
@@ -306,6 +316,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
     let current = matches!(
         format,
         Version::Current
+            | Version::ThirtyFive
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo
@@ -333,6 +344,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         let styled = matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -358,6 +370,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         let underlined = matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -382,6 +395,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         let outlined = matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -405,6 +419,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
         let shadowed = matches!(
             format,
             Version::Current
+                | Version::ThirtyFive
                 | Version::ThirtyFour
                 | Version::ThirtyThree
                 | Version::ThirtyTwo
@@ -448,7 +463,11 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
     let raw: serde_json::Value = parse(bytes, "document or draft")?;
     let current = matches!(
         format,
-        Version::Current | Version::ThirtyFour | Version::ThirtyThree | Version::ThirtyTwo
+        Version::Current
+            | Version::ThirtyFive
+            | Version::ThirtyFour
+            | Version::ThirtyThree
+            | Version::ThirtyTwo
     );
     let check = |holder: &serde_json::Value| -> Result<(), String> {
         match holder.get("page_setup") {
@@ -468,7 +487,7 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
     Ok(())
 }
 
-/// v33–35 require a nullable `arrow` on every graphic state, current and history; v1–32
+/// v33–36 require a nullable `arrow` on every graphic state, current and history; v1–32
 /// forbid the key, even as null and even in a history-only state.
 pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
@@ -476,21 +495,24 @@ pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), St
         "arrow",
         matches!(
             format,
-            Version::Current | Version::ThirtyFour | Version::ThirtyThree
+            Version::Current | Version::ThirtyFive | Version::ThirtyFour | Version::ThirtyThree
         ),
         serde_json::Value::is_object,
-        "Graphic arrow is required as null or an object in v33–35 and forbidden in v1–32, including history.",
+        "Graphic arrow is required as null or an object in v33–36 and forbidden in v1–32, including history.",
     )
 }
 
-/// v34–35 require a nullable `style` on every graphic state, current and history, as null or an
+/// v34–36 require a nullable `style` on every graphic state, current and history, as null or an
 /// object with the keys color, dash and fill; v1–33 forbid the key, even as null and even in a
 /// history-only state.
 pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
         bytes,
         "style",
-        matches!(format, Version::Current | Version::ThirtyFour),
+        matches!(
+            format,
+            Version::Current | Version::ThirtyFive | Version::ThirtyFour
+        ),
         |style| {
             style.as_object().is_some_and(|fields| {
                 ["color", "dash", "fill"]
@@ -498,7 +520,7 @@ pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), St
                     .all(|key| fields.contains_key(*key))
             })
         },
-        "Graphic style is required as null or an object with color, dash and fill in v34–35 and forbidden in v1–33, including history.",
+        "Graphic style is required as null or an object with color, dash and fill in v34–36 and forbidden in v1–33, including history.",
     )
 }
 
@@ -551,19 +573,64 @@ where
     visit(&parse(bytes, "document or draft")?, kind, check)
 }
 
-/// v35 requires `color` (null or a string) on every symbol state, current and history; v1–34
-/// forbid symbol objects, even in a history-only state.
-pub(super) fn check_symbol_fields(bytes: &[u8], format: Version) -> Result<(), String> {
-    let current = format == Version::Current;
-    check_object_kind(bytes, "symbol", &|object| {
-        if !current {
-            return Err("Symbol objects are forbidden in v1–34, including history.".into());
+/// A scene object kind that must carry `color` in the versions that allow it.
+struct ColoredKind {
+    /// The `kind` tag, lowercase.
+    tag: &'static str,
+    /// The capitalized name in messages.
+    name: &'static str,
+    /// The versions that forbid the kind, as written in messages.
+    forbidden: &'static str,
+    /// The versions that require `color`, as written in messages.
+    required: &'static str,
+}
+
+/// Every state of the kind, current and history, is forbidden unless `allowed`; when it is
+/// allowed, `color` (null or a string) is required.
+fn check_colored_kind(bytes: &[u8], kind: &ColoredKind, allowed: bool) -> Result<(), String> {
+    check_object_kind(bytes, kind.tag, &|object| {
+        if !allowed {
+            return Err(format!(
+                "{} objects are forbidden in {}, including history.",
+                kind.name, kind.forbidden
+            ));
         }
         if !object.contains_key("color") {
-            return Err("Symbol color is required as null or a string in v35.".into());
+            return Err(format!(
+                "{} color is required as null or a string in {}.",
+                kind.name, kind.required
+            ));
         }
         Ok(())
     })
+}
+
+/// v35–36 require `color` (null or a string) on every symbol state, current and history; v1–34
+/// forbid symbol objects, even in a history-only state.
+pub(super) fn check_symbol_fields(bytes: &[u8], format: Version) -> Result<(), String> {
+    const SYMBOL: ColoredKind = ColoredKind {
+        tag: "symbol",
+        name: "Symbol",
+        forbidden: "v1–34",
+        required: "v35–36",
+    };
+    check_colored_kind(
+        bytes,
+        &SYMBOL,
+        matches!(format, Version::Current | Version::ThirtyFive),
+    )
+}
+
+/// v36 requires `color` (null or a string) on every orbital state, current and history; v1–35
+/// forbid orbital objects, even in a history-only state.
+pub(super) fn check_orbital_fields(bytes: &[u8], format: Version) -> Result<(), String> {
+    const ORBITAL: ColoredKind = ColoredKind {
+        tag: "orbital",
+        name: "Orbital",
+        forbidden: "v1–35",
+        required: "v36",
+    };
+    check_colored_kind(bytes, &ORBITAL, format == Version::Current)
 }
 
 /// Required caption fields are versioned for every current and historical state.
@@ -647,6 +714,7 @@ pub(super) fn refuse_earlier_captions(
     if matches!(
         format,
         Version::Current
+            | Version::ThirtyFive
             | Version::ThirtyFour
             | Version::ThirtyThree
             | Version::ThirtyTwo

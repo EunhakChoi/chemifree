@@ -44,8 +44,8 @@ pub use response::{
 pub use scene::{
     ArrangementModeDto, ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, CaptionAlignmentDto,
     CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto, DeleteModeDto,
-    GraphicDashDto, GraphicShapeDto, GraphicStyleDto, ReferenceDto, ReferenceTargetDto,
-    SelectionTransformDto, SymbolKindDto,
+    GraphicDashDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto, ReferenceDto,
+    ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
 };
 pub use settings::{
     CarbonLabelsDto, DisplayUnitDto, ImportSettingsRequest, LabelFontDto, LabelStyleDto,

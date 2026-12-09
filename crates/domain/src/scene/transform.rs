@@ -1,7 +1,7 @@
 //! Checked geometry transforms. Stored chemical stereo is never transformed or re-derived.
 
 use super::arrangement::ExactSum;
-use super::{Graphic, SelectionScope, Symbol};
+use super::{Graphic, Orbital, SelectionScope, Symbol};
 use crate::document::{EditError, ObjectId, Point, PositionKey};
 use crate::image::{Image, ImageOrientation};
 
@@ -62,6 +62,14 @@ pub struct TransformedSymbol {
     pub after: Symbol,
 }
 
+/// A checked orbital: its position maps like a point and its angle turns with the page (P36 S4a).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TransformedOrbital {
+    pub object: ObjectId,
+    pub before: Orbital,
+    pub after: Orbital,
+}
+
 /// The exact resolved scope and checked geometry before/after a transform.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransformPlan {
@@ -72,6 +80,8 @@ pub struct TransformPlan {
     pub images: Vec<TransformedImage>,
     /// Symbols by ID, any angle; stationary targets included.
     pub symbols: Vec<TransformedSymbol>,
+    /// Orbitals by ID, any angle; stationary targets included.
+    pub orbitals: Vec<TransformedOrbital>,
     /// Advisory only: at least one graph position changes. This is not a stereo comparison
     /// or a transaction loss; stored configurations, marks and groups remain unchanged.
     /// The existing stereo inspector can assess agreement with the resulting drawing.

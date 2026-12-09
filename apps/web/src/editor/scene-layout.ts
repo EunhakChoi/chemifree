@@ -18,6 +18,9 @@ export type ImageLayout = Extract<SceneObjectLayout, { kind: 'image' }>
 /** A symbol of the layout, as `render.scene` lists it. */
 export type SymbolLayout = Extract<SceneObjectLayout, { kind: 'symbol' }>
 
+/** An orbital of the layout, as `render.scene` lists it. */
+export type OrbitalLayout = Extract<SceneObjectLayout, { kind: 'orbital' }>
+
 /** The snapshot that a layout or a failure belongs to: the document, its revision and the service process. */
 export interface SceneSnapshotKey {
   documentId: string
@@ -25,11 +28,12 @@ export interface SceneSnapshotKey {
   generation: number
 }
 
-/** The graphics, images and symbols of one answered snapshot, by object id, and its page grid. */
+/** The graphics, images, symbols and orbitals of one answered snapshot, by object id, and its page grid. */
 export interface LaidOutScene extends SceneSnapshotKey {
   graphics: ReadonlyMap<string, GraphicLayout>
   images: ReadonlyMap<string, ImageLayout>
   symbols: ReadonlyMap<string, SymbolLayout>
+  orbitals: ReadonlyMap<string, OrbitalLayout>
   /** The page grid of the answer, or null without a page setup. */
   pages: ScenePages | null
 }
@@ -64,25 +68,25 @@ type SceneReply = { kind: 'ok'; scene: RenderScene } | { kind: 'failed'; message
 /** The state with no layout and no failure. */
 export const EMPTY_SCENE_LAYOUT: SceneLayoutState = { layout: null, failure: null }
 
-/** The parts of a drawing that `render.scene` lays out: its graphics, images and symbols, and its page grid. */
+/** The parts of a drawing that `render.scene` lays out: its graphics, images, symbols and orbitals, and its page grid. */
 export interface LayoutParts {
   graphics: boolean
   pages: boolean
 }
 
 /**
- * The parts of the drawing that `render.scene` is asked for: a graphic, an image or a symbol, and a page setup (the page grid
- * is drawn from `pages`). The kinds (graphic, image, symbol) are the ones the web paints from `render.scene` (docs/CONTRACT.md,
+ * The parts of the drawing that `render.scene` is asked for: a graphic, an image, a symbol or an orbital, and a page setup (the page
+ * grid is drawn from `pages`). The kinds (graphic, image, symbol, orbital) are the ones the web paints from `render.scene` (docs/CONTRACT.md,
  * the `render.scene` row; docs/ARCHITECTURE.md, "## Rendering"), and they must change with them.
  */
 export function layoutPartsOf(document: DocumentView): LayoutParts {
   return {
-    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image' || object.kind === 'symbol') ?? false,
+    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image' || object.kind === 'symbol' || object.kind === 'orbital') ?? false,
     pages: document.page_setup !== undefined && document.page_setup !== null,
   }
 }
 
-/** Whether `render.scene` is asked for the drawing: it has a graphic, an image, a symbol or a page setup (see `layoutPartsOf`). */
+/** Whether `render.scene` is asked for the drawing: it has a graphic, an image, a symbol, an orbital or a page setup (see `layoutPartsOf`). */
 export function wantsSceneLayout(document: DocumentView): boolean {
   const parts = layoutPartsOf(document)
   return parts.graphics || parts.pages
@@ -98,23 +102,25 @@ function onScreen(entry: SceneSnapshotKey | null, document: DocumentView): entry
   return entry !== null && entry.documentId === document.id
 }
 
-/** The graphics, images and symbols of an answer, by object id. The other objects stay in the TypeScript geometry. */
+/** The graphics, images, symbols and orbitals of an answer, by object id. The other objects stay in the TypeScript geometry. */
 function layoutOf(key: SceneSnapshotKey, scene: RenderScene): LaidOutScene {
   const graphics = new Map<string, GraphicLayout>()
   const images = new Map<string, ImageLayout>()
   const symbols = new Map<string, SymbolLayout>()
+  const orbitals = new Map<string, OrbitalLayout>()
   for (const object of scene.objects) {
     if (object.kind === 'graphic') graphics.set(object.id, object)
     else if (object.kind === 'image') images.set(object.id, object)
     else if (object.kind === 'symbol') symbols.set(object.id, object)
+    else if (object.kind === 'orbital') orbitals.set(object.id, object)
   }
-  return { ...key, graphics, images, symbols, pages: scene.pages }
+  return { ...key, graphics, images, symbols, orbitals, pages: scene.pages }
 }
 
 /**
  * Asks the service for the layout of the drawing on screen: one request at a time, and one request per
  * snapshot. A reply is painted only when it lays out the snapshot on screen when it arrives. A request
- * that was retired (the document switched, the runner detached, no graphic, image, symbol or page setup
+ * that was retired (the document switched, the runner detached, no graphic, image, symbol, orbital or page setup
  * is left) reports nothing.
  */
 export class SceneLayoutRunner {
@@ -176,7 +182,7 @@ export class SceneLayoutRunner {
     if (!this.attached) return
     const { document, generation } = this.source
     if (!wantsSceneLayout(document)) {
-      // Without a graphic, an image, a symbol or a page setup nothing is asked, and the layout of the last one removed is cleared.
+      // Without a graphic, an image, a symbol, an orbital or a page setup nothing is asked, and the layout of the last one removed is cleared.
       this.retire()
       this.asked = null
       this.set(EMPTY_SCENE_LAYOUT)

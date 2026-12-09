@@ -6,7 +6,7 @@ use chemifree_domain::document::{
 };
 use chemifree_domain::image::{Image, ImageSize, PngCache, PngDecoder};
 use chemifree_domain::scene::{
-    CaptionScript, DeleteMode, Graphic, GraphicShape, SceneError, Symbol,
+    CaptionScript, DeleteMode, Graphic, GraphicShape, Orbital, SceneError, Symbol,
 };
 use chemifree_domain::states::{Radical, StateError};
 use chemifree_domain::stereo::StereoMark;
@@ -444,6 +444,40 @@ fn to_command(
         } => Command::UpdateSymbol {
             object: instance_id(object)?,
             angle_deg: *angle_deg,
+            color: color.clone(),
+        },
+        CommandDto::AddOrbital {
+            orbital,
+            position,
+            size,
+            angle_deg,
+            fill,
+            color,
+            parent,
+            index,
+        } => Command::AddOrbital {
+            orbital: Orbital {
+                orbital: (*orbital).into(),
+                position: point(*position)?,
+                size: *size,
+                angle_deg: *angle_deg,
+                fill: (*fill).into(),
+                color: color.clone(),
+            },
+            parent: parent.as_deref().map(instance_id).transpose()?,
+            index: *index,
+        },
+        CommandDto::UpdateOrbital {
+            object,
+            size,
+            angle_deg,
+            fill,
+            color,
+        } => Command::UpdateOrbital {
+            object: instance_id(object)?,
+            size: *size,
+            angle_deg: *angle_deg,
+            fill: (*fill).into(),
             color: color.clone(),
         },
         CommandDto::AddSpline {

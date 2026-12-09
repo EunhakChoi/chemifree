@@ -1,4 +1,5 @@
-//! Native graphic/symbol/group forests. References are data, never a reason to expand containment.
+//! Native graphic/symbol/orbital/group forests. References are data, never a reason to expand
+//! containment.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -10,7 +11,7 @@ use crate::scene::{
 };
 use crate::settings::Settings;
 
-/// A graphic, symbol or group, named within the copied forest. Parentage lives only in
+/// A graphic, symbol, orbital or group, named within the copied forest. Parentage lives only in
 /// roots/children.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FragmentObject {
@@ -18,7 +19,8 @@ pub struct FragmentObject {
     pub object: SceneObject,
 }
 
-/// Data-only forest of graphics, symbols and groups. Public fields are untrusted until validated.
+/// Data-only forest of graphics, symbols, orbitals and groups. Public fields are untrusted until
+/// validated.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fragment {
     pub settings: Settings,
@@ -35,7 +37,8 @@ pub struct ObjectMapping {
 }
 
 /// An atomic plan for one exact destination revision. Mapping follows source drawing order,
-/// while allocation first creates graphic and symbol leaves and then their groups bottom-up.
+/// while allocation first creates graphic, symbol and orbital leaves and then their groups
+/// bottom-up.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PastePlan {
     pub commands: Vec<Command>,
@@ -141,6 +144,7 @@ fn walk(
         SceneObject::Image(_) => return Err(SceneFragmentError::ImageUnsupported(id)),
         SceneObject::Graphic(graphic) => graphic.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Symbol(symbol) => symbol.validate().map_err(SceneFragmentError::Invalid)?,
+        SceneObject::Orbital(orbital) => orbital.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Group { children } => {
             if children.len() < 2 {
                 return Err(SceneFragmentError::GroupTooSmall(id));
@@ -287,6 +291,18 @@ impl Fragment {
                         .map_err(SceneFragmentError::Invalid)?;
                     commands.push(Command::AddSymbol {
                         symbol,
+                        parent: None,
+                        index: None,
+                    });
+                }
+                Some(SceneObject::Orbital(orbital)) => {
+                    let target = allocate(&mut next)?;
+                    targets.insert(*id, target);
+                    let orbital = orbital
+                        .translated(offset)
+                        .map_err(SceneFragmentError::Invalid)?;
+                    commands.push(Command::AddOrbital {
+                        orbital,
                         parent: None,
                         index: None,
                     });

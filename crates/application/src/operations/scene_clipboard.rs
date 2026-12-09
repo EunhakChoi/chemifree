@@ -1,4 +1,5 @@
-//! Graphic-only native scene forests; chemistry and molecule placements are never copied.
+//! Native scene forests of graphics, groups, symbols and orbitals; chemistry and molecule
+//! placements are never copied.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -11,8 +12,8 @@ use super::{
     ClipboardIdMapping, DocumentResult, Known, OperationResponse, OperationResult, Outcome, failure,
 };
 use crate::contract::{
-    self, ArrowStyleDto, DocumentView, GraphicShapeDto, GraphicStyleDto, PointDto, SceneObjectView,
-    SelectionDto, SymbolKindDto,
+    self, ArrowStyleDto, DocumentView, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto,
+    OrbitalKindDto, PointDto, SceneObjectView, SelectionDto, SymbolKindDto,
 };
 use crate::scene_clipboard;
 use crate::{Application, ApplicationError, CapabilityCatalog, DocumentRepository};
@@ -107,7 +108,8 @@ pub(crate) fn mapping(
                 | SceneObjectView::Caption { id, .. }
                 | SceneObjectView::Graphic { id, .. }
                 | SceneObjectView::Image { id, .. }
-                | SceneObjectView::Symbol { id, .. } => id.as_str(),
+                | SceneObjectView::Symbol { id, .. }
+                | SceneObjectView::Orbital { id, .. } => id.as_str(),
             };
             (id, object)
         })
@@ -175,6 +177,26 @@ pub(crate) fn mapping(
                 if SymbolKindDto::from(symbol.symbol) != *kind
                     || symbol.angle_deg.to_bits() != angle_deg.to_bits()
                     || symbol.color != *color
+                {
+                    return Err(invalid_mapping());
+                }
+            }
+            (
+                SceneObject::Orbital(orbital),
+                SceneObjectView::Orbital {
+                    orbital: kind,
+                    size,
+                    angle_deg,
+                    fill,
+                    color,
+                    ..
+                },
+            ) => {
+                if OrbitalKindDto::from(orbital.orbital) != *kind
+                    || orbital.size.to_bits() != size.to_bits()
+                    || orbital.angle_deg.to_bits() != angle_deg.to_bits()
+                    || OrbitalFillDto::from(orbital.fill) != *fill
+                    || orbital.color != *color
                 {
                     return Err(invalid_mapping());
                 }

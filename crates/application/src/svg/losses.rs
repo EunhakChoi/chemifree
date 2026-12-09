@@ -3,8 +3,8 @@
 //! feature, in the fixed order below, and each one is `dropped`. A feature found at several IDs
 //! lists them in ascending ID order.
 //!
-//! The table has 16 features. Scene graphics, images and symbols are drawn, so they are not
-//! reported. A caption outside the drawn character set is not drawn and needs consent, and the
+//! The table has 16 features. Scene graphics, images, symbols and orbitals are drawn, so they are
+//! not reported. A caption outside the drawn character set is not drawn and needs consent, and the
 //! underline of a drawn caption is not drawn and needs consent. A scene group has no ink of its
 //! own, and scene references are not drawn or kept; neither needs consent.
 //!
@@ -427,6 +427,7 @@ fn object_id(object: &SceneObjectView) -> &str {
         | SceneObjectView::Group { id, .. }
         | SceneObjectView::Image { id, .. }
         | SceneObjectView::Symbol { id, .. }
+        | SceneObjectView::Orbital { id, .. }
         | SceneObjectView::Graphic { id, .. } => id.as_str(),
     }
 }

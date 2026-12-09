@@ -3,7 +3,7 @@ import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, re
 import { isCaptionColor, isGraphicStyle } from '@/lib/document-contract/readers'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-8'
+export const SCENE_MODEL = 'chemifree-scene-9'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -23,7 +23,10 @@ export type SymbolMark =
   | { shape: 'circle'; cx: number; cy: number; r: number; width: number }
   | { shape: 'dot'; cx: number; cy: number; r: number }
 
-/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images and symbols from it. */
+/** One closed part of an orbital (`OrbitalMark`, crates/application/src/svg/orbital.rs): absolute M, C and Z commands in pt. */
+export type OrbitalMark = { shape: 'path'; d: string; fill: 'none' | 'solid' | 'tint'; width: number }
+
+/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images, symbols and orbitals from it. */
 export type SceneObjectLayout =
   | { kind: 'instance'; id: string }
   | { kind: 'caption'; id: string }
@@ -32,6 +35,8 @@ export type SceneObjectLayout =
   | { kind: 'image'; id: string; x: number; y: number; width: number; height: number; orientation: ImageOrientation }
   /** `color` null draws the default, the theme foreground. */
   | { kind: 'symbol'; id: string; marks: SymbolMark[]; color: string | null }
+  /** `color` null draws the default, the theme foreground. */
+  | { kind: 'orbital'; id: string; marks: OrbitalMark[]; color: string | null }
 
 /**
  * A unit on the page grid: one connected component of a root instance, or one outermost graphic, image,
@@ -78,7 +83,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-8` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-9` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
  * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
@@ -135,7 +140,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return { kind: 'caption', id }
     case 'graphic': {
       const { width } = value
-      // Every chemifree-scene-8 graphic carries `style`, null included, so an absent key is refused.
+      // Every chemifree-scene-9 graphic carries `style`, null included, so an absent key is refused.
       const style = value.style === null ? null : isGraphicStyle(value.style) ? value.style : undefined
       if (!isPositiveNumber(width) || style === undefined) return null
       const marks = readList(value.marks, readMark)
@@ -158,10 +163,16 @@ function readObject(value: unknown): SceneObjectLayout | null {
       }
     }
     case 'symbol': {
-      // Every chemifree-scene-8 symbol carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-9 symbol carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const marks = readList(value.marks, readSymbolMark)
       return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'symbol', id, marks, color }
+    }
+    case 'orbital': {
+      // Every chemifree-scene-9 orbital carries `color`, null included, so an absent key is refused.
+      const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
+      const marks = readList(value.marks, readOrbitalMark)
+      return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'orbital', id, marks, color }
     }
     default:
       return null
@@ -243,6 +254,35 @@ function readSymbolMark(value: unknown): SymbolMark | null {
     default:
       return null
   }
+}
+
+/** Reads one part of an orbital. A shape, fill or path that the model does not list returns null. */
+function readOrbitalMark(value: unknown): OrbitalMark | null {
+  if (!isRecord(value)) return null
+  const { shape, d, fill, width } = value
+  if (shape !== 'path' || !isPathFill(fill) || !isPositiveNumber(width) || typeof d !== 'string' || !isPathData(d)) return null
+  return { shape: 'path', d, fill, width }
+}
+
+function isPathFill(value: unknown): value is OrbitalMark['fill'] {
+  return value === 'none' || value === 'solid' || value === 'tint'
+}
+
+/** A number token of path data: an optional minus, digits and an optional fraction, as the drawing writes it. */
+const PATH_NUMBER = /^-?\d+(\.\d+)?$/
+
+/**
+ * Whether `d` is path data of an orbital part: `M x y`, then one or more `C` segments of six numbers each, then `Z`.
+ * The tokens are separated by single spaces, the command letters are only M, C and Z, and every number is absolute.
+ */
+function isPathData(d: string): boolean {
+  const tokens = d.split(' ')
+  const moveTokens = tokens.slice(1, 3)
+  // The tokens between `M x y` and `Z` come in segments of seven: `C` and six numbers.
+  const segmentTokens = tokens.slice(3, -1)
+  return tokens[0] === 'M' && tokens[tokens.length - 1] === 'Z' && moveTokens.every((token) => PATH_NUMBER.test(token)) &&
+    segmentTokens.length > 0 && segmentTokens.length % 7 === 0 &&
+    segmentTokens.every((token, index) => (index % 7 === 0 ? token === 'C' : PATH_NUMBER.test(token)))
 }
 
 /**

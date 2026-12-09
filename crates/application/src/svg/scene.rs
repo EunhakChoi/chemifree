@@ -1,7 +1,8 @@
-//! The layout of a drawing's graphics, images and symbols, in unrounded pt. Each function mirrors
-//! one rule of the web editor in `apps/web/src/editor/` (`structure-canvas.tsx`,
-//! `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment. A symbol's marks come
-//! from `symbol.rs`, which has no canvas rule. The writer rounds these numbers and writes markup.
+//! The layout of a drawing's graphics, images, symbols and orbitals, in unrounded pt. Each function
+//! mirrors one rule of the web editor in `apps/web/src/editor/` (`structure-canvas.tsx`,
+//! `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment. A symbol's and an
+//! orbital's marks come from `symbol.rs` and `orbital.rs`, which have no canvas rule. The writer
+//! rounds these numbers and writes markup.
 
 use serde::Serialize;
 
@@ -76,6 +77,16 @@ pub enum ObjectLayout {
         id: String,
         marks: Vec<super::symbol::SymbolMark>,
         color: Option<String>,
+    },
+    /// An orbital (P36 S4a): its closed paths in page coordinates, in paint order, and its stored
+    /// colour, null for the default (the canvas paints the theme foreground, the drawing #000000).
+    Orbital {
+        id: String,
+        marks: Vec<super::orbital::OrbitalMark>,
+        color: Option<String>,
+        /// The box of the ink (`orbital_marks`); a layout detail that the wire does not carry.
+        #[serde(skip)]
+        ink: Option<super::orbital::InkBox>,
     },
 }
 
@@ -323,6 +334,8 @@ pub(super) fn object_ink(object: &ObjectLayout) -> Option<(f64, f64, f64, f64)> 
         // `symbol_block` writes each number rounded to the hundredth, so `symbol_ink` takes the box
         // of the rounded marks.
         ObjectLayout::Symbol { marks, .. } => super::symbol::symbol_ink(marks),
+        // `orbital_marks` took the box of the numbers as drawn, rounded to the hundredth.
+        ObjectLayout::Orbital { ink, .. } => *ink,
     }
 }
 

@@ -55,6 +55,7 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
           points.push(...imageCorners(object))
           break
         case 'symbol':
+        case 'orbital':
           points.push(object.position)
           break
         case 'graphic':

@@ -9,8 +9,8 @@ use super::{
 };
 use crate::scene;
 use crate::scene::{
-    DeleteMode, Graphic, GraphicShape, GraphicStyle, MAX_REFERENCES, ObjectKind, SceneObject,
-    Symbol,
+    DeleteMode, Graphic, GraphicShape, GraphicStyle, MAX_REFERENCES, ObjectKind, Orbital,
+    SceneObject, Symbol,
 };
 use crate::states::AtomKind;
 use crate::stereo::{
@@ -617,7 +617,8 @@ impl Draft {
                 // Normalizing first makes an identical update equal the stored state, so the
                 // change set is empty.
                 let updated = Symbol {
-                    angle_deg: scene::normalized_angle(*angle_deg)?,
+                    angle_deg: scene::normalized_angle(*angle_deg)
+                        .ok_or(EditError::SymbolInvalid)?,
                     color: color.clone(),
                     ..current.clone()
                 };
@@ -626,6 +627,54 @@ impl Draft {
                     .scene
                     .objects
                     .insert(*object, SceneObject::Symbol(updated));
+            }
+            Command::AddOrbital {
+                orbital,
+                parent,
+                index,
+            } => {
+                let orbital = Orbital::new(
+                    orbital.orbital,
+                    orbital.position,
+                    orbital.size,
+                    orbital.angle_deg,
+                    orbital.fill,
+                    orbital.color.clone(),
+                )?;
+                let id = self.allocate_object()?;
+                self.content
+                    .scene
+                    .insert(id, SceneObject::Orbital(orbital), *parent, *index)?;
+                created = Created::Object(id);
+            }
+            Command::UpdateOrbital {
+                object,
+                size,
+                angle_deg,
+                fill,
+                color,
+            } => {
+                let SceneObject::Orbital(current) = self.content.scene.get(*object)? else {
+                    return Err(EditError::ObjectKindMismatch {
+                        object: *object,
+                        expected: ObjectKind::Orbital,
+                    });
+                };
+                // Normalizing first makes an identical update equal the stored state, so the
+                // change set is empty.
+                let updated = Orbital {
+                    size: *size,
+                    angle_deg: scene::normalized_angle(*angle_deg)
+                        .ok_or(EditError::OrbitalInvalid)?,
+                    fill: *fill,
+                    color: color.clone(),
+                    ..current.clone()
+                };
+                updated.validate()?;
+                self.content
+                    .scene
+                    .objects
+                    .insert(*object, SceneObject::Orbital(updated));
             }
             Command::UpdateGraphicPoints { object, points } => {
                 self.content.scene.require(*object, ObjectKind::Graphic)?;
@@ -699,6 +748,11 @@ impl Draft {
                         {
                             symbol.position = unit.translated(symbol.position)?;
                         }
+                        if let Some(SceneObject::Orbital(orbital)) =
+                            self.content.scene.objects.get_mut(id)
+                        {
+                            orbital.position = unit.translated(orbital.position)?;
+                        }
                     }
                 }
             }
@@ -731,6 +785,12 @@ impl Draft {
                         .scene
                         .objects
                         .insert(symbol.object, SceneObject::Symbol(symbol.after));
+                }
+                for orbital in plan.orbitals {
+                    self.content
+                        .scene
+                        .objects
+                        .insert(orbital.object, SceneObject::Orbital(orbital.after));
                 }
             }
             Command::AddReference { reference } => {

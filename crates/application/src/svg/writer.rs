@@ -9,6 +9,7 @@ use super::caption;
 use super::font;
 use super::geometry::{self, PathStep, Pattern, Point, Stroke};
 use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
+use super::orbital::{OrbitalMark, PathFill};
 use super::symbol::SymbolMark;
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
 use crate::contract::{GraphicDashDto, GraphicStyleDto};
@@ -483,6 +484,34 @@ fn symbol_block(marks: &[SymbolMark], color: Option<&str>) -> Vec<String> {
     lines
 }
 
+/// One orbital as a group with round joins: each part stroked 1 pt in the orbital's colour and
+/// filled with none, that colour (solid) or its 30% tint. A null colour draws the caption
+/// `DEFAULT_COLOR`.
+fn orbital_block(marks: &[OrbitalMark], color: Option<&str>) -> Vec<String> {
+    let base = color.unwrap_or(caption::DEFAULT_COLOR);
+    let paint = escape(base);
+    let tint = escape(&super::orbital::tint(base));
+    let mut lines = vec![format!(r#"<g stroke="{paint}" stroke-linejoin="round">"#)];
+    for mark in marks {
+        lines.push(match mark {
+            OrbitalMark::Path { d, fill, width } => {
+                let fill = match fill {
+                    PathFill::None => "none",
+                    PathFill::Solid => paint.as_str(),
+                    PathFill::Tint => tint.as_str(),
+                };
+                format!(
+                    r#"<path d="{}" fill="{fill}" stroke-width="{}"/>"#,
+                    escape(d),
+                    number(*width)
+                )
+            }
+        });
+    }
+    lines.push("</g>".to_owned());
+    lines
+}
+
 /// Each instance of `instances` by its id, so that an object finds its instance in one lookup. An
 /// id that two instances hold keeps the first, as a search in layout order would find it.
 fn instance_index(instances: &[InstanceLayout]) -> BTreeMap<&str, &InstanceLayout> {
@@ -664,6 +693,9 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
             ObjectLayout::Caption(caption) => lines.extend(caption::caption_markup(caption)),
             ObjectLayout::Symbol { marks, color, .. } => {
                 lines.extend(symbol_block(marks, color.as_deref()));
+            }
+            ObjectLayout::Orbital { marks, color, .. } => {
+                lines.extend(orbital_block(marks, color.as_deref()));
             }
         }
     }

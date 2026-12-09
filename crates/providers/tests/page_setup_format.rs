@@ -1,7 +1,7 @@
 //! Native version 32 page setup. The key is required, as `null` or an object, in the document and
 //! in every undo and redo entry of documents and drafts, and the object holds exactly the stored
 //! fields with no orientation. Versions 1 to 31 forbid the key. A version 31 file loads with no
-//! setup and its original bytes are archived before the first version 35 write. Version 36 is
+//! setup and its original bytes are archived before the first version 36 write. Version 37 is
 //! refused untouched.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, Point};
@@ -342,9 +342,32 @@ fn remove_orientation(value: &mut Value) {
     });
 }
 
+/// Panics when a file of version 1 to 35 holds an orbital, because the downgrade helpers cannot
+/// strip one.
+fn assert_no_orbitals(value: &Value) {
+    match value {
+        Value::Object(map) => {
+            assert!(
+                map.get("kind").and_then(Value::as_str) != Some("orbital"),
+                "a v1–35 file cannot hold an orbital; this helper does not strip one"
+            );
+            for child in map.values() {
+                assert_no_orbitals(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                assert_no_orbitals(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Rewrites a version 33 file as `version`, which forbids the page setup and arrow keys. Version 30
 /// also loses the orientation key it forbids, and version 7 loses every later key its checks refuse.
 fn downgraded(mut value: Value, version: u64) -> Value {
+    assert_no_orbitals(&value);
     match version {
         7 => strip_keys(&mut value, &VERSION_7_FORBIDDEN),
         30 => {
@@ -393,12 +416,12 @@ fn page_setup_entries(sets: &Value) -> Result<Vec<Value>, String> {
         .collect()
 }
 
-/// Checks a stored document or draft at version 35: the current setup, and the setup of every undo
+/// Checks a stored document or draft at version 36: the current setup, and the setup of every undo
 /// and redo entry.
 fn assert_page_setup_states(label: &str, raw: &Value) -> TestResult {
     assert_eq!(
-        raw["format_version"], 35,
-        "{label}: the file must be version 35"
+        raw["format_version"], 36,
+        "{label}: the file must be version 36"
     );
     let current = &raw["document"]["page_setup"];
     assert_eq!(
@@ -499,7 +522,7 @@ impl Store {
 }
 
 #[test]
-fn v35_writes_page_setup_on_the_document_and_every_history_state() -> TestResult {
+fn v36_writes_page_setup_on_the_document_and_every_history_state() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&setup_document(Unrelated::Image)?)?;
     assert_page_setup_states("document", &store.read(Kind::Document)?)?;
@@ -672,7 +695,7 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
     let archived = store.repo.migrated_path(&store.id, 31);
     assert!(
         archived.is_file(),
-        "the version 31 bytes must be archived before the first version 35 write, at {}",
+        "the version 31 bytes must be archived before the first version 36 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -681,11 +704,11 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
         "the archived copy must equal the original version 31 bytes"
     );
     let migrated = store.read(Kind::Document)?;
-    assert_eq!(migrated["format_version"], 35);
+    assert_eq!(migrated["format_version"], 36);
     assert_eq!(
         migrated["document"]["page_setup"],
         Value::Null,
-        "the version 35 write must hold a null page setup"
+        "the version 36 write must hold a null page setup"
     );
     assert!(
         page_setup_entries(&migrated["history"]["undo"])?
@@ -721,17 +744,17 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
 }
 
 #[test]
-fn version_36_is_refused_untouched() -> TestResult {
+fn version_37_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&setup_document(Unrelated::Image)?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(36);
+        value["format_version"] = json!(37);
         store.assert_refused(
-            &format!("{kind:?} as version 36"),
+            &format!("{kind:?} as version 37"),
             kind,
             &value,
-            "version 36",
+            "version 37",
         )?;
     }
     Ok(())

@@ -8,7 +8,7 @@ use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
     ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto,
-    GraphicStyleDto, ReferenceDto, SymbolKindDto,
+    GraphicStyleDto, OrbitalFillDto, OrbitalKindDto, ReferenceDto, SymbolKindDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -162,6 +162,18 @@ pub enum SceneObjectView {
         symbol: SymbolKindDto,
         position: PositionView,
         angle_deg: f64,
+        color: Option<String>,
+    },
+    /// An orbital (P36 S4a): its kind, nucleus position, lobe length in pt, clockwise angle in
+    /// [0, 360), fill and colour (null draws the default). Always all keys.
+    Orbital {
+        id: String,
+        parent: Option<String>,
+        orbital: OrbitalKindDto,
+        position: PositionView,
+        size: f64,
+        angle_deg: f64,
+        fill: OrbitalFillDto,
         color: Option<String>,
     },
 }

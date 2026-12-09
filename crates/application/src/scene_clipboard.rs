@@ -1,9 +1,10 @@
-//! Closed native graphics/group clipboard data. No document commands are decoded from text.
+//! Closed native graphics, group, symbol and orbital clipboard data. No document commands are
+//! decoded from text.
 
 use chemifree_domain::document::{ObjectId, Point};
 use chemifree_domain::scene::{
-    ArrowStyle, Graphic, GraphicShape, GraphicStyle, ReferenceTarget, SceneObject, SceneReference,
-    Symbol,
+    ArrowStyle, Graphic, GraphicShape, GraphicStyle, Orbital, ReferenceTarget, SceneObject,
+    SceneReference, Symbol,
 };
 use chemifree_domain::scene_clipboard::{Fragment, FragmentObject, SceneFragmentError};
 use chemifree_domain::settings::{LINE_WIDTH_RANGE, Settings};
@@ -12,8 +13,8 @@ use serde::{Deserialize, Serialize};
 use crate::ApplicationError;
 use crate::clipboard::{self, MAX_CLIPBOARD_BYTES};
 use crate::contract::{
-    self, ArrowStyleDto, GraphicShapeDto, GraphicStyleDto, PointDto, SelectionDto, SettingsDto,
-    SettingsEditDto, SymbolKindDto,
+    self, ArrowStyleDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto,
+    PointDto, SelectionDto, SettingsDto, SettingsEditDto, SymbolKindDto,
 };
 
 pub(crate) struct Paste<'a> {
@@ -56,21 +57,21 @@ enum ObjectData {
         id: String,
         shape: GraphicShapeDto,
         points: Vec<PointData>,
-        // Outer None is omission in v2; Some(None) is explicit inheritance in v3–v9.
+        // Outer None is omission in v2; Some(None) is explicit inheritance in v3–v10.
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
             deserialize_with = "present::<_, f64>"
         )]
         line_width_pt: Option<Option<f64>>,
-        // Outer None is omission in v2–v6; Some(None) is an explicit null in v7–v9.
+        // Outer None is omission in v2–v6; Some(None) is an explicit null in v7–v10.
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
             deserialize_with = "present::<_, ArrowStyleDto>"
         )]
         arrow: Option<Option<ArrowStyleDto>>,
-        // Outer None is omission in v2–v7; Some(None) is an explicit null in v8–v9.
+        // Outer None is omission in v2–v7; Some(None) is an explicit null in v8–v10.
         #[serde(
             default,
             skip_serializing_if = "Option::is_none",
@@ -82,12 +83,23 @@ enum ObjectData {
         id: String,
         children: Vec<String>,
     },
-    /// v9 only: a symbol; every key is required, `color` as null or a string.
+    /// v9–v10: a symbol; every key is required, `color` as null or a string.
     Symbol {
         id: String,
         symbol: SymbolKindDto,
         position: PointData,
         angle_deg: f64,
+        #[serde(deserialize_with = "nullable::<_, String>")]
+        color: Option<String>,
+    },
+    /// v10 only: an orbital; every key is required, `color` as null or a string.
+    Orbital {
+        id: String,
+        orbital: OrbitalKindDto,
+        position: PointData,
+        size: f64,
+        angle_deg: f64,
+        fill: OrbitalFillDto,
         #[serde(deserialize_with = "nullable::<_, String>")]
         color: Option<String>,
     },
@@ -114,10 +126,10 @@ fn graphic_width(
 ) -> Result<Option<f64>, ApplicationError> {
     let width = match (version, field) {
         (2, None) => None,
-        (3..=9, Some(width)) => width,
+        (3..=10, Some(width)) => width,
         _ => {
             return Err(invalid(
-                "Graphic line_width_pt is forbidden in clipboard v2 and required in v3–v9.",
+                "Graphic line_width_pt is forbidden in clipboard v2 and required in v3–v10.",
             ));
         }
     };
@@ -135,9 +147,9 @@ fn graphic_arrow(
 ) -> Result<Option<ArrowStyle>, ApplicationError> {
     match (version, field) {
         (2..=6, None) => Ok(None),
-        (7..=9, Some(arrow)) => Ok(arrow.map(ArrowStyle::from)),
+        (7..=10, Some(arrow)) => Ok(arrow.map(ArrowStyle::from)),
         _ => Err(invalid(
-            "Graphic arrow is forbidden in clipboard v2–v6 and required in v7–v9.",
+            "Graphic arrow is forbidden in clipboard v2–v6 and required in v7–v10.",
         )),
     }
 }
@@ -148,9 +160,9 @@ fn graphic_style(
 ) -> Result<Option<GraphicStyle>, ApplicationError> {
     match (version, field) {
         (2..=7, None) => Ok(None),
-        (8..=9, Some(style)) => Ok(style.map(GraphicStyle::from)),
+        (8..=10, Some(style)) => Ok(style.map(GraphicStyle::from)),
         _ => Err(invalid(
-            "Graphic style is forbidden in clipboard v2–v7 and required in v8–v9.",
+            "Graphic style is forbidden in clipboard v2–v7 and required in v8–v10.",
         )),
     }
 }
@@ -186,7 +198,7 @@ fn invalid(message: impl Into<String>) -> ApplicationError {
 fn unsupported() -> ApplicationError {
     clipboard::refusal(
         "clipboard_format_unsupported",
-        "Expected chemifree.clipboard version 2, 3, 4, 5, 6, 7, 8 or 9 with kind graphics",
+        "Expected chemifree.clipboard version 2, 3, 4, 5, 6, 7, 8, 9 or 10 with kind graphics",
     )
 }
 
@@ -223,8 +235,8 @@ fn byte_limit() -> ApplicationError {
     )
 }
 
-/// Encodes a valid graphics, group and symbol forest, including its order and internal object
-/// references.
+/// Encodes a valid graphics, group, symbol and orbital forest, including its order and internal
+/// object references.
 ///
 /// # Errors
 /// Refuses an invalid domain fragment or text exceeding the native clipboard byte limit.
@@ -244,6 +256,30 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
         .objects
         .iter()
         .any(|entry| matches!(&entry.object, SceneObject::Symbol(_)));
+    let orbital = fragment
+        .objects
+        .iter()
+        .any(|entry| matches!(&entry.object, SceneObject::Orbital(_)));
+    // The oldest profile that holds every object; each later profile adds one required key.
+    let version: u32 = if orbital {
+        10
+    } else if symbolic {
+        9
+    } else if graphic_styled {
+        8
+    } else if arrowed {
+        7
+    } else if spline {
+        6
+    } else if polygon {
+        5
+    } else if ellipse {
+        4
+    } else if styled {
+        3
+    } else {
+        2
+    };
     let mut objects = Vec::with_capacity(fragment.objects.len());
     for entry in &fragment.objects {
         objects.push(match &entry.object {
@@ -265,20 +301,11 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                         y: point.y(),
                     })
                     .collect(),
-                line_width_pt: (styled
-                    || ellipse
-                    || polygon
-                    || spline
-                    || arrowed
-                    || graphic_styled
-                    || symbolic)
-                    .then_some(graphic.line_width_pt),
-                // Every graphic in a v7, v8 or v9 payload carries the key, null for unarrowed.
-                arrow: (arrowed || graphic_styled || symbolic)
-                    .then_some(graphic.arrow.map(ArrowStyleDto::from)),
-                // Every graphic in a v8 or v9 payload carries the key, null for unstyled graphics.
-                style: (graphic_styled || symbolic)
-                    .then_some(graphic.style.clone().map(GraphicStyleDto::from)),
+                line_width_pt: (version >= 3).then_some(graphic.line_width_pt),
+                // Every graphic in a v7–v10 payload carries the key, null for unarrowed.
+                arrow: (version >= 7).then_some(graphic.arrow.map(ArrowStyleDto::from)),
+                // Every graphic in a v8–v10 payload carries the key, null for unstyled graphics.
+                style: (version >= 8).then_some(graphic.style.clone().map(GraphicStyleDto::from)),
             },
             SceneObject::Group { children } => ObjectData::Group {
                 id: entry.id.to_string(),
@@ -293,6 +320,18 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                 },
                 angle_deg: symbol.angle_deg,
                 color: symbol.color.clone(),
+            },
+            SceneObject::Orbital(orbital) => ObjectData::Orbital {
+                id: entry.id.to_string(),
+                orbital: orbital.orbital.into(),
+                position: PointData {
+                    x: orbital.position.x(),
+                    y: orbital.position.y(),
+                },
+                size: orbital.size,
+                angle_deg: orbital.angle_deg,
+                fill: orbital.fill.into(),
+                color: orbital.color.clone(),
             },
             SceneObject::Image(_) => {
                 return Err(invalid(
@@ -330,23 +369,7 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
         .collect::<Result<Vec<_>, ApplicationError>>()?;
     let payload = Payload {
         format: "chemifree.clipboard".into(),
-        version: if symbolic {
-            9
-        } else if graphic_styled {
-            8
-        } else if arrowed {
-            7
-        } else if spline {
-            6
-        } else if polygon {
-            5
-        } else if ellipse {
-            4
-        } else if styled {
-            3
-        } else {
-            2
-        },
+        version,
         kind: "graphics".into(),
         settings: contract::settings_view(&fragment.settings),
         roots: fragment.roots.iter().map(ToString::to_string).collect(),
@@ -372,7 +395,7 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
     let value =
         crate::json::parse_strict(text.as_bytes()).map_err(|error| invalid(error.to_string()))?;
     let header = Header::deserialize(&value).map_err(|error| invalid(error.to_string()))?;
-    if header.format != "chemifree.clipboard" || !matches!(header.version, 2..=9) {
+    if header.format != "chemifree.clipboard" || !matches!(header.version, 2..=10) {
         return Err(unsupported());
     }
     let kind = KindHeader::deserialize(&value).map_err(|error| invalid(error.to_string()))?;
@@ -452,6 +475,32 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
                         position: Point::new(position.x, position.y)
                             .map_err(|error| invalid(error.to_string()))?,
                         angle_deg,
+                        color,
+                    }),
+                }
+            }
+            ObjectData::Orbital {
+                id,
+                orbital,
+                position,
+                size,
+                angle_deg,
+                fill,
+                color,
+            } => {
+                if payload.version < 10 {
+                    return Err(invalid("Orbitals require clipboard v10."));
+                }
+                // The domain walk refuses an invalid value; nothing is normalised here.
+                FragmentObject {
+                    id: object_id(&id)?,
+                    object: SceneObject::Orbital(Orbital {
+                        orbital: orbital.into(),
+                        position: Point::new(position.x, position.y)
+                            .map_err(|error| invalid(error.to_string()))?,
+                        size,
+                        angle_deg,
+                        fill: fill.into(),
                         color,
                     }),
                 }
@@ -612,7 +661,7 @@ mod tests {
     #[test]
     fn unsupported_headers_are_classified_before_any_version_specific_body() {
         for unsupported in [
-            json!({"format":"chemifree.clipboard","version":10,"future_body":{"commands":[1,2]}}),
+            json!({"format":"chemifree.clipboard","version":11,"future_body":{"commands":[1,2]}}),
             json!({"format":"chemifree.clipboard","version":u64::MAX,"future":true}),
             json!({"format":"another.format","version":2,"kind":"graphics","unknown":null}),
             json!({"format":"chemifree.clipboard","version":2,"kind":"molecules","new_body":[]}),

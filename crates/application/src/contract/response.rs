@@ -298,6 +298,19 @@ impl DocumentResponse {
                                     angle_deg: symbol.angle_deg,
                                     color: symbol.color.clone(),
                                 },
+                                SceneObject::Orbital(orbital) => SceneObjectView::Orbital {
+                                    id,
+                                    parent,
+                                    orbital: orbital.orbital.into(),
+                                    position: PositionView {
+                                        x: orbital.position.x(),
+                                        y: orbital.position.y(),
+                                    },
+                                    size: orbital.size,
+                                    angle_deg: orbital.angle_deg,
+                                    fill: orbital.fill.into(),
+                                    color: orbital.color.clone(),
+                                },
                             }
                         })
                         .collect(),

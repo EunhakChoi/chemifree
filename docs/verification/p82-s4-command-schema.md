@@ -93,3 +93,7 @@ P82 stays `in_progress`. S4 is four PRs; this record grows with each.
 - A refusal is decided by where a diagnostic starts, not by its code, so a compiler-limit error inside a value would count as a refusal (not seen).
 - The web's reply guards (D8) are not checked; they remain a follow-up.
 - The checks share the sandbox's build cache, which decides freshness by file time: a test binary built while a file was being edited can be reused after the edit. The lead touches the changed files before the gates.
+
+## D4 tripwire raised (P36 S4a, 2026-12-09)
+
+P36 S4a's `add_orbital` and `update_orbital` made the compact `tools/list` result 66,736 bytes, over the 64 KiB tripwire. Two independent advisors agreed not to trim descriptions (D2, D9) and that the fallback is the lasting fix. The user judged that embedding every command in the tool list is a poor fit, because most commands go unused, and chose to build the D4 fallback (an open `commands` item keyed by `op`, plus a read-only tool that returns the requested commands' schemas with only the `$defs` they reach) after every remaining track. Until then the tripwire is 128 KiB (131,072 bytes), and the test's message names the pending fallback.
