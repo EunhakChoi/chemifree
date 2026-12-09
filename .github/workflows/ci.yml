@@ -124,6 +124,8 @@ jobs:
         run: npm run test:browser:graphic-style
       - name: Symbol tool, symbol form and canvas marks
         run: npm run test:browser:symbol
+      - name: Orbital tool, orbital form and canvas marks
+        run: npm run test:browser:orbital
       - name: Ellipse stroke, opposite corners and v4 clipboard
         run: npm run test:browser:graphic-ellipse
       - name: Embedded static PNG, rectangular selection and native persistence

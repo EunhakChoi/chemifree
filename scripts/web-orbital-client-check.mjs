@@ -1,9 +1,10 @@
 // Checks the web's reading of scene orbitals (P36 S4a): the validator that the snapshot reader and the scene clipboard
 // share, the clipboard v10 version choice, the chemifree-scene-9 render.scene reader for path marks, the layout index and
 // the render.scene request, the commands that name an orbital, the restart list, selection, marquee, move and pivot by
-// position, the hit target, fit square and tint helpers, and the boundary that keeps a creation tool out of the web (S4b).
+// position, the hit target, fit square and tint helpers, the Orbital tool's creation and edit commands with their labels,
+// fills, size and angle parsing (S4b), and the tool's presence in two web source files.
 // Expected values are written out here, not computed by the code under test. The functions checked here read no clock,
-// random source or network; the boundary rows only read two web source files.
+// random source or network; the tool-presence rows only read two web source files.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { register } from 'node:module'
@@ -19,6 +20,10 @@ const { stillApplicable } = await import('../apps/web/src/editor/commands.ts')
 const { marqueeSelection, selectionGeometry, selectionMove, selectionTransform } = await import('../apps/web/src/editor/selection-geometry.ts')
 const { RESTART_REFUSED_OPS } = await import('../apps/web/src/hooks/restart-refused-ops.ts')
 const { orbitalFitCorners, orbitalHitStrokeWidth, orbitalTintColor, orbitalTranslate } = await import('../apps/web/src/editor/orbital-geometry.ts')
+const { DEFAULT_ORBITAL_FILL, DEFAULT_ORBITAL_KIND, DXY_CREATION_ANGLE, ORBITAL_FILL_LABELS, ORBITAL_KIND_GLYPHS, ORBITAL_KIND_LABELS, orbitalCreationCommands, orbitalCreationCurrent, orbitalFillChoices, orbitalFillForKind, orbitalShadingAllowed } = await import('../apps/web/src/editor/orbital-creation.ts')
+const { DEFAULT_ORBITAL_APPEARANCE, ORBITAL_SIZE_MESSAGE, orbitalAppearanceUnchanged, orbitalEditCommands, orbitalIsDefault, parseOrbitalSize, rotatedOrbitalAppearance } = await import('../apps/web/src/editor/orbital-edit.ts')
+const { parseRotationDegrees } = await import('../apps/web/src/editor/selection-rotation.ts')
+const { ORBITAL_FILLS, ORBITAL_KINDS } = await import('../apps/web/src/lib/document-contract/model.ts')
 
 /** The nine kinds of the model, written out here rather than read from the code under test. */
 const KINDS = ['s', 'oval', 'lobe', 'p', 'hybrid_plus', 'hybrid_minus', 'dz2_plus', 'dz2_minus', 'dxy']
@@ -524,14 +529,348 @@ for (const kind of KINDS) {
 const CANVAS_SOURCE = readFileSync(new URL('../apps/web/src/editor/structure-canvas.tsx', import.meta.url), 'utf8')
 const WORKSPACE_SOURCE = readFileSync(new URL('../apps/web/src/components/document-workspace.tsx', import.meta.url), 'utf8')
 
-test('no orbital tool (S4b): the Tool union in structure-canvas.tsx names the existing tools and no orbital', () => {
+test('orbital tool (S4b): the Tool union in structure-canvas.tsx names the existing tools and orbital', () => {
   const union = CANVAS_SOURCE.match(/^export type Tool = (.+)$/m)?.[1] ?? ''
   assert.match(union, /'symbol'/)
-  assert.doesNotMatch(union, /orbital/)
+  assert.match(union, /'orbital'/)
 })
 
-test('no orbital tool (S4b): the TOOLS list in document-workspace.tsx has no orbital entry', () => {
+test('orbital tool (S4b): the TOOLS list in document-workspace.tsx has the Orbital entry with key O', () => {
   const tools = WORKSPACE_SOURCE.match(/const TOOLS: [^=]*= \[([\s\S]*?)\n\]/)?.[1] ?? ''
   assert.match(tools, /value: 'symbol'/)
-  assert.doesNotMatch(tools, /value: 'orbital'/)
+  assert.match(tools, /\{ value: 'orbital', label: 'Orbital', key: 'O',/)
+})
+
+/*
+ * The S4b tool and form writers. The expected values are written out from CONTRACT.md "Orbitals (P36 S4a)" and the P36 S4b
+ * lead decisions, not read from the code under test.
+ */
+
+const LATEST = drawingWithOrbital()
+
+/** The kinds that may be shaded, in contract order. */
+const SHADING_KINDS = ['s', 'oval', 'lobe', 'p']
+
+/** The kinds that refuse shading, in contract order. */
+const NO_SHADE_KINDS = ['hybrid_plus', 'hybrid_minus', 'dz2_plus', 'dz2_minus', 'dxy']
+
+/** The fills the picker offers for each kind: Shaded only where the kind may be shaded. */
+const FILL_CHOICES = {
+  s: ['open', 'filled', 'shaded'],
+  oval: ['open', 'filled', 'shaded'],
+  lobe: ['open', 'filled', 'shaded'],
+  p: ['open', 'filled', 'shaded'],
+  hybrid_plus: ['open', 'filled'],
+  hybrid_minus: ['open', 'filled'],
+  dz2_plus: ['open', 'filled'],
+  dz2_minus: ['open', 'filled'],
+  dxy: ['open', 'filled'],
+}
+
+/** The accessible name and the short label of each kind; the minus signs are U+2212 and the superscript two is U+00B2. */
+const KIND_NAMES = [
+  ['s', 's orbital', 's'],
+  ['oval', 'Oval', 'oval'],
+  ['lobe', 'Lobe', 'lobe'],
+  ['p', 'p orbital', 'p'],
+  ['hybrid_plus', 'Hybrid plus', 'sp+'],
+  ['hybrid_minus', 'Hybrid minus', 'sp−'],
+  ['dz2_plus', 'dz2 plus', 'dz²+'],
+  ['dz2_minus', 'dz2 minus', 'dz²−'],
+  ['dxy', 'dxy orbital', 'dxy'],
+]
+
+test('orbital tool: the model lists the nine kinds in contract order and the three fills', () => {
+  assert.deepStrictEqual({ kinds: ORBITAL_KINDS, fills: ORBITAL_FILLS }, { kinds: KINDS, fills: ['open', 'filled', 'shaded'] })
+})
+
+test('orbital tool: the two shading lists name each of the nine kinds once, in contract order', () => {
+  assert.deepStrictEqual([...SHADING_KINDS, ...NO_SHADE_KINDS], KINDS)
+})
+
+test('orbital tool: the tool starts with a p orbital, open, and a dxy turned 45 degrees', () => {
+  assert.deepStrictEqual({ kind: DEFAULT_ORBITAL_KIND, fill: DEFAULT_ORBITAL_FILL, dxyAngle: DXY_CREATION_ANGLE }, { kind: 'p', fill: 'open', dxyAngle: 45 })
+})
+
+for (const [kind, label, glyph] of KIND_NAMES) {
+  test(`orbital tool: the ${kind} kind is named "${label}" with the short label "${glyph}"`, () => {
+    assert.deepStrictEqual({ label: ORBITAL_KIND_LABELS[kind], glyph: ORBITAL_KIND_GLYPHS[kind] }, { label, glyph })
+  })
+}
+
+test('orbital tool: the kind labels and short labels follow the contract order', () => {
+  assert.deepStrictEqual(Object.keys(ORBITAL_KIND_LABELS), KINDS)
+  assert.deepStrictEqual(Object.keys(ORBITAL_KIND_GLYPHS), KINDS)
+})
+
+test('orbital tool: the fill labels are Open, Filled and Shaded', () => {
+  assert.deepStrictEqual(ORBITAL_FILL_LABELS, { open: 'Open', filled: 'Filled', shaded: 'Shaded' })
+})
+
+for (const kind of SHADING_KINDS) {
+  test(`orbital tool: the ${kind} kind may be shaded`, () => {
+    assert.equal(orbitalShadingAllowed(kind), true)
+  })
+  test(`orbital tool: a shaded fill stays shaded when the tool switches to the ${kind} kind`, () => {
+    assert.equal(orbitalFillForKind(kind, 'shaded'), 'shaded')
+  })
+}
+
+for (const kind of NO_SHADE_KINDS) {
+  test(`orbital tool: the ${kind} kind refuses shading`, () => {
+    assert.equal(orbitalShadingAllowed(kind), false)
+  })
+  test(`orbital tool: a shaded fill falls back to filled when the tool switches to the ${kind} kind`, () => {
+    assert.equal(orbitalFillForKind(kind, 'shaded'), 'filled')
+  })
+}
+
+for (const kind of KINDS) {
+  test(`orbital tool: the ${kind} kind offers the fills ${FILL_CHOICES[kind].join(', ')}`, () => {
+    assert.deepStrictEqual(orbitalFillChoices(kind), FILL_CHOICES[kind])
+  })
+  test(`orbital tool: an open or filled fill is kept when the tool switches to the ${kind} kind`, () => {
+    assert.deepStrictEqual([orbitalFillForKind(kind, 'open'), orbitalFillForKind(kind, 'filled')], ['open', 'filled'])
+  })
+}
+
+/** A press-time creation over the latest drawing: a p orbital, open, at (12.5, -30) pt, in service process 1, with `change` applied. */
+function pressedCreation(change = {}) {
+  return { documentId: LATEST.id, revision: LATEST.revision, serviceGeneration: 1, orbital: 'p', fill: 'open', position: { x: 12.5, y: -30 }, ...change }
+}
+
+/** The kinds whose creation carries no angle: every kind except dxy. */
+const ANGLE_FREE_KINDS = ['s', 'oval', 'lobe', 'p', 'hybrid_plus', 'hybrid_minus', 'dz2_plus', 'dz2_minus']
+
+for (const kind of ANGLE_FREE_KINDS) {
+  for (const fill of FILL_CHOICES[kind]) {
+    test(`orbital creation: a ${fill} ${kind} orbital is one add_orbital at the clicked point with no angle`, () => {
+      assert.deepStrictEqual(orbitalCreationCommands(LATEST, pressedCreation({ orbital: kind, fill })), [
+        { op: 'add_orbital', orbital: kind, position: { x: 12.5, y: -30 }, fill },
+      ])
+    })
+  }
+}
+
+for (const fill of FILL_CHOICES.dxy) {
+  test(`orbital creation: a ${fill} dxy orbital is one add_orbital turned 45 degrees`, () => {
+    assert.deepStrictEqual(orbitalCreationCommands(LATEST, pressedCreation({ orbital: 'dxy', fill })), [
+      { op: 'add_orbital', orbital: 'dxy', position: { x: 12.5, y: -30 }, fill, angle_deg: 45 },
+    ])
+  })
+}
+
+test('orbital creation: an add_orbital carries no size, colour or angle key, so the model defaults apply', () => {
+  const commands = orbitalCreationCommands(LATEST, pressedCreation())
+  assert.notEqual(commands, null)
+  assert.deepStrictEqual(Object.keys(commands[0]).sort(), ['fill', 'op', 'orbital', 'position'])
+})
+
+test('orbital creation: the add_orbital carries a copy of the press-time position', () => {
+  const creation = pressedCreation()
+  const commands = orbitalCreationCommands(LATEST, creation)
+  assert.notEqual(commands, null)
+  assert.notStrictEqual(commands[0].position, creation.position)
+})
+
+const CREATION_REFUSALS = [
+  ['a shaded hybrid_plus orbital', { orbital: 'hybrid_plus', fill: 'shaded' }],
+  ['a shaded hybrid_minus orbital', { orbital: 'hybrid_minus', fill: 'shaded' }],
+  ['a shaded dz2_plus orbital', { orbital: 'dz2_plus', fill: 'shaded' }],
+  ['a shaded dz2_minus orbital', { orbital: 'dz2_minus', fill: 'shaded' }],
+  ['a shaded dxy orbital', { orbital: 'dxy', fill: 'shaded' }],
+  ['another document', { documentId: 'other-document' }],
+  ['a revision one behind the drawing', { revision: LATEST.revision - 1 }],
+  ['an unknown kind', { orbital: 'd' }],
+  ['an unknown fill', { fill: 'striped' }],
+  ['an x position of 100000.01 pt', { position: { x: 100000.01, y: 0 } }],
+  ['a y position of -100000.01 pt', { position: { x: 0, y: -100000.01 } }],
+  ['a y position of NaN', { position: { x: 0, y: Number.NaN } }],
+  ['an x position of Infinity', { position: { x: Number.POSITIVE_INFINITY, y: 0 } }],
+]
+
+for (const [name, change] of CREATION_REFUSALS) {
+  test(`orbital creation: ${name} is refused`, () => {
+    assert.equal(orbitalCreationCommands(LATEST, pressedCreation(change)), null)
+  })
+}
+
+test('orbital creation: a position on the 100000 pt bounds is accepted', () => {
+  assert.deepStrictEqual(orbitalCreationCommands(LATEST, pressedCreation({ position: { x: 100000, y: -100000 } })), [
+    { op: 'add_orbital', orbital: 'p', position: { x: 100000, y: -100000 }, fill: 'open' },
+  ])
+})
+
+test('orbital creation: a press-time record is current while the document, kind, fill and service process are unchanged', () => {
+  assert.equal(orbitalCreationCurrent(LATEST, 'p', 'open', 1, pressedCreation()), true)
+})
+
+/** Each change to what the press saw: the current document, the kind, the fill or the service process. */
+const CURRENCY_REFUSALS = [
+  ['another document id', { ...LATEST, id: 'other-document' }, 'p', 'open', 1],
+  ['another revision', { ...LATEST, revision: LATEST.revision + 1 }, 'p', 'open', 1],
+  ['another kind', LATEST, 's', 'open', 1],
+  ['another fill', LATEST, 'p', 'filled', 1],
+  ['another service process', LATEST, 'p', 'open', 2],
+  ['no kind', LATEST, undefined, 'open', 1],
+  ['no fill', LATEST, 'p', undefined, 1],
+]
+
+for (const [name, document, kind, fill, serviceGeneration] of CURRENCY_REFUSALS) {
+  test(`orbital creation: a press-time record is not current after ${name}`, () => {
+    assert.equal(orbitalCreationCurrent(document, kind, fill, serviceGeneration, pressedCreation()), false)
+  })
+}
+
+for (const [text, size] of [['4', 4], ['200', 200], [' 20 ', 20], ['1e2', 100], ['20.5', 20.5]]) {
+  test(`orbital edits: the size text ${JSON.stringify(text)} parses to ${size} pt`, () => {
+    assert.equal(parseOrbitalSize(text), size)
+  })
+}
+
+for (const text of ['3.99', '200.01', '0', '-20', '', '   ', 'abc', '20pt', 'NaN', 'Infinity', '1e999', '0x14', '0b10100']) {
+  test(`orbital edits: the size text ${JSON.stringify(text)} is refused, never 0`, () => {
+    assert.equal(parseOrbitalSize(text), null)
+  })
+}
+
+test('orbital edits: the size message names the 4 to 200 pt range', () => {
+  assert.equal(ORBITAL_SIZE_MESSAGE, 'Enter a size from 4 to 200 pt.')
+})
+
+test('orbital edits: an empty angle is refused by the angle parser', () => {
+  assert.equal(parseRotationDegrees(''), null)
+})
+
+test('orbital edits: an angle of letters is refused by the angle parser', () => {
+  assert.equal(parseRotationDegrees('abc'), null)
+})
+
+test('orbital edits: an angle of 405 degrees is parsed as typed, without normalising', () => {
+  assert.equal(parseRotationDegrees('405'), 405)
+})
+
+/** The press-time edit of `orbital` over `latest`: the stored appearance, with `values` replacing some of its fields. */
+function pressedEdit(latest, orbital, values = {}) {
+  return { documentId: latest.id, revision: latest.revision, orbital, size: orbital.size, angle: orbital.angle_deg, fill: orbital.fill, color: orbital.color, ...values }
+}
+
+/** Each accepted change and the four fields its update_orbital sends; the stored s8 is a p orbital of 20 pt at 45 degrees, open, no colour. */
+const ACCEPTED_EDITS = [
+  ['a size of 40 pt', { size: 40 }, { size: 40, angle_deg: 45, fill: 'open', color: null }],
+  ['a size at the 4 pt lower bound', { size: 4 }, { size: 4, angle_deg: 45, fill: 'open', color: null }],
+  ['a size at the 200 pt upper bound', { size: 200 }, { size: 200, angle_deg: 45, fill: 'open', color: null }],
+  ['an angle of 90 degrees', { angle: 90 }, { size: 20, angle_deg: 90, fill: 'open', color: null }],
+  ['the filled fill', { fill: 'filled' }, { size: 20, angle_deg: 45, fill: 'filled', color: null }],
+  ['the shaded fill on a p orbital', { fill: 'shaded' }, { size: 20, angle_deg: 45, fill: 'shaded', color: null }],
+  ['a colour of #FF0000', { color: '#FF0000' }, { size: 20, angle_deg: 45, fill: 'open', color: '#FF0000' }],
+]
+
+for (const [name, values, sent] of ACCEPTED_EDITS) {
+  test(`orbital edits: ${name} sends one update_orbital with all four fields`, () => {
+    assert.deepStrictEqual(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject(), values)), [{ op: 'update_orbital', object: 's8', ...sent }])
+  })
+}
+
+test('orbital edits: an angle of 405 degrees is sent as typed when the stored angle is 0 degrees', () => {
+  const latest = drawingWithOrbital((object) => { object.angle_deg = 0 })
+  const pressed = pressedEdit(latest, orbitalObject((object) => { object.angle_deg = 0 }), { angle: 405 })
+  assert.deepStrictEqual(orbitalEditCommands(latest, pressed), [{ op: 'update_orbital', object: 's8', size: 20, angle_deg: 405, fill: 'open', color: null }])
+})
+
+test('orbital edits: an edit that repeats all four stored values is a no-op', () => {
+  assert.equal(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject())), null)
+})
+
+test('orbital edits: an angle of 405 degrees over a stored 45 degrees is a no-op after normalisation', () => {
+  assert.equal(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject(), { angle: 405 })), null)
+})
+
+test('orbital edits: an angle of -315 degrees over a stored 45 degrees is a no-op after normalisation', () => {
+  assert.equal(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject(), { angle: -315 })), null)
+})
+
+/** Latest drawings that no longer hold the pressed orbital unchanged; each is tried with a size edit to 40 pt. */
+const LATEST_REFUSALS = [
+  ['a revision that has moved on', { ...LATEST, revision: LATEST.revision + 1 }],
+  ['another document', { ...LATEST, id: 'other-document' }],
+  ['an orbital deleted from the drawing', sceneCutSource().document],
+  ['an orbital replaced by a symbol under the same id', withRootObjects(sceneCutSource(), symbolObject()).document],
+  ['an orbital whose size changed to 30 pt', drawingWithOrbital((object) => { object.size = 30 })],
+]
+
+for (const [name, latest] of LATEST_REFUSALS) {
+  test(`orbital edits: a size edit is refused for ${name}`, () => {
+    assert.equal(orbitalEditCommands(latest, pressedEdit(LATEST, orbitalObject(), { size: 40 })), null)
+  })
+}
+
+const INVALID_EDITS = [
+  ['a size of 3.99 pt', { size: 3.99 }],
+  ['a size of 200.01 pt', { size: 200.01 }],
+  ['a size that is NaN', { size: Number.NaN }],
+  ['a size that is Infinity', { size: Number.POSITIVE_INFINITY }],
+  ['an angle that is NaN', { angle: Number.NaN }],
+  ['an angle that is Infinity', { angle: Number.POSITIVE_INFINITY }],
+  ['a lowercase colour', { color: '#ff0000' }],
+  ['a three-digit colour', { color: '#F00' }],
+  ['a colour name', { color: 'red' }],
+]
+
+for (const [name, values] of INVALID_EDITS) {
+  test(`orbital edits: an edit with ${name} is refused`, () => {
+    assert.equal(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject(), values)), null)
+  })
+}
+
+test('orbital edits: a shaded fill on a stored dxy orbital is refused', () => {
+  const latest = drawingWithOrbital((object) => { object.orbital = 'dxy' })
+  assert.equal(orbitalEditCommands(latest, pressedEdit(latest, orbitalObject((object) => { object.orbital = 'dxy' }), { fill: 'shaded' })), null)
+})
+
+test('orbital edits: the default appearance is size 20, angle 0, open and no colour', () => {
+  assert.deepStrictEqual(DEFAULT_ORBITAL_APPEARANCE, { size: 20, angle: 0, fill: 'open', color: null })
+})
+
+test('orbital edits: an orbital with the default appearance is default', () => {
+  assert.equal(orbitalIsDefault(orbitalObject((object) => { object.angle_deg = 0 })), true)
+})
+
+const NON_DEFAULT_CHANGES = [
+  ['a size of 21 pt', (object) => { object.size = 21 }],
+  ['an angle of 45 degrees', (object) => { object.angle_deg = 45 }],
+  ['the filled fill', (object) => { object.fill = 'filled' }],
+  ['a colour of #000000', (object) => { object.color = '#000000' }],
+]
+
+for (const [name, change] of NON_DEFAULT_CHANGES) {
+  test(`orbital edits: an orbital with ${name} is not default`, () => {
+    assert.equal(orbitalIsDefault(orbitalObject((object) => { object.angle_deg = 0; change(object) })), false)
+  })
+}
+
+test('orbital edits: Use default sends one update_orbital that restores size 20, angle 0, open and no colour', () => {
+  assert.deepStrictEqual(orbitalEditCommands(LATEST, pressedEdit(LATEST, orbitalObject(), DEFAULT_ORBITAL_APPEARANCE)), [{ op: 'update_orbital', object: 's8', size: 20, angle_deg: 0, fill: 'open', color: null }])
+})
+
+test('orbital edits: Use default on an orbital that already has the defaults sends nothing', () => {
+  const latest = drawingWithOrbital((object) => { object.angle_deg = 0 })
+  assert.equal(orbitalEditCommands(latest, pressedEdit(latest, orbitalObject((object) => { object.angle_deg = 0 }), DEFAULT_ORBITAL_APPEARANCE)), null)
+})
+
+/** A p orbital of 40 pt at 300 degrees, filled, in red. */
+function turnedOrbital() {
+  return orbitalObject((object) => { object.size = 40; object.angle_deg = 300; object.fill = 'filled'; object.color = '#FF0000' })
+}
+
+test('orbital edits: a quarter turn clockwise from 300 degrees stores 30 degrees and keeps size, fill and colour', () => {
+  assert.deepStrictEqual(rotatedOrbitalAppearance(turnedOrbital(), 90), { size: 40, angle: 30, fill: 'filled', color: '#FF0000' })
+})
+
+test('orbital edits: a quarter turn anticlockwise from 0 degrees stores 270 degrees', () => {
+  assert.deepStrictEqual(rotatedOrbitalAppearance(orbitalObject((object) => { object.angle_deg = 0 }), -90), { size: 20, angle: 270, fill: 'open', color: null })
+})
+
+test('orbital edits: an angle of 660 degrees is unchanged over a stored 300 degrees', () => {
+  assert.equal(orbitalAppearanceUnchanged(turnedOrbital(), { size: 40, angle: 660, fill: 'filled', color: '#FF0000' }), true)
 })
