@@ -2,9 +2,10 @@
 //!
 //! The page holds an ordered containment tree of scene objects: molecule scene instances (each
 //! draws the document's chemical graph with one position per atom), groups (which contain other
-//! objects), and simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline). Each object
-//! has exactly one parent, the page or a group, and its place among that parent's children is
-//! its drawing order.
+//! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), and
+//! scientific symbols (free-floating glyphs with no chemical meaning). Each object has exactly
+//! one parent, the page or a group, and its place among that parent's children is its drawing
+//! order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
 //! A selection names scene objects, atoms, and bonds. It is document state: each history entry
@@ -14,6 +15,7 @@
 mod arrangement;
 pub mod arrow;
 pub mod graphic_style;
+mod symbol;
 mod transform;
 
 pub(crate) use arrangement::plan as plan_arrangement;
@@ -23,9 +25,12 @@ pub use arrangement::{
 };
 pub use arrow::ArrowStyle;
 pub use graphic_style::{GraphicDash, GraphicStyle};
+pub(crate) use symbol::normalized_angle;
+pub use symbol::{Symbol, SymbolKind};
 pub(crate) use transform::PreparedTransform;
 pub use transform::{
     SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedPosition,
+    TransformedSymbol,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -262,6 +267,8 @@ pub enum SceneObject {
     },
     Graphic(Graphic),
     Image(Image),
+    /// A scientific symbol (P36 S3a): a drawn glyph with no chemical meaning.
+    Symbol(Symbol),
 }
 
 impl SceneObject {
@@ -272,15 +279,17 @@ impl SceneObject {
             Self::Group { .. } => ObjectKind::Group,
             Self::Graphic(_) => ObjectKind::Graphic,
             Self::Image(_) => ObjectKind::Image,
+            Self::Symbol(_) => ObjectKind::Symbol,
         }
     }
 
     /// Whether `other` is the same object in another state: no command changes an object's
-    /// kind or a graphic's shape.
+    /// kind, a graphic's shape or a symbol's glyph.
     pub(crate) fn same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Graphic(a), Self::Graphic(b)) => a.shape == b.shape,
             (Self::Image(a), Self::Image(b)) => a.asset == b.asset,
+            (Self::Symbol(a), Self::Symbol(b)) => a.symbol == b.symbol,
             _ => self.kind() == other.kind(),
         }
     }
@@ -293,6 +302,7 @@ pub enum ObjectKind {
     Instance,
     Group,
     Graphic,
+    Symbol,
 }
 
 impl fmt::Display for ObjectKind {
@@ -303,6 +313,7 @@ impl fmt::Display for ObjectKind {
             Self::Group => "a group",
             Self::Graphic => "a graphic",
             Self::Image => "an image",
+            Self::Symbol => "a symbol",
         })
     }
 }
@@ -338,6 +349,9 @@ pub enum SceneError {
     GraphicArrowInvalid,
     /// A graphic style violates its colour, fill or canonical-form rules.
     GraphicStyleInvalid,
+    /// A symbol's angle is not finite, is not stored in `[0, 360)` with no negative zero, or its
+    /// colour is not canonical.
+    SymbolInvalid,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -391,13 +405,14 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 36] = [
+    pub const ALL: [Self; 37] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
         Self::GraphicCommandMismatch,
         Self::GraphicArrowInvalid,
         Self::GraphicStyleInvalid,
+        Self::SymbolInvalid,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -439,6 +454,7 @@ impl SceneError {
             Self::GraphicCommandMismatch => "graphic_command_mismatch",
             Self::GraphicArrowInvalid => "graphic_arrow_invalid",
             Self::GraphicStyleInvalid => "graphic_style_invalid",
+            Self::SymbolInvalid => "symbol_invalid",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",
@@ -695,6 +711,7 @@ impl SceneTree {
                 SceneObject::Caption(caption) => caption.validate()?,
                 SceneObject::Graphic(graphic) => graphic.validate()?,
                 SceneObject::Image(image) => image.validate()?,
+                SceneObject::Symbol(symbol) => symbol.validate()?,
                 _ => {}
             }
             if !seen.insert(id) {
@@ -888,6 +905,7 @@ impl SceneTree {
                 Some(SceneObject::Instance) => instances.push(id),
                 Some(SceneObject::Graphic(graphic)) => *graphic = graphic.translated(delta)?,
                 Some(SceneObject::Image(image)) => *image = image.translated(delta)?,
+                Some(SceneObject::Symbol(symbol)) => *symbol = symbol.translated(delta)?,
                 Some(SceneObject::Caption(caption)) => {
                     caption.anchor = caption.anchor.translated(delta)?
                 }

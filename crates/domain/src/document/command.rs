@@ -8,7 +8,7 @@ use crate::image::{Image, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
     ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, SceneReference,
-    Selection, SelectionTransform,
+    Selection, SelectionTransform, Symbol,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -129,8 +129,6 @@ pub enum Command {
     DeleteInstance {
         instance: ObjectId,
     },
-    /// Adds a graphic under `parent` (a group, or the page when `None`) at `index` among its
-    /// children (the end when `None`).
     /// Adds a bounded independent caption to the ordered scene.
     AddCaption {
         caption: Caption,
@@ -152,6 +150,8 @@ pub enum Command {
         origin: Point,
         size_pt: ImageSize,
     },
+    /// Adds a graphic under `parent` (a group, or the page when `None`) at `index` among its
+    /// children (the end when `None`).
     AddGraphic {
         graphic: Graphic,
         parent: Option<ObjectId>,
@@ -208,6 +208,20 @@ pub enum Command {
     SetGraphicStyle {
         object: ObjectId,
         style: Option<GraphicStyle>,
+    },
+    /// Adds a scientific symbol under `parent` (a group, or the page when `None`) at `index`
+    /// among its children (the end when `None`). Its angle is normalized into [0, 360). It has
+    /// no chemical meaning.
+    AddSymbol {
+        symbol: Symbol,
+        parent: Option<ObjectId>,
+        index: Option<usize>,
+    },
+    /// Replaces a symbol's angle and color together; its glyph and position are kept.
+    UpdateSymbol {
+        object: ObjectId,
+        angle_deg: f64,
+        color: Option<String>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of
     /// the earliest of them; they keep their order.

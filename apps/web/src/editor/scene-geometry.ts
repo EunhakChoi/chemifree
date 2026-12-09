@@ -54,6 +54,9 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
         case 'image':
           points.push(...imageCorners(object))
           break
+        case 'symbol':
+          points.push(object.position)
+          break
         case 'graphic':
           points.push(...object.points)
           break

@@ -37,10 +37,10 @@ const svgResult = (overrides = {}) => ({
   content: svgContent, media_type: 'image/svg+xml', view_box: { x: 0, y: 0, width: 120, height: 80 },
   font_table: 'chemifree-label-advance-1', snapshot: snapshot(), ...overrides,
 })
-/** The export that a valid svgResult() reply from model chemifree-svg-8 must yield, with the given losses. */
+/** The export that a valid svgResult() reply from model chemifree-svg-9 must yield, with the given losses. */
 const svgExpected = (losses = []) => ({
   content: svgContent, media_type: 'image/svg+xml', view_box: { x: 0, y: 0, width: 120, height: 80 },
-  font_table: 'chemifree-label-advance-1', model: 'chemifree-svg-8', snapshot: snapshot().document, losses,
+  font_table: 'chemifree-label-advance-1', model: 'chemifree-svg-9', snapshot: snapshot().document, losses,
 })
 
 /** HTTP alone is replaced; the real client validates every response and request. */
@@ -145,42 +145,42 @@ test('a service restart never silently retries a drawing export with old consent
 })
 
 test('svg export sends only the drawing selector and format before any consent', async (t) => {
-  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-8', result: svgResult() }))
+  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-9', result: svgResult() }))
   await new DocumentClient().exportSvg('drawing')
   assert.equal(requests[0].operation, 'document.export')
   assert.deepEqual(requests[0].parameters, { format: 'svg', document_id: 'drawing' })
 })
 
 test('svg export adds accepted_losses only when a consent digest is given', async (t) => {
-  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-8', result: svgResult() }))
+  const requests = scripted(t, (request) => envelope(request, { model_id: 'chemifree-svg-9', result: svgResult() }))
   await new DocumentClient().exportSvg('drawing', digest)
   assert.deepEqual(requests[0].parameters, { format: 'svg', document_id: 'drawing', accepted_losses: digest })
 })
 
 test('svg export returns the picture, view box, font table, model, snapshot and losses of a partial reply', async (t) => {
   scripted(t, (request) => envelope(request, {
-    outcome: 'partial', model_id: 'chemifree-svg-8', loss_report: [chemicalGraphLoss], result: svgResult(),
+    outcome: 'partial', model_id: 'chemifree-svg-9', loss_report: [chemicalGraphLoss], result: svgResult(),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected([chemicalGraphLoss]))
 })
 
 test('svg export ignores an unknown top-level reply field', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-8', result: svgResult(), unknown_reply_field: 'ignored',
+    model_id: 'chemifree-svg-9', result: svgResult(), unknown_reply_field: 'ignored',
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
 })
 
 test('svg export ignores an unknown result field and does not copy it into the export', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-8', result: svgResult({ unknown_result_field: 'ignored' }),
+    model_id: 'chemifree-svg-9', result: svgResult({ unknown_result_field: 'ignored' }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
 })
 
 test('svg export ignores an unknown view box field and does not copy it into the export', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-8',
+    model_id: 'chemifree-svg-9',
     result: svgResult({ view_box: { x: 0, y: 0, width: 120, height: 80, unknown_view_box_field: 'ignored' } }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), svgExpected())
@@ -188,7 +188,7 @@ test('svg export ignores an unknown view box field and does not copy it into the
 
 test('svg export accepts the empty drawing view box 0 0 0 0', async (t) => {
   scripted(t, (request) => envelope(request, {
-    model_id: 'chemifree-svg-8', result: svgResult({ view_box: { x: 0, y: 0, width: 0, height: 0 } }),
+    model_id: 'chemifree-svg-9', result: svgResult({ view_box: { x: 0, y: 0, width: 0, height: 0 } }),
   }))
   assert.deepEqual(await new DocumentClient().exportSvg('drawing'), {
     ...svgExpected(), view_box: { x: 0, y: 0, width: 0, height: 0 },
@@ -239,7 +239,7 @@ for (const [name, change] of [
 ]) {
   test(`svg export rejects ${name} as incompatible_response`, async (t) => {
     scripted(t, (request) => {
-      const reply = envelope(request, { model_id: 'chemifree-svg-8', result: svgResult() })
+      const reply = envelope(request, { model_id: 'chemifree-svg-9', result: svgResult() })
       change(reply)
       return reply
     })

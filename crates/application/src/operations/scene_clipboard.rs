@@ -12,7 +12,7 @@ use super::{
 };
 use crate::contract::{
     self, ArrowStyleDto, DocumentView, GraphicShapeDto, GraphicStyleDto, PointDto, SceneObjectView,
-    SelectionDto,
+    SelectionDto, SymbolKindDto,
 };
 use crate::scene_clipboard;
 use crate::{Application, ApplicationError, CapabilityCatalog, DocumentRepository};
@@ -106,7 +106,8 @@ pub(crate) fn mapping(
                 | SceneObjectView::Group { id, .. }
                 | SceneObjectView::Caption { id, .. }
                 | SceneObjectView::Graphic { id, .. }
-                | SceneObjectView::Image { id, .. } => id.as_str(),
+                | SceneObjectView::Image { id, .. }
+                | SceneObjectView::Symbol { id, .. } => id.as_str(),
             };
             (id, object)
         })
@@ -158,6 +159,22 @@ pub(crate) fn mapping(
                     || graphic.line_width_pt != *line_width_pt
                     || graphic.arrow.map(ArrowStyleDto::from) != *arrow
                     || graphic.style.clone().map(GraphicStyleDto::from) != *style
+                {
+                    return Err(invalid_mapping());
+                }
+            }
+            (
+                SceneObject::Symbol(symbol),
+                SceneObjectView::Symbol {
+                    symbol: kind,
+                    angle_deg,
+                    color,
+                    ..
+                },
+            ) => {
+                if SymbolKindDto::from(symbol.symbol) != *kind
+                    || symbol.angle_deg.to_bits() != angle_deg.to_bits()
+                    || symbol.color != *color
                 {
                     return Err(invalid_mapping());
                 }

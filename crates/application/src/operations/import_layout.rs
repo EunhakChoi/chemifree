@@ -364,8 +364,8 @@ pub(super) fn overlap_losses(plans: &[ComponentPlan], path_prefix: &str) -> Vec<
 }
 
 /// The top-left corner of the first box of an import into `target`: the leftmost x of the drawing,
-/// and 60 pt below its largest y, over its atoms, graphic points, image corners and caption
-/// anchors. An empty drawing starts at (40, 40).
+/// and 60 pt below its largest y, over its atoms, graphic points, image corners, caption anchors
+/// and symbol positions. An empty drawing starts at (40, 40).
 pub(super) fn origin(target: &DocumentView) -> (f64, f64) {
     // Everything the drawing holds that has a position: atoms and the points of graphics.
     let graphic_points = target.scene.objects.iter().flat_map(|object| match object {
@@ -380,6 +380,7 @@ pub(super) fn origin(target: &DocumentView) -> (f64, f64) {
             },
         ],
         SceneObjectView::Caption { anchor, .. } => vec![*anchor],
+        SceneObjectView::Symbol { position, .. } => vec![*position],
         SceneObjectView::Instance { .. } | SceneObjectView::Group { .. } => Vec::new(),
     });
     target

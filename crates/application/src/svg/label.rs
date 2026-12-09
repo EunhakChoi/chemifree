@@ -39,11 +39,11 @@ const MARK_SIZE: f64 = 7.0;
 /// The weight of the marks: the default 400 of `run`, whatever the weight of the label.
 const MARK_WEIGHT: u16 = 400;
 /// The radius of a radical dot at the built-in size (`DOT_RADIUS`).
-const DOT_RADIUS: f64 = 1.4;
+pub(super) const DOT_RADIUS: f64 = 1.4;
 /// The gap between a radical dot and the top of the symbol's box: the `- 1` of `dotY` in label.ts.
 const DOT_GAP: f64 = 1.0;
 /// The x of each dot of a singlet or a triplet, on either side of the atom (`dx` in `layout`).
-const DOT_PAIR_OFFSET: f64 = 2.4;
+pub(super) const DOT_PAIR_OFFSET: f64 = 2.4;
 /// The x of the dot of an unknown radical (`dx` in `layout`).
 const UNKNOWN_DOT_DX: f64 = -2.0;
 /// The x of the `?` of an unknown radical, where its chunk starts (`0.5` in `layout`).

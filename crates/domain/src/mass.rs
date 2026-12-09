@@ -160,8 +160,12 @@ pub fn atom_groups(
                 match document.object(id) {
                     Some(SceneObject::Instance) => chosen.extend(&all),
                     Some(SceneObject::Group { children }) => pending.extend(children),
+                    // Symbols carry no chemistry, so like graphics they select no atoms.
                     Some(
-                        SceneObject::Caption(_) | SceneObject::Graphic(_) | SceneObject::Image(_),
+                        SceneObject::Caption(_)
+                        | SceneObject::Graphic(_)
+                        | SceneObject::Image(_)
+                        | SceneObject::Symbol(_),
                     )
                     | None => (),
                 }

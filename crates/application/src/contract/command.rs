@@ -13,7 +13,7 @@ use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
     FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, ReferenceTargetDto,
-    SelectionTransformDto,
+    SelectionTransformDto, SymbolKindDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -37,7 +37,8 @@ pub struct TransactionRequest {
 /// the atom added by the `add_atom` command at index `N` earlier in the same transaction.
 /// Graphic style colours and fills are canonical opaque `#RRGGBB` with uppercase hex digits, the
 /// dash is solid, dashed or dotted, and a fill is allowed only on a rectangle, ellipse or polygon
-/// (`set_graphic_style`).
+/// (`set_graphic_style`). Symbol colours (`add_symbol`, `update_symbol`) follow the same
+/// canonical `#RRGGBB` rule.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -328,6 +329,33 @@ pub enum CommandDto {
             schemars(schema_with = "super::schema::nullable::<GraphicStyleDto>")
         )]
         style: Option<GraphicStyleDto>,
+    },
+    /// Adds a free-floating scientific symbol (P36 S3a) centred at `position`. `angle_deg` is
+    /// clockwise, default 0, normalised into [0, 360); `color` is null (default) or canonical
+    /// opaque #RRGGBB with uppercase hex digits. Appearance only. Added within v1.
+    AddSymbol {
+        symbol: SymbolKindDto,
+        position: PointDto,
+        #[serde(default)]
+        angle_deg: f64,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        parent: Option<String>,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    /// Replaces a symbol's angle and colour together; both keys are required and the glyph is
+    /// kept. An identical update is a no-op. Added within v1.
+    UpdateSymbol {
+        object: String,
+        angle_deg: f64,
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<String>")
+        )]
+        color: Option<String>,
     },
     Group {
         objects: Vec<String>,

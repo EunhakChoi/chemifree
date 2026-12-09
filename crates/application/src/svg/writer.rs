@@ -9,6 +9,7 @@ use super::caption;
 use super::font;
 use super::geometry::{self, PathStep, Pattern, Point, Stroke};
 use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
+use super::symbol::SymbolMark;
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
 use crate::contract::{GraphicDashDto, GraphicStyleDto};
 use crate::{DocumentView, ImageOrientationView, SceneObjectView};
@@ -440,6 +441,48 @@ fn mark_element(mark: &GraphicMark, paint: &MarkPaint<'_>) -> String {
     }
 }
 
+/// One symbol as a group with butt caps: each line and circle stroked at its own width in the
+/// symbol's colour, each dot filled with it. A null colour draws the caption `DEFAULT_COLOR`.
+fn symbol_block(marks: &[SymbolMark], color: Option<&str>) -> Vec<String> {
+    let paint = escape(color.unwrap_or(caption::DEFAULT_COLOR));
+    let mut lines = vec![format!(
+        r#"<g fill="none" stroke="{paint}" stroke-linecap="butt">"#
+    )];
+    for mark in marks {
+        lines.push(match mark {
+            SymbolMark::Line {
+                x1,
+                y1,
+                x2,
+                y2,
+                width,
+            } => format!(
+                r#"<line x1="{}" y1="{}" x2="{}" y2="{}" stroke-width="{}"/>"#,
+                number(*x1),
+                number(*y1),
+                number(*x2),
+                number(*y2),
+                number(*width)
+            ),
+            SymbolMark::Circle { cx, cy, r, width } => format!(
+                r#"<circle cx="{}" cy="{}" r="{}" stroke-width="{}"/>"#,
+                number(*cx),
+                number(*cy),
+                number(*r),
+                number(*width)
+            ),
+            SymbolMark::Dot { cx, cy, r } => format!(
+                r#"<circle cx="{}" cy="{}" r="{}" fill="{paint}" stroke="none"/>"#,
+                number(*cx),
+                number(*cy),
+                number(*r)
+            ),
+        });
+    }
+    lines.push("</g>".to_owned());
+    lines
+}
+
 /// Each instance of `instances` by its id, so that an object finds its instance in one lookup. An
 /// id that two instances hold keeps the first, as a search in layout order would find it.
 fn instance_index(instances: &[InstanceLayout]) -> BTreeMap<&str, &InstanceLayout> {
@@ -619,6 +662,9 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
                 ));
             }
             ObjectLayout::Caption(caption) => lines.extend(caption::caption_markup(caption)),
+            ObjectLayout::Symbol { marks, color, .. } => {
+                lines.extend(symbol_block(marks, color.as_deref()));
+            }
         }
     }
     lines.push("</svg>".to_owned());

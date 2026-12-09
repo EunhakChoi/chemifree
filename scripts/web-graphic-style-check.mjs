@@ -178,11 +178,11 @@ createRoot(document.getElementById('root')).render(<Harness/>)
   assert.equal(writes.length, queueWrites + 1)
   assert.equal((await graphicAt(rectangle.id)).style, null)
 
-  stage = 'native v34 save and reopen keep every style'
+  stage = 'native v35 save and reopen keep every style'
   await button('Save styles').click()
   await page.waitForFunction(() => JSON.parse(document.querySelector('[aria-label="Style snapshot"]').textContent).session.unsaved_changes === false)
   const native = JSON.parse(readFileSync(join(work, 'documents', `${id}.json`), 'utf8'))
-  assert.equal(native.format_version, 34)
+  assert.equal(native.format_version, 35)
   const stored = (await snapshot()).document
   await page.reload(); await button('Select line').click()
   assert.deepEqual((await snapshot()).document.scene, stored.scene)

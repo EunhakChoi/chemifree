@@ -501,11 +501,14 @@ pub(crate) fn drawing_losses(
             ),
             SceneObjectView::Group { id, .. }
             | SceneObjectView::Graphic { id, .. }
-            | SceneObjectView::Image { id, .. } => push(
+            | SceneObjectView::Image { id, .. }
+            | SceneObjectView::Symbol { id, .. } => push(
                 &format!(".scene.objects[{id}]"),
                 "scene_object",
                 SemanticImpact::Rendering,
-                &format!("Groups, graphics and embedded images are not represented in {format}."),
+                &format!(
+                    "Groups, graphics, embedded images and symbols are not represented in {format}."
+                ),
             ),
             SceneObjectView::Instance { .. } => {}
         }

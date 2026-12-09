@@ -1,9 +1,9 @@
 import { isImageOrientation, type GraphicStyle, type ImageOrientation, type Position } from '@/lib/document-contract/model'
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
-import { isGraphicStyle } from '@/lib/document-contract/readers'
+import { isCaptionColor, isGraphicStyle } from '@/lib/document-contract/readers'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-7'
+export const SCENE_MODEL = 'chemifree-scene-8'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -17,17 +17,25 @@ export type GraphicMark =
   | { shape: 'polygon'; points: Position[] }
   | { shape: 'cubic'; points: [Position, Position, Position, Position] }
 
-/** One entry of the layout's paint list (`ObjectLayout`). The web paints only graphics and images from it. */
+/** One primitive of a symbol, in pt (`SymbolMark`, crates/application/src/svg/symbol.rs). */
+export type SymbolMark =
+  | { shape: 'line'; x1: number; y1: number; x2: number; y2: number; width: number }
+  | { shape: 'circle'; cx: number; cy: number; r: number; width: number }
+  | { shape: 'dot'; cx: number; cy: number; r: number }
+
+/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images and symbols from it. */
 export type SceneObjectLayout =
   | { kind: 'instance'; id: string }
   | { kind: 'caption'; id: string }
   /** `style` is the stored graphic style; null draws the default, the theme foreground. */
   | { kind: 'graphic'; id: string; width: number; marks: GraphicMark[]; style: GraphicStyle | null }
   | { kind: 'image'; id: string; x: number; y: number; width: number; height: number; orientation: ImageOrientation }
+  /** `color` null draws the default, the theme foreground. */
+  | { kind: 'symbol'; id: string; marks: SymbolMark[]; color: string | null }
 
 /**
  * A unit on the page grid: one connected component of a root instance, or one outermost graphic, image,
- * caption or group.
+ * symbol, caption or group.
  */
 export type PageUnit = { instance: string; atoms: string[] } | { object: string }
 
@@ -70,7 +78,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-7` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-8` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
  * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
@@ -127,7 +135,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return { kind: 'caption', id }
     case 'graphic': {
       const { width } = value
-      // Every chemifree-scene-7 graphic carries `style`, null included, so an absent key is refused.
+      // Every chemifree-scene-8 graphic carries `style`, null included, so an absent key is refused.
       const style = value.style === null ? null : isGraphicStyle(value.style) ? value.style : undefined
       if (!isPositiveNumber(width) || style === undefined) return null
       const marks = readList(value.marks, readMark)
@@ -148,6 +156,12 @@ function readObject(value: unknown): SceneObjectLayout | null {
         height,
         orientation: { quarter_turns: orientation.quarter_turns, reflected: orientation.reflected },
       }
+    }
+    case 'symbol': {
+      // Every chemifree-scene-8 symbol carries `color`, null included, so an absent key is refused.
+      const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
+      const marks = readList(value.marks, readSymbolMark)
+      return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'symbol', id, marks, color }
     }
     default:
       return null
@@ -198,6 +212,33 @@ function readMark(value: unknown): GraphicMark | null {
       if (points === null || points.length !== 4) return null
       const [start, control1, control2, end] = points
       return { shape: 'cubic', points: [start, control1, control2, end] }
+    }
+    default:
+      return null
+  }
+}
+
+/** Reads one mark of a symbol. A shape that the model does not list returns null. */
+function readSymbolMark(value: unknown): SymbolMark | null {
+  if (!isRecord(value)) return null
+  const { shape } = value
+  switch (shape) {
+    case 'line': {
+      const { x1, y1, x2, y2, width } = value
+      if (!isFiniteNumber(x1) || !isFiniteNumber(y1) || !isFiniteNumber(x2) || !isFiniteNumber(y2) || !isPositiveNumber(width)) {
+        return null
+      }
+      return { shape: 'line', x1, y1, x2, y2, width }
+    }
+    case 'circle': {
+      const { cx, cy, r, width } = value
+      if (!isFiniteNumber(cx) || !isFiniteNumber(cy) || !isPositiveNumber(r) || !isPositiveNumber(width)) return null
+      return { shape: 'circle', cx, cy, r, width }
+    }
+    case 'dot': {
+      const { cx, cy, r } = value
+      if (!isFiniteNumber(cx) || !isFiniteNumber(cy) || !isPositiveNumber(r)) return null
+      return { shape: 'dot', cx, cy, r }
     }
     default:
       return null

@@ -1,4 +1,4 @@
-//! Native graphic/group forests. References are data, never a reason to expand containment.
+//! Native graphic/symbol/group forests. References are data, never a reason to expand containment.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -10,14 +10,15 @@ use crate::scene::{
 };
 use crate::settings::Settings;
 
-/// A graphic or group, named within the copied forest. Parentage lives only in roots/children.
+/// A graphic, symbol or group, named within the copied forest. Parentage lives only in
+/// roots/children.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FragmentObject {
     pub id: ObjectId,
     pub object: SceneObject,
 }
 
-/// Data-only graphic forest. Public fields are untrusted until validated.
+/// Data-only forest of graphics, symbols and groups. Public fields are untrusted until validated.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fragment {
     pub settings: Settings,
@@ -34,7 +35,7 @@ pub struct ObjectMapping {
 }
 
 /// An atomic plan for one exact destination revision. Mapping follows source drawing order,
-/// while allocation first creates graphic leaves and then their groups bottom-up.
+/// while allocation first creates graphic and symbol leaves and then their groups bottom-up.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PastePlan {
     pub commands: Vec<Command>,
@@ -139,6 +140,7 @@ fn walk(
         SceneObject::Caption(_) => return Err(SceneFragmentError::CaptionUnsupported(id)),
         SceneObject::Image(_) => return Err(SceneFragmentError::ImageUnsupported(id)),
         SceneObject::Graphic(graphic) => graphic.validate().map_err(SceneFragmentError::Invalid)?,
+        SceneObject::Symbol(symbol) => symbol.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Group { children } => {
             if children.len() < 2 {
                 return Err(SceneFragmentError::GroupTooSmall(id));
@@ -243,38 +245,53 @@ impl Fragment {
         let mut commands = Vec::with_capacity(self.objects.len() + self.references.len());
         let mut next = destination.numbering().next_object;
         for id in &traversal.drawing {
-            if let Some(SceneObject::Graphic(graphic)) = objects.get(id) {
-                let target = allocate(&mut next)?;
-                targets.insert(*id, target);
-                let graphic = graphic
-                    .translated(offset)
-                    .map_err(SceneFragmentError::Invalid)?;
-                commands.push(if graphic.shape == crate::scene::GraphicShape::Spline {
-                    Command::AddSpline {
-                        points: graphic.points.try_into().map_err(|_| {
-                            SceneFragmentError::Invalid(EditError::GraphicGeometryInvalid)
-                        })?,
-                        line_width_pt: graphic.line_width_pt,
-                        arrow: graphic.arrow,
-                        style: graphic.style,
+            match objects.get(id) {
+                Some(SceneObject::Graphic(graphic)) => {
+                    let target = allocate(&mut next)?;
+                    targets.insert(*id, target);
+                    let graphic = graphic
+                        .translated(offset)
+                        .map_err(SceneFragmentError::Invalid)?;
+                    commands.push(if graphic.shape == crate::scene::GraphicShape::Spline {
+                        Command::AddSpline {
+                            points: graphic.points.try_into().map_err(|_| {
+                                SceneFragmentError::Invalid(EditError::GraphicGeometryInvalid)
+                            })?,
+                            line_width_pt: graphic.line_width_pt,
+                            arrow: graphic.arrow,
+                            style: graphic.style,
+                            parent: None,
+                            index: None,
+                        }
+                    } else if graphic.shape == crate::scene::GraphicShape::Polygon {
+                        Command::AddPolygon {
+                            vertices: graphic.points,
+                            line_width_pt: graphic.line_width_pt,
+                            style: graphic.style,
+                            parent: None,
+                            index: None,
+                        }
+                    } else {
+                        Command::AddGraphic {
+                            graphic,
+                            parent: None,
+                            index: None,
+                        }
+                    });
+                }
+                Some(SceneObject::Symbol(symbol)) => {
+                    let target = allocate(&mut next)?;
+                    targets.insert(*id, target);
+                    let symbol = symbol
+                        .translated(offset)
+                        .map_err(SceneFragmentError::Invalid)?;
+                    commands.push(Command::AddSymbol {
+                        symbol,
                         parent: None,
                         index: None,
-                    }
-                } else if graphic.shape == crate::scene::GraphicShape::Polygon {
-                    Command::AddPolygon {
-                        vertices: graphic.points,
-                        line_width_pt: graphic.line_width_pt,
-                        style: graphic.style,
-                        parent: None,
-                        index: None,
-                    }
-                } else {
-                    Command::AddGraphic {
-                        graphic,
-                        parent: None,
-                        index: None,
-                    }
-                });
+                    });
+                }
+                _ => {}
             }
         }
         for id in &traversal.groups {
@@ -356,7 +373,7 @@ fn target_of(
         .ok_or(SceneFragmentError::InvalidTree)
 }
 
-/// Copies outermost selected graphic/group subtrees in source painting order.
+/// Copies outermost selected graphic, symbol or group subtrees in source painting order.
 /// Outgoing references must stay wholly inside the copied forest; incoming owners are excluded.
 ///
 /// # Errors

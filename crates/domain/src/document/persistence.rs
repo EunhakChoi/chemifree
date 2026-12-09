@@ -40,6 +40,11 @@ const STYLE: usize = 64;
 // v34: the 13-byte `,"style":null` key that every graphic state now carries, reserved in the
 // physical weight of a two-point graphic only, so admission weights stay unchanged.
 const STYLE_KEY: usize = 32;
+// v35: one symbol state reserves 224 bytes. Its longest JSON,
+// `{"id":"s1000000000","state":{"kind":"symbol","symbol":"circled_minus","position":{"x":X,"y":Y},"angle_deg":A,"color":"#RRGGBB"}}`
+// with three 24-byte f64 lexemes, is 197 bytes; 224 is the next multiple of 32. A symbol is
+// fixed-size, so it is not a variable-size object.
+const SYMBOL: usize = 224;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -94,6 +99,7 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
                 + if admission { 0 } else { STYLE_KEY }
         }
         SceneObject::Group { children } => 128 + ids_weight(children.len()),
+        SceneObject::Symbol(_) => SYMBOL,
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
                 .saturating_add(if admission {
@@ -168,6 +174,8 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // at most 32 extra physical bytes per current object, inside the existing <=1,024 per object
 // (1,000 x 1,024 = 1,024,000) current reserve, and 288/256 < 6/5 for history, so the
 // 61,537,754-byte whole-file bound is unchanged.
+// v35 adds symbol objects at a fixed SYMBOL reservation; earlier weights are unchanged.
+// Symbols have equal admission and physical weights, so they add no reserve over admission.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())

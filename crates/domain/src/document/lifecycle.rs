@@ -190,6 +190,11 @@ impl Document {
                             RestoreError(format!("invalid graphic history: {error}"))
                         })?;
                     }
+                    if let SceneObject::Symbol(symbol) = object {
+                        symbol.validate().map_err(|error| {
+                            RestoreError(format!("invalid symbol history: {error}"))
+                        })?;
+                    }
                 }
             }
             set.validate_fragment_display_changes().map_err(|error| {

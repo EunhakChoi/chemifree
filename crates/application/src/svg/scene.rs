@@ -1,6 +1,7 @@
-//! The layout of a drawing's graphics and images, in unrounded pt. Each function mirrors one rule
-//! of the web editor in `apps/web/src/editor/` (`structure-canvas.tsx`, `graphic-line-width.ts`,
-//! `scene-image.tsx`), named in its doc comment. The writer rounds these numbers and writes markup.
+//! The layout of a drawing's graphics, images and symbols, in unrounded pt. Each function mirrors
+//! one rule of the web editor in `apps/web/src/editor/` (`structure-canvas.tsx`,
+//! `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment. A symbol's marks come
+//! from `symbol.rs`, which has no canvas rule. The writer rounds these numbers and writes markup.
 
 use serde::Serialize;
 
@@ -69,6 +70,13 @@ pub enum ObjectLayout {
     },
     /// A caption in the drawn character set: its runs and the box it reserves (`caption.rs`).
     Caption(super::caption::CaptionLayout),
+    /// A scientific symbol: its marks in page coordinates and its stored colour, null for the
+    /// default (the canvas then paints the theme foreground, the drawing #000000).
+    Symbol {
+        id: String,
+        marks: Vec<super::symbol::SymbolMark>,
+        color: Option<String>,
+    },
 }
 
 /// The length of a graphic arrow's head, measured back along the shaft from the tip, in pt. It is
@@ -312,6 +320,9 @@ pub(super) fn object_ink(object: &ObjectLayout) -> Option<(f64, f64, f64, f64)> 
                 bounds.y + bounds.height,
             ))
         }
+        // `symbol_block` writes each number rounded to the hundredth, so `symbol_ink` takes the box
+        // of the rounded marks.
+        ObjectLayout::Symbol { marks, .. } => super::symbol::symbol_ink(marks),
     }
 }
 

@@ -44,7 +44,8 @@ export function selectionGeometry(document: DocumentView, selected: ReadonlySet<
     switch (object.kind) {
       case 'group': pending.push(...object.children); break
       case 'image':
-      case 'caption': break
+      case 'caption':
+      case 'symbol': break
       case 'graphic': scope.graphics.add(id); break
       case 'instance': {
         const placement = instances.find((item) => item.id === id)
@@ -66,7 +67,7 @@ export function sceneOnlySelection(document: DocumentView, selected: ReadonlySet
   return new Set(document.scene?.objects?.filter((object) => selected.has(object.id)).map((object) => object.id) ?? [])
 }
 
-/** Inclusive containment of active-placement atom centers and complete graphic vertex geometry. */
+/** Inclusive containment of active-placement atom centers, complete graphic vertex geometry and symbol centers. */
 export function marqueeSelection(document: DocumentView, instance: string | null, start: Position, end: Position, pressed: ReadonlySet<string>, additive: boolean, dragged: boolean): Set<string> {
   const selected = additive ? new Set(pressed) : new Set<string>()
   if (!dragged) return selected
@@ -85,7 +86,7 @@ export function marqueeSelection(document: DocumentView, instance: string | null
     if (inside(position)) for (const target of abbreviationTargets(document, instance, position.atom)) selected.add(target)
   }
   for (const object of document.scene?.objects ?? []) {
-    if ((object.kind === 'graphic' && object.points.every((point) => inside(point))) || (object.kind === 'image' && imageCorners(object).every((point) => inside(point)))) selected.add(object.id)
+    if ((object.kind === 'graphic' && object.points.every((point) => inside(point))) || (object.kind === 'image' && imageCorners(object).every((point) => inside(point))) || (object.kind === 'symbol' && inside(object.position))) selected.add(object.id)
   }
   return selected
 }
@@ -94,7 +95,7 @@ export function marqueeSelection(document: DocumentView, instance: string | null
 export function selectionMove(document: DocumentView, selected: ReadonlySet<string>, instance: string | null, delta: Position): Command[] | null {
   const scope = selectionGeometry(document, selected, instance)
   if (!scope) return null
-  const hasBoxObject = document.scene?.objects?.some((object) => (object.kind === 'caption' || object.kind === 'image') && scope.objects.has(object.id)) ?? false
+  const hasBoxObject = document.scene?.objects?.some((object) => (object.kind === 'caption' || object.kind === 'image' || object.kind === 'symbol') && scope.objects.has(object.id)) ?? false
   if (scope.positions.size === 0 && scope.graphics.size === 0 && !hasBoxObject) return null
   const selection = selectionSnapshot(new Set(selected), document)
   if (!document.scene?.objects) {
@@ -128,6 +129,7 @@ export function selectionTransform(document: DocumentView, selected: ReadonlySet
   for (const object of document.scene.objects) {
     if (object.kind === 'graphic' && scope.graphics.has(object.id)) points.push(...object.points)
     if (object.kind === 'image' && scope.objects.has(object.id)) points.push(...imageCorners(object))
+    if (object.kind === 'symbol' && scope.objects.has(object.id)) points.push(object.position)
   }
   const first = points[0]
   if (!first) return null
