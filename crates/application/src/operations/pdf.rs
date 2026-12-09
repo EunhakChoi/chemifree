@@ -10,7 +10,9 @@ use serde_json::Map;
 use super::interchange::export_consent_refusal;
 use super::png::{reply_size, reply_too_large};
 use super::png_losses::raster_losses;
-use super::region::{ExportRegion, region_losses, resolve_region, unit_list, units_path};
+use super::region::{
+    ExportRegion, image_crop_notice, markup_export_losses, resolve_region, unit_list, units_path,
+};
 use super::{
     Diagnostic, DocumentResult, Known, Loss, LossConsent, LossDisposition, OperationResponse,
     OperationResult, Outcome, SemanticImpact, converted, diagnostic, failure,
@@ -49,8 +51,8 @@ pub struct PdfPageSize {
 
 /// A PDF of the document's drawing, or of one page of a region, with the working copy it was drawn
 /// from. Its losses are those of the SVG drawing, except the page setup, which the pages lay out,
-/// plus the page losses (or, for a region, its crossing loss) and the raster losses of the bundled
-/// fonts.
+/// plus the page losses (or, for a region, its crossing loss), the notice of each cropped
+/// image, and the raster losses of the bundled fonts.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PdfExportResult {
     /// The PDF file in canonical base64.
@@ -119,6 +121,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     .filter(|loss| loss.feature != "page_setup")
                     .collect();
                 losses.extend(page_losses(scene_pages.as_ref()));
+                losses.extend(image_crop_notice(&snapshot.document));
                 (pages, sizes, losses)
             }
             Some(drawn) => {
@@ -133,7 +136,11 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     width_pt: drawn.view_box.width,
                     height_pt: drawn.view_box.height,
                 }];
-                (pages, sizes, region_losses(&snapshot.document, Some(drawn)))
+                (
+                    pages,
+                    sizes,
+                    markup_export_losses(&snapshot.document, Some(drawn)),
+                )
             }
         };
         // The SVG is always the whole drawing's; each page shows its rectangle (`PdfRequest`).

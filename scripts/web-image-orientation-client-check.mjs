@@ -58,6 +58,7 @@ function imageSnapshot(edit) {
     origin: { x: 40, y: 50 },
     size_pt: { x: 20, y: 30 },
     orientation: { quarter_turns: 0, reflected: false },
+    crop: null,
     pixel_width: PNG.readUInt32BE(16),
     pixel_height: PNG.readUInt32BE(20),
   })
@@ -83,9 +84,9 @@ for (const { name, edit } of MALFORMED) {
 function sceneReply(objects) {
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: 3, model_id: 'chemifree-scene-9', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: 3, model_id: 'chemifree-scene-10', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-9', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-10', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: DOCUMENT_ID, revision: 3 }, layout: { table: 'table', instances: [], objects },
       not_laid_out: [], pages: null,
     },
@@ -94,7 +95,7 @@ function sceneReply(objects) {
 
 /** An image entry of the paint list: a 20 x 30 pt box at (40, 50) with a copy of `orientation`. */
 function imageEntry(id, orientation) {
-  return { kind: 'image', id, x: 40, y: 50, width: 20, height: 30, orientation: structuredClone(orientation) }
+  return { kind: 'image', id, x: 40, y: 50, width: 20, height: 30, orientation: structuredClone(orientation), crop: null }
 }
 
 test('render.scene reads a well-formed orientation as its own copy and drops the extra fields', () => {
@@ -102,7 +103,7 @@ test('render.scene reads a well-formed orientation as its own copy and drops the
   const scene = readRenderScene(reply, DOCUMENT_ID)
   assert.notEqual(scene, null)
   assert.deepEqual(scene.objects, [
-    { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 3, reflected: true } },
+    { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 3, reflected: true }, crop: null },
   ])
   reply.result.layout.objects[0].orientation.quarter_turns = 0
   assert.deepEqual(scene.objects[0].orientation, { quarter_turns: 3, reflected: true })
@@ -138,8 +139,8 @@ for (const { name, edit } of SCENE_3_EDITS) {
   })
 }
 
-test('SCENE_MODEL names the chemifree-scene-9 layout', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-9')
+test('SCENE_MODEL names the chemifree-scene-10 layout', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-10')
 })
 
 /** The corners of the displayed box, x 10 to 40 and y 20 to 60 (30 x 40 pt), in the y-down page frame. */
@@ -163,7 +164,7 @@ const PAINT_CASES = [
 
 /** The displayed box of the paint tests: x 10, y 20, 30 x 40 pt. */
 const boxImage = (orientation) => ({
-  kind: 'image', id: 's3', x: 10, y: 20, width: 30, height: 40, orientation: structuredClone(orientation),
+  kind: 'image', id: 's3', x: 10, y: 20, width: 30, height: 40, orientation: structuredClone(orientation), crop: null,
 })
 const cornerKey = ({ x, y }) => `${x},${y}`
 
@@ -187,11 +188,11 @@ for (const row of PAINT_CASES) {
 }
 
 test('translatedImageLayout keeps the orientation and moves the paint by the delta', () => {
-  const image = { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 1, reflected: true } }
+  const image = { kind: 'image', id: 's3', x: 40, y: 50, width: 20, height: 30, orientation: { quarter_turns: 1, reflected: true }, crop: null }
   const before = structuredClone(image)
   const moved = translatedImageLayout(image, { x: 12, y: -5 })
   assert.deepEqual(moved, {
-    kind: 'image', id: 's3', x: 52, y: 45, width: 20, height: 30, orientation: { quarter_turns: 1, reflected: true },
+    kind: 'image', id: 's3', x: 52, y: 45, width: 20, height: 30, orientation: { quarter_turns: 1, reflected: true }, crop: null,
   })
   assert.deepEqual(image, before)
   assert.deepEqual(imagePaint(image).matrix, [0, -1, -1, 0, 60, 80])
@@ -230,7 +231,7 @@ test('imagePaint of each layout image equals its golden SVG <image> for all eigh
   const entries = JSON.parse(goldenText('image-orientations-layout.json'))
   assert.ok(Array.isArray(entries), 'the golden layout is a list of paint-list entries')
   const scene = readRenderScene(sceneReply(entries), DOCUMENT_ID)
-  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-9 layout entries')
+  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-10 layout entries')
   const images = scene.objects.filter((object) => object.kind === 'image')
   assert.deepEqual(images.map((image) => keyOf(image.orientation)).sort(), ORIENTATIONS.map(keyOf).sort())
   const elements = goldenText('image-orientations.svg').match(/<image\b[^>]*>/g)

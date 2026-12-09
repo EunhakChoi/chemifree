@@ -4,7 +4,7 @@ use chemifree_domain::document::{
     Atom, AtomEdit, BondTo, Command, FragmentDisplayRun, MAX_CHARGE, MIN_CHARGE, NewAtomPositions,
     Vector,
 };
-use chemifree_domain::image::{Image, ImageSize, PngCache, PngDecoder};
+use chemifree_domain::image::{Image, ImageCrop, ImageSize, PngCache, PngDecoder};
 use chemifree_domain::scene::{
     CaptionScript, DeleteMode, Graphic, GraphicShape, Orbital, SceneError, Symbol,
 };
@@ -20,7 +20,7 @@ use super::parse::{
     bond_configuration, bond_id, bond_order, bond_ref, caption, exact_selection, group_number,
     group_ref, instance_id, point, reference, to_hydrogens, vector,
 };
-use super::scene::{CaptionScriptDto, DeleteModeDto, GraphicShapeDto};
+use super::scene::{CaptionScriptDto, DeleteModeDto, GraphicShapeDto, ImageCropDto};
 use super::settings::{SettingsEditDto, to_settings_edit};
 
 /// Converts wire commands to domain commands, reporting the first malformed field.
@@ -382,6 +382,10 @@ fn to_command(
                 group: None,
             })?,
         },
+        CommandDto::SetImageCrop { object, crop } => Command::SetImageCrop {
+            object: instance_id(object)?,
+            crop: crop.map(image_crop).transpose()?,
+        },
         CommandDto::AddGraphic {
             shape,
             points,
@@ -678,5 +682,27 @@ fn to_command(
             atoms: atom_refs(atoms)?,
             number: group_number(*number)?,
         },
+    })
+}
+
+/// The crop of `set_image_crop` in whole pixels. A value that is not a whole number from 0 to
+/// `u32::MAX` is refused with reason `image_crop_invalid`; the domain checks the size and the
+/// bounds against the stored PNG.
+fn image_crop(crop: ImageCropDto) -> Result<ImageCrop, Refusal> {
+    let whole = |value: f64| {
+        (value.is_finite() && value.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&value))
+            .then_some(value as u32)
+            .ok_or_else(|| Refusal {
+                message: "Image crop values must be whole numbers of pixels from 0.".into(),
+                state: None,
+                scene: Some(SceneError::ImageCropInvalid),
+                group: None,
+            })
+    };
+    Ok(ImageCrop {
+        x: whole(crop.x)?,
+        y: whole(crop.y)?,
+        width: whole(crop.width)?,
+        height: whole(crop.height)?,
     })
 }

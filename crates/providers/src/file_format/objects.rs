@@ -135,6 +135,7 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
                 quarter_turns: image.orientation.quarter_turns,
                 reflected: image.orientation.reflected,
             }),
+            crop: image.crop.map(Into::into),
         },
         SceneObject::Graphic(graphic) => SceneState::Graphic {
             line_width_pt: graphic.line_width_pt,
@@ -253,6 +254,7 @@ pub(super) fn read_scene_state(
             origin,
             size_pt,
             orientation,
+            crop,
         } => {
             if mime_type != "image/png" {
                 return Err("Only embedded image/png is supported".into());
@@ -275,6 +277,7 @@ pub(super) fn read_scene_state(
                     ImageSize::new(size_pt.x, size_pt.y).map_err(|e| e.to_string())?,
                 )
                 .and_then(|image| image.with_orientation(orientation))
+                .and_then(|image| image.with_crop(crop.map(Into::into)))
                 .map_err(|e| e.to_string())?,
             )
         }

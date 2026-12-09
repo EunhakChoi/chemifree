@@ -465,6 +465,7 @@ fn every_scene_reason_code_is_distinct_and_stable() {
             "image_history_pixel_limit",
             "image_persistence_limit",
             "image_unsupported",
+            "image_crop_invalid",
             "caption_unsupported",
             "abbreviation_invalid",
             "fragment_display_invalid",

@@ -261,6 +261,7 @@ impl DocumentResponse {
                                         y: image.size_pt.y(),
                                     },
                                     orientation: image.orientation.into(),
+                                    crop: image.crop.map(Into::into),
                                     pixel_width: image.asset.width(),
                                     pixel_height: image.asset.height(),
                                 },

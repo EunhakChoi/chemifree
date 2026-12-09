@@ -1,5 +1,5 @@
 // Checks the web's reading of graphic styles (P36 S2a): the validator that the snapshot reader and the scene clipboard
-// share, the chemifree-scene-9 render.scene reader, the dash numbers of graphicDashPaint, the clipboard v7 and v8
+// share, the chemifree-scene-10 render.scene reader, the dash numbers of graphicDashPaint, the clipboard v7 and v8
 // profiles, and the moved and preview layouts, which keep a stored style and draw the same geometry without one.
 // Expected values are written out here, not computed by the code under test.
 import assert from 'node:assert/strict'
@@ -169,8 +169,8 @@ function sceneGraphic(style) {
   return graphic
 }
 
-test('chemifree-scene-9 is the model that render.scene reads', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-9')
+test('chemifree-scene-10 is the model that render.scene reads', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-10')
 })
 
 test('render.scene reads a graphic whose style is null', () => {

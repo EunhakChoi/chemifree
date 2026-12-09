@@ -1,5 +1,5 @@
 // Checks the web's reading of scene symbols (P36 S3a): the validator that the snapshot reader and the scene clipboard
-// share, the chemifree-scene-9 render.scene reader, the drag preview, the selection and pivot counts of a symbol's
+// share, the chemifree-scene-10 render.scene reader, the drag preview, the selection and pivot counts of a symbol's
 // position, clipboard v9, the restart list and the hit geometry. Expected values are written out here, not computed by
 // the code under test. The functions checked here read no clock, random source or network.
 // The file also checks the P36 S3b tool and form writers: symbol creation, symbol edits, the angle parser and the reach pin.
@@ -99,8 +99,8 @@ for (const [name, change, accepted] of VALIDATOR_ROWS) {
   })
 }
 
-test('chemifree-scene-9 is the model that render.scene reads', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-9')
+test('chemifree-scene-10 is the model that render.scene reads', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-10')
 })
 
 /** A render.scene reply of the current model at revision 3 whose paint list holds `objects`. */

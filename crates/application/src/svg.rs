@@ -52,12 +52,12 @@ pub use symbol::SymbolMark;
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-10";
+pub const SVG_MODEL: &str = "chemifree-svg-11";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-9";
+pub const SCENE_MODEL: &str = "chemifree-scene-10";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -330,6 +330,7 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                 origin,
                 size_pt,
                 orientation,
+                crop,
                 ..
             } => {
                 objects.push(ObjectLayout::Image {
@@ -339,6 +340,7 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                     width: size_pt.x,
                     height: size_pt.y,
                     orientation: *orientation,
+                    crop: *crop,
                 });
             }
             SceneObjectView::Caption {
@@ -591,6 +593,7 @@ mod tests {
                 quarter_turns: 0,
                 reflected: false,
             },
+            crop: None,
             pixel_width: 1,
             pixel_height: 1,
         };

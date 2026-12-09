@@ -57,6 +57,7 @@ function referencedIds(command: Command): string[] {
     case 'update_polygon_vertices':
     case 'update_graphic_points':
     case 'update_image_geometry':
+    case 'set_image_crop':
     case 'update_caption':
     case 'update_symbol':
     case 'update_orbital':

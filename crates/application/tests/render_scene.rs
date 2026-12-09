@@ -194,7 +194,8 @@ fn without_roots(document: &Value) -> Value {
 
 /// Checks that every number under `value` is finite. A non-finite float serializes as `null`, so a
 /// `null` is allowed only directly under an `outline` key, the one optional number of a layout,
-/// directly under a graphic's `style` key, which is `null` for the default style (P36 S2a), and as
+/// directly under a graphic's `style` key, which is `null` for the default style (P36 S2a),
+/// directly under an image's `crop` key, which is `null` for an uncropped image (P36 S5a), and as
 /// the reply's `pages`, which is `null` without a page setup (P40 S2).
 fn check_finite(value: &Value, pointer: &str) -> Result<(), String> {
     match value {
@@ -203,6 +204,7 @@ fn check_finite(value: &Value, pointer: &str) -> Result<(), String> {
         Value::Null
             if pointer.ends_with("/outline")
                 || pointer.ends_with("/style")
+                || pointer.ends_with("/crop")
                 || pointer == "/result/pages" =>
         {
             Ok(())
@@ -258,7 +260,7 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
 
         let reply = scene(&application, "scene", &id);
         assert_eq!(reply["outcome"], "ok", "{name}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-scene-9", "{name}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-scene-10", "{name}: {reply}");
         assert_eq!(reply["model_id"], SCENE_MODEL, "{name}: {reply}");
         assert_eq!(reply["document_revision"], revision, "{name}: {reply}");
         assert_eq!(reply["loss_report"], json!([]), "{name}: {reply}");
@@ -509,11 +511,11 @@ fn not_laid_out_names_the_svg_losses_but_not_the_graph() -> TestResult {
 #[test]
 fn the_svg_and_scene_model_ids_are_pinned() {
     assert_eq!(
-        SVG_MODEL, "chemifree-svg-10",
+        SVG_MODEL, "chemifree-svg-11",
         "the SVG markup version changes with its goldens"
     );
     assert_eq!(
-        SCENE_MODEL, "chemifree-scene-9",
+        SCENE_MODEL, "chemifree-scene-10",
         "the scene layout has a version of its own"
     );
     assert_ne!(

@@ -1,9 +1,9 @@
 //! Native version 36 scientific orbitals. Every orbital state of a document or draft, the current
 //! objects and both sides of each undo and redo entry, holds exactly the keys `kind`, `orbital`,
 //! `position`, `size`, `angle_deg`, `fill` and `color`, and no history entry changes an orbital's
-//! kind. Versions 34 and 35 forbid orbital objects anywhere, including history, and version 37 is
+//! kind. Versions 34 and 35 forbid orbital objects anywhere, including history, and version 38 is
 //! refused untouched. A version 35 file reads unchanged, and its original bytes are archived before
-//! the first version 36 write. One orbital's persistence reservation covers its longest encoding,
+//! the first version 37 write. One orbital's persistence reservation covers its longest encoding,
 //! and a worst-case file fits its reservation.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, DocumentParts, ObjectId, Point};
@@ -53,8 +53,8 @@ const WORST_SIZE: &str = "199.99999999999997";
 const WORST_ANGLE: &str = "1.2345678901234567e-100";
 /// The refusal of a size, angle, fill or colour that the domain does not store as written.
 const ORBITAL_REFUSAL: &str = "An orbital's size must be finite and within 4–200 pt, its angle_deg must be finite and stored in [0, 360) with no negative zero, its fill may be shaded only for s, oval, lobe or p, and its color must be null or canonical opaque #RRGGBB with uppercase hex digits.";
-/// The refusal of a version 36 orbital state without its `color` key.
-const MISSING_COLOR: &str = "Orbital color is required as null or a string in v36.";
+/// The refusal of an orbital state without its `color` key in versions 36 and 37.
+const MISSING_COLOR: &str = "Orbital color is required as null or a string in v36–37.";
 /// The refusal of an orbital object in versions 1 to 35, including history.
 const FORBIDDEN_ORBITAL: &str = "Orbital objects are forbidden in v1–35, including history.";
 /// The refusal of a history entry that changes an object's kind, which an orbital kind change does.
@@ -94,7 +94,7 @@ const PLACES: [Place; 5] = [
     Place::RedoAfter,
 ];
 
-/// A stored orbital state that version 36 refuses, and the refusal's needle.
+/// A stored orbital state that versions 36 and 37 refuse, and the refusal's needle.
 struct InvalidOrbital {
     name: &'static str,
     state: Value,
@@ -565,12 +565,12 @@ fn object_entry<'a>(value: &'a Value, id: &str) -> Option<&'a Value> {
     }
 }
 
-/// Every orbital state of a stored version 36 file holds its exact stored form at its place, and
+/// Every orbital state of a stored version 37 file holds its exact stored form at its place, and
 /// the file has [`ORBITAL_STATES`] of them, current and history.
 fn assert_orbital_states(label: &str, value: &Value) -> TestResult {
     assert_eq!(
-        value["format_version"], 36,
-        "{label}: the file must be version 36"
+        value["format_version"], 37,
+        "{label}: the file must be version 37"
     );
     let pointers = kind_pointers(value, "orbital");
     assert_eq!(
@@ -800,7 +800,7 @@ fn earlier_versions_forbid_orbitals_anywhere() -> TestResult {
 }
 
 #[test]
-fn v35_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
+fn v35_reads_and_is_archived_before_the_first_v37_save() -> TestResult {
     let store = Store::new()?;
     let document = graphics_document()?;
     store.repo.save(&document, None)?;
@@ -822,7 +822,7 @@ fn v35_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 35);
     assert!(
         archived.is_file(),
-        "the version 35 bytes must be archived before the first version 36 write, at {}",
+        "the version 35 bytes must be archived before the first version 37 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -832,8 +832,8 @@ fn v35_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
     );
     assert_eq!(
         store.read(Kind::Document)?["format_version"],
-        36,
-        "the first save after reading must write version 36"
+        37,
+        "the first save after reading must write version 37"
     );
 
     store.repo.write_draft(&draft_of(&loaded))?;
@@ -861,17 +861,17 @@ fn v35_reads_and_is_archived_before_the_first_v36_save() -> TestResult {
 }
 
 #[test]
-fn version_37_is_refused_untouched() -> TestResult {
+fn version_38_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&orbitals_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(37);
+        value["format_version"] = json!(38);
         store.assert_refused(
-            &format!("{kind:?} as version 37"),
+            &format!("{kind:?} as version 38"),
             kind,
             &value,
-            "version 37",
+            "version 38",
         )?;
     }
     Ok(())

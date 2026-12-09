@@ -1,6 +1,6 @@
 //! The document snapshot: graph, scene, page and placement views.
 
-use chemifree_domain::image::ImageOrientation;
+use chemifree_domain::image::{ImageCrop, ImageOrientation};
 use serde::Serialize;
 
 use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto, RadicalDto};
@@ -141,6 +141,8 @@ pub enum SceneObjectView {
         origin: PositionView,
         size_pt: PositionView,
         orientation: ImageOrientationView,
+        /// Null draws the whole stored PNG; always present (P36 S5a).
+        crop: Option<ImageCropView>,
         pixel_width: u32,
         pixel_height: u32,
     },
@@ -219,6 +221,27 @@ impl From<ImageOrientation> for ImageOrientationView {
         Self {
             quarter_turns: orientation.quarter_turns,
             reflected: orientation.reflected,
+        }
+    }
+}
+
+/// The part of an image's stored PNG drawn in its box (P36 S5a), in the PNG's pixels before
+/// orientation; `null` draws the whole PNG.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct ImageCropView {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl From<ImageCrop> for ImageCropView {
+    fn from(crop: ImageCrop) -> Self {
+        Self {
+            x: crop.x,
+            y: crop.y,
+            width: crop.width,
+            height: crop.height,
         }
     }
 }

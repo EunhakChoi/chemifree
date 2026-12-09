@@ -109,6 +109,27 @@ fn strip_style(value: &mut Value) {
     }
 }
 
+/// Removes the v37 `crop` key from every image state, current and history, for a file written as
+/// an older version.
+fn strip_crop(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("image") {
+                object.remove("crop");
+            }
+            for child in object.values_mut() {
+                strip_crop(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_crop(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn current_history_and_draft_preserve_exact_source_and_only_geometry_changes() {
     let root = tempfile::tempdir().unwrap();
@@ -125,7 +146,7 @@ fn current_history_and_draft_preserve_exact_source_and_only_geometry_changes() {
     repo.save(&document, None).unwrap();
     let bytes = fs::read(path(&root)).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 36);
+    assert_eq!(raw["format_version"], 37);
     assert_eq!(raw["document"]["objects"][1]["state"]["data_base64"], PNG);
     assert_eq!(repo.load(document.id()).unwrap(), Some(document.clone()));
     assert!(bytes.len() <= document.persistence_weight());
@@ -161,6 +182,7 @@ fn old_headers_current_and_history_only_images_and_future_are_refused_without_re
             strip_page_setup(&mut value);
             strip_arrow(&mut value);
             strip_style(&mut value);
+            strip_crop(&mut value);
             value["format_version"] = json!(version);
             let bytes = serde_json::to_vec(&value).unwrap();
             fs::write(path(&root), &bytes).unwrap();
@@ -174,14 +196,14 @@ fn old_headers_current_and_history_only_images_and_future_are_refused_without_re
         }
     }
     let mut future = current;
-    future["format_version"] = json!(37);
+    future["format_version"] = json!(38);
     let bytes = serde_json::to_vec(&future).unwrap();
     fs::write(path(&root), &bytes).unwrap();
     assert!(
         repo.load(document.id())
             .unwrap_err()
             .to_string()
-            .contains("version 37")
+            .contains("version 38")
     );
     assert_eq!(fs::read(path(&root)).unwrap(), bytes);
 }

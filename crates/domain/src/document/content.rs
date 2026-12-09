@@ -359,12 +359,15 @@ impl Content {
                 } else {
                     before.size_pt
                 };
+                // The crop is in stored-PNG pixels before orientation, so a quarter turn or a
+                // reflection keeps it; the box and the orientation carry the visible region.
                 let after = Image::new(
                     before.asset.clone(),
                     Point::new(start.x().min(end.x()), start.y().min(end.y()))?,
                     size_pt,
                 )?
-                .with_orientation(orientation)?;
+                .with_orientation(orientation)?
+                .with_crop(before.crop)?;
                 images.push(TransformedImage {
                     object: *object,
                     before: before.clone(),

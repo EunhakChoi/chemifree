@@ -1,7 +1,7 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
   ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, GraphicStyle, Hydrogens,
-  OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
+  ImageCrop, OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
 import { ApiError, type DocumentResponse } from '@/lib/document-contract/responses'
@@ -196,6 +196,8 @@ export type Command =
   | { op: 'expand_fragment'; instance: string; anchor: string }
   | { op: 'add_image'; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; parent?: string; index?: number }
   | { op: 'update_image_geometry'; object: string; origin: Position; size_pt: Position }
+  /** Sets the part of the stored PNG an image shows, in its pixels before orientation; null shows the whole PNG. The box keeps its scale. */
+  | { op: 'set_image_crop'; object: string; crop: ImageCrop | null }
   | { op: 'add_caption'; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[]; parent?: string; index?: number }
   | { op: 'update_caption'; object: string; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[] }
   | { op: 'add_graphic'; shape: GraphicShape; points: [Position, Position]; parent?: string; index?: number }

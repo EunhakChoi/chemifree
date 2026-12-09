@@ -7,7 +7,7 @@
 use serde::Serialize;
 
 use super::geometry::{self, Point};
-use crate::contract::GraphicStyleDto;
+use crate::contract::{GraphicStyleDto, ImageCropView};
 use crate::{
     ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, GraphicShapeDto, ImageOrientationView,
     PositionView,
@@ -59,8 +59,9 @@ pub enum ObjectLayout {
         /// drawing #000000. Dash and fill change no geometry.
         style: Option<GraphicStyleDto>,
     },
-    /// An image's displayed rectangle in pt and the orientation its stored PNG is drawn with in
-    /// it (`scene-image.tsx`). Its bytes are not laid out.
+    /// An image's displayed rectangle in pt, the orientation its stored PNG is drawn with in it and
+    /// its crop: the canvas draws only the crop region in the box (`scene-image.tsx`). Its bytes
+    /// are not laid out.
     Image {
         id: String,
         x: f64,
@@ -68,6 +69,9 @@ pub enum ObjectLayout {
         width: f64,
         height: f64,
         orientation: ImageOrientationView,
+        /// The part of the stored PNG drawn in the box, in its pixels before orientation; null
+        /// draws the whole PNG (chemifree-scene-10).
+        crop: Option<ImageCropView>,
     },
     /// A caption in the drawn character set: its runs and the box it reserves (`caption.rs`).
     Caption(super::caption::CaptionLayout),

@@ -106,6 +106,30 @@ export function isImageOrientation(value: unknown): value is ImageOrientation {
   return (turns === 0 || turns === 1 || turns === 2 || turns === 3) && typeof value.reflected === 'boolean'
 }
 
+/** The part of an image's stored PNG drawn in its box (P36 S5a), in the PNG's pixels before orientation (x right, y down). The whole PNG is null. */
+export interface ImageCrop {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+function isWholeFrom(value: unknown, least: number): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= least
+}
+
+/** Whether `value` is an `ImageCrop`: whole-number x and y from 0, width and height from 1. Unknown extra fields are ignored. The one crop validator of the snapshot and `render.scene` readers. */
+export function isImageCrop(value: unknown): value is ImageCrop {
+  if (typeof value !== 'object' || value === null || !('x' in value) || !('y' in value) || !('width' in value) || !('height' in value)) return false
+  return isWholeFrom(value.x, 0) && isWholeFrom(value.y, 0) && isWholeFrom(value.width, 1) && isWholeFrom(value.height, 1)
+}
+
+/** Whether `crop` lies inside a `pixelWidth` x `pixelHeight` PNG and is not the whole PNG, which is stored as null. */
+export function imageCropFits(crop: ImageCrop, pixelWidth: number, pixelHeight: number): boolean {
+  return crop.x + crop.width <= pixelWidth && crop.y + crop.height <= pixelHeight &&
+    !(crop.x === 0 && crop.y === 0 && crop.width === pixelWidth && crop.height === pixelHeight)
+}
+
 /** One end's arrow head (CONTRACT.md set_graphic_arrow). Appearance only. */
 export type ArrowHead = 'none' | 'full' | 'half_left' | 'half_right' | 'open'
 export type ArrowVariant = 'single' | 'equilibrium' | 'retrosynthetic' | 'resonance'
@@ -153,7 +177,7 @@ export const ORBITAL_SIZE_RANGE: readonly [number, number] = [4, 200]
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
-  | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; orientation: ImageOrientation; pixel_width: number; pixel_height: number }
+  | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; orientation: ImageOrientation; crop: ImageCrop | null; pixel_width: number; pixel_height: number }
   | { kind: 'caption'; id: string; parent: string | null; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[] }
   | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }

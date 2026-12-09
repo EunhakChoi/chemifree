@@ -12,7 +12,7 @@ use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
 use super::orbital::{OrbitalMark, PathFill};
 use super::symbol::SymbolMark;
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
-use crate::contract::{GraphicDashDto, GraphicStyleDto};
+use crate::contract::{GraphicDashDto, GraphicStyleDto, ImageCropView};
 use crate::{DocumentView, ImageOrientationView, SceneObjectView};
 
 /// The dash lengths of a dashed and a dotted line, in pt, as the canvas draws them (`DASHES`).
@@ -522,22 +522,35 @@ fn instance_index(instances: &[InstanceLayout]) -> BTreeMap<&str, &InstanceLayou
     index
 }
 
-/// The MIME type and base64 text of each image object of `view`, by its id. One pass over the
-/// scene indexes them all. An id that two image objects hold keeps the first, as a search in scene
-/// order would find it.
-fn image_index(view: &DocumentView) -> BTreeMap<&str, (&str, &str)> {
+/// The stored bytes of one image object: its MIME type, base64 text and pixel size.
+#[derive(Clone, Copy)]
+struct ImageAsset<'a> {
+    mime: &'a str,
+    base64: &'a str,
+    pixel_width: u32,
+    pixel_height: u32,
+}
+
+/// The asset of each image object of `view`, by its id. One pass over the scene indexes them all.
+/// An id that two image objects hold keeps the first, as a search in scene order would find it.
+fn image_index(view: &DocumentView) -> BTreeMap<&str, ImageAsset<'_>> {
     let mut images = BTreeMap::new();
     for object in &view.scene.objects {
         if let SceneObjectView::Image {
             id,
             mime_type,
             data_base64,
+            pixel_width,
+            pixel_height,
             ..
         } = object
         {
-            images
-                .entry(id.as_str())
-                .or_insert((*mime_type, data_base64.as_str()));
+            images.entry(id.as_str()).or_insert(ImageAsset {
+                mime: mime_type,
+                base64: data_base64.as_str(),
+                pixel_width: *pixel_width,
+                pixel_height: *pixel_height,
+            });
         }
     }
     images
@@ -563,22 +576,34 @@ fn orientation_matrix(orientation: ImageOrientationView) -> Option<[i8; 4]> {
     MATRICES[turns * 2 + usize::from(orientation.reflected)]
 }
 
-/// One image as one element: its rectangle in pt, which the image fills
-/// (`preserveAspectRatio="none"`), and its bytes as a data URL. The reference is `xlink:href`, the
-/// form SVG 1.1 defines, so the root declares the `xlink` namespace when the drawing holds an image.
-/// A non-identity `orientation` adds a `transform` that maps the stored PNG onto that rectangle.
-fn image_element(
+/// The rectangle that one image's stored PNG fills, in pt, and the transform that maps it onto its
+/// box. `transform` is the ` transform="matrix(...)"` attribute with its leading space, or empty
+/// for the identity.
+struct ImagePlacement {
+    left: f64,
+    top: f64,
+    width: f64,
+    height: f64,
+    transform: String,
+}
+
+/// The placement of one image. A non-identity `orientation` draws the PNG in a local rectangle at
+/// the origin, and the matrix maps that rectangle onto the box.
+fn image_placement(
     x: f64,
     y: f64,
     width: f64,
     height: f64,
     orientation: ImageOrientationView,
-    mime: &str,
-    base64: &str,
-) -> String {
-    // The attributes of the drawn rectangle, and the matrix that maps it onto the box, if any.
-    let (left, top, drawn_width, drawn_height, transform) = match orientation_matrix(orientation) {
-        None => (x, y, width, height, String::new()),
+) -> ImagePlacement {
+    match orientation_matrix(orientation) {
+        None => ImagePlacement {
+            left: x,
+            top: y,
+            width,
+            height,
+            transform: String::new(),
+        },
         Some([a, b, c, d]) => {
             // The box is rounded as `object_ink` (svg/scene.rs) rounds it, so the drawn PNG covers
             // exactly the rounded box that the view box holds.
@@ -602,23 +627,91 @@ fn image_element(
                 number(e),
                 number(f)
             );
-            (0.0, 0.0, drawn_width, drawn_height, transform)
+            ImagePlacement {
+                left: 0.0,
+                top: 0.0,
+                width: drawn_width,
+                height: drawn_height,
+                transform,
+            }
         }
-    };
+    }
+}
+
+/// One image as one element: its rectangle in pt, which the image fills
+/// (`preserveAspectRatio="none"`), and its bytes as a data URL. The reference is `xlink:href`, the
+/// form SVG 1.1 defines, so the root declares the `xlink` namespace when the drawing holds an image.
+/// A non-identity `orientation` adds a `transform` that maps the stored PNG onto that rectangle.
+fn image_element(
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    orientation: ImageOrientationView,
+    mime: &str,
+    base64: &str,
+) -> String {
+    let placement = image_placement(x, y, width, height, orientation);
     let mut element = format!(
-        r#"<image x="{}" y="{}" width="{}" height="{}" preserveAspectRatio="none"{transform} xlink:href="data:{}"#,
-        number(left),
-        number(top),
-        number(drawn_width),
-        number(drawn_height),
-        escape(mime)
+        r#"<image x="{}" y="{}" width="{}" height="{}" preserveAspectRatio="none"{}"#,
+        number(placement.left),
+        number(placement.top),
+        number(placement.width),
+        number(placement.height),
+        placement.transform
     );
-    element.push_str(";base64,");
-    // Escaping changes nothing in base64. It stays because `data_base64` is a public field, and
-    // any other text must not break the attribute.
-    escape_into(&mut element, base64);
-    element.push_str("\"/>");
+    push_image_href(&mut element, mime, base64);
     element
+}
+
+/// A cropped image (P36 S5a): an `svg` viewport on the placement's rectangle whose `viewBox` is the
+/// crop in stored-PNG pixels, holding the whole PNG at its pixel size, so only the crop fills the
+/// rectangle and the rest is clipped, never re-encoded. A non-identity orientation wraps it in a
+/// `g` with the placement's transform. No IDs. `imageCropPaint` in
+/// apps/web/src/editor/scene-layout.ts mirrors it.
+fn cropped_image_lines(
+    placement: &ImagePlacement,
+    crop: ImageCropView,
+    asset: ImageAsset<'_>,
+) -> Vec<String> {
+    let grouped = !placement.transform.is_empty();
+    let mut lines = Vec::new();
+    if grouped {
+        lines.push(format!("<g{}>", placement.transform));
+    }
+    lines.push(format!(
+        r#"<svg x="{}" y="{}" width="{}" height="{}" viewBox="{} {} {} {}" preserveAspectRatio="none" overflow="hidden">"#,
+        number(placement.left),
+        number(placement.top),
+        number(placement.width),
+        number(placement.height),
+        crop.x,
+        crop.y,
+        crop.width,
+        crop.height
+    ));
+    let mut image = format!(
+        r#"<image x="0" y="0" width="{}" height="{}" preserveAspectRatio="none""#,
+        asset.pixel_width, asset.pixel_height
+    );
+    push_image_href(&mut image, asset.mime, asset.base64);
+    lines.push(image);
+    lines.push("</svg>".to_owned());
+    if grouped {
+        lines.push("</g>".to_owned());
+    }
+    lines
+}
+
+/// Appends an image element's `xlink:href` attribute, its stored bytes as a data URL, and the
+/// element's closing `/>`. Escaping changes nothing in base64. It stays because `data_base64` is a
+/// public field, and any other text must not break the attribute.
+fn push_image_href(element: &mut String, mime: &str, base64: &str) {
+    element.push_str(r#" xlink:href="data:"#);
+    element.push_str(&escape(mime));
+    element.push_str(";base64,");
+    escape_into(element, base64);
+    element.push_str("\"/>");
 }
 
 /// The whole drawing: the XML declaration, the root `svg` element with its size and view box, each
@@ -675,20 +768,33 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
                 width: image_width,
                 height: image_height,
                 orientation,
+                crop,
             } => {
-                let (mime, base64) = images
+                let asset = images
                     .get(id.as_str())
                     .copied()
                     .expect("the layout names only image objects of its view");
-                lines.push(image_element(
-                    *image_x,
-                    *image_y,
-                    *image_width,
-                    *image_height,
-                    *orientation,
-                    mime,
-                    base64,
-                ));
+                match crop {
+                    None => lines.push(image_element(
+                        *image_x,
+                        *image_y,
+                        *image_width,
+                        *image_height,
+                        *orientation,
+                        asset.mime,
+                        asset.base64,
+                    )),
+                    Some(crop) => {
+                        let placement = image_placement(
+                            *image_x,
+                            *image_y,
+                            *image_width,
+                            *image_height,
+                            *orientation,
+                        );
+                        lines.extend(cropped_image_lines(&placement, *crop, asset));
+                    }
+                }
             }
             ObjectLayout::Caption(caption) => lines.extend(caption::caption_markup(caption)),
             ObjectLayout::Symbol { marks, color, .. } => {
@@ -842,6 +948,7 @@ mod tests {
                 quarter_turns: 0,
                 reflected: false,
             },
+            crop: None,
             pixel_width: 1,
             pixel_height: 1,
         };
@@ -855,6 +962,7 @@ mod tests {
                 quarter_turns: 0,
                 reflected: false,
             },
+            crop: None,
         };
         (scene_object, layout_object)
     }
@@ -1024,6 +1132,7 @@ mod tests {
                     quarter_turns: 0,
                     reflected: false,
                 },
+                crop: None,
                 pixel_width: 1,
                 pixel_height: 1,
             };
@@ -1037,6 +1146,7 @@ mod tests {
                     quarter_turns: 0,
                     reflected: false,
                 },
+                crop: None,
             };
             (scene_object, layout_object)
         };

@@ -405,6 +405,8 @@ pub enum SceneError {
     ImageHistoryPixelLimit,
     ImagePersistenceLimit,
     ImageUnsupported,
+    /// An image crop is not a whole-pixel rectangle of positive size inside the stored PNG, or a stored crop covers the whole PNG.
+    ImageCropInvalid,
     /// This operation cannot preserve a caption.
     CaptionUnsupported,
     /// A command names a scene object that does not exist.
@@ -449,7 +451,7 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 38] = [
+    pub const ALL: [Self; 39] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
@@ -465,6 +467,7 @@ impl SceneError {
         Self::ImageHistoryPixelLimit,
         Self::ImagePersistenceLimit,
         Self::ImageUnsupported,
+        Self::ImageCropInvalid,
         Self::CaptionUnsupported,
         Self::AbbreviationInvalid,
         Self::FragmentDisplayInvalid,
@@ -508,6 +511,7 @@ impl SceneError {
             Self::ImageHistoryPixelLimit => "image_history_pixel_limit",
             Self::ImagePersistenceLimit => "image_persistence_limit",
             Self::ImageUnsupported => "image_unsupported",
+            Self::ImageCropInvalid => "image_crop_invalid",
             Self::CaptionUnsupported => "caption_unsupported",
             Self::AbbreviationInvalid => "abbreviation_invalid",
             Self::FragmentDisplayInvalid => "fragment_display_invalid",

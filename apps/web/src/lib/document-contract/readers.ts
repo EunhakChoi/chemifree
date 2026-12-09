@@ -5,7 +5,7 @@ import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
   type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
   type OrbitalFill, type OrbitalKind, SHADED_ORBITAL_KINDS, type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
-  type SymbolKind, isImageOrientation, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
+  type SymbolKind, isImageOrientation, isImageCrop, imageCropFits, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
   distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
@@ -312,7 +312,9 @@ function isSceneObject(value: unknown): value is SceneObject {
       return isStringArray(value.children)
     case 'image': {
       const metadata = value.mime_type === 'image/png' ? embeddedPngMetadata(value.data_base64) : null
-      return metadata !== null && isImageOrientation(value.orientation) && value.pixel_width === metadata.pixelWidth && value.pixel_height === metadata.pixelHeight &&
+      return metadata !== null && isImageOrientation(value.orientation) &&
+        (value.crop === null || (isImageCrop(value.crop) && imageCropFits(value.crop, metadata.pixelWidth, metadata.pixelHeight))) &&
+        value.pixel_width === metadata.pixelWidth && value.pixel_height === metadata.pixelHeight &&
         isRecord(value.origin) && isScenePosition(value.origin) &&
         isRecord(value.size_pt) && isFiniteNumber(value.size_pt.x) && isFiniteNumber(value.size_pt.y) && value.size_pt.x > 0 && value.size_pt.y > 0 &&
         Math.abs(value.origin.x + value.size_pt.x) <= SCENE_COORDINATE_LIMIT && Math.abs(value.origin.y + value.size_pt.y) <= SCENE_COORDINATE_LIMIT

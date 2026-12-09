@@ -52,9 +52,9 @@ function replyFor(testCase) {
   const doc = testCase.document
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: doc.revision, model_id: 'chemifree-scene-9', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: doc.revision, model_id: 'chemifree-scene-10', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-9', font_table: fixture.table, view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-10', font_table: fixture.table, view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: doc.id, revision: doc.revision }, layout: structuredClone(testCase.layout), not_laid_out: [], pages: null,
     },
   }
@@ -77,8 +77,8 @@ function markOf(object, shape) {
   return mark
 }
 
-test('names the chemifree-scene-9 model', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-9')
+test('names the chemifree-scene-10 model', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-10')
 })
 
 for (const testCase of fixture.cases) {
@@ -103,7 +103,7 @@ test('reads all six mark shapes of the scene-graphics golden document', () => {
 
 test('reads the image of the scene-image golden document with its box', () => {
   const scene = readRenderScene(replyFor(caseNamed('scene-image')), DOCUMENT_ID)
-  assert.deepEqual(scene.objects.filter(isPainted), [{ kind: 'image', id: 's2', x: 0, y: 30, width: 20, height: 10, orientation: { quarter_turns: 0, reflected: false } }])
+  assert.deepEqual(scene.objects.filter(isPainted), [{ kind: 'image', id: 's2', x: 0, y: 30, width: 20, height: 10, orientation: { quarter_turns: 0, reflected: false }, crop: null }])
 })
 
 /**
@@ -196,7 +196,7 @@ for (const { name, golden = 'scene-graphics', documentId = DOCUMENT_ID, edit } o
   })
 }
 
-for (const [name, value] of [['null', null], ['a string', 'chemifree-scene-9'], ['an array', []]]) {
+for (const [name, value] of [['null', null], ['a string', 'chemifree-scene-10'], ['an array', []]]) {
   test(`refuses a reply that is ${name}`, () => {
     assert.equal(readRenderScene(value, DOCUMENT_ID), null)
   })
@@ -218,7 +218,7 @@ test('sends the render.scene request body and resolves to the checked layout', a
 
 test('a render.scene error reply rejects with its diagnostic', async (t) => {
   service(t, () => json({
-    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-9', document_revision: null,
+    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-10', document_revision: null,
     loss_report: [], result: null,
     diagnostics: [{ code: 'document_not_found', severity: 'error', path: null, message: 'No such document.', details: {} }],
   }))
@@ -228,7 +228,7 @@ test('a render.scene error reply rejects with its diagnostic', async (t) => {
 
 test('an error reply without a diagnostic rejects with scene_unavailable', async (t) => {
   service(t, () => json({
-    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-9', document_revision: null,
+    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-scene-10', document_revision: null,
     loss_report: [], result: null, diagnostics: [],
   }))
   await assert.rejects(new DocumentClient().renderScene(DOCUMENT_ID), rejectedWith(ApiError, { code: 'scene_unavailable' }))
