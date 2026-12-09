@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## CI check 제한 시간 40분
+
+#329와 그 병합 뒤 main의 `check` 작업이 25분 제한에 걸려 conformance 단계에서 취소됐다(테스트 3310개는 모두 통과). 코드 변화가 아니라 느린 runner 때문이다(차가운 빌드 6m33s→8m38s, nextest 402s→635s). `.github/workflows/ci.yml`의 `check` 제한을 40분으로 올렸다. #329는 `check`가 끝나기 전에 병합됐으므로, 이 PR의 CI와 병합 뒤 main CI가 #329를 포함한 main의 첫 완전한 `check`다.
+
 ## P36 S4b: 웹 오비탈 도구와 폼
 
 웹만 바뀌었다. S3b 기호 도구를 그대로 따라 툴바에 Orbital 도구(단축키 O)와 종류·채움 ToggleGroup(`orbital-tool-controls.tsx`, 기본 p·Open, Shaded를 못 쓰는 종류로 바꾸면 Filled로)을 더했다. 끌지 않은 클릭은 `add_orbital` 하나(dxy만 `angle_deg` 45), 누를 때 문서·revision·서비스 세대·도구·종류·채움을 잡고 바뀌면 보내지 않으며 새 오비탈은 선택하지 않는다. 오비탈 하나를 고르면 `orbital-form.tsx`(Size 4–200, Angle ±90, Fill, Color, Apply, Use default)가 나온다. 순수 논리는 `editor/orbital-creation.ts`·`editor/orbital-edit.ts`. 시험: `scripts/web-orbital-client-check.mjs`, 브라우저 `scripts/web-orbital-check.mjs`(`test:browser:orbital`, CI 단계). 남은 접근성 메모: sp±·dz²± 버튼의 접근 이름(Hybrid plus 등)이 보이는 글자를 포함하지 않는다(WCAG 2.5.3). 다음: S5(이미지 crop).
