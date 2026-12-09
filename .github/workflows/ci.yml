@@ -120,6 +120,8 @@ jobs:
         run: npm run test:browser:graphic-line-width
       - name: Graphic arrow heads, variants and native persistence
         run: npm run test:browser:graphic-arrow
+      - name: Graphic stroke colour, dash, fill and native persistence
+        run: npm run test:browser:graphic-style
       - name: Ellipse stroke, opposite corners and v4 clipboard
         run: npm run test:browser:graphic-ellipse
       - name: Embedded static PNG, rectangular selection and native persistence

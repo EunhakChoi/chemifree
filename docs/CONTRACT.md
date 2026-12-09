@@ -1306,7 +1306,7 @@ Decisions (2026-12-09; the advisors agreed on all but the dash lengths, which th
 
 **No chemical meaning.** Nothing in `chem.*`, layout, reactions or the codecs reads the style. CDXML and CDX keep reporting graphics as the `scene_object` loss, so a style is lost with its graphic there.
 
-**Web.** The snapshot reader and the scene clipboard reader share one style validator; the canvas paints an explicit colour, dash and fill from `render.scene` and keeps the theme tokens for a null colour; the local preview geometry (drags) matches it. The controls to set a style come in P36 S2b.
+**Web.** The snapshot reader and the scene clipboard reader share one style validator; the canvas paints an explicit colour, dash and fill from `render.scene` and keeps the theme tokens for a null colour; the local preview geometry (drags) matches it. The graphic panel (P36 S2b) shows a Graphic style form for one selected graphic: a Stroke color text field (blank is the theme foreground), a Dash select and, for a rectangle, ellipse or polygon only, a Fill color text field (blank is no fill). Colour fields follow the caption-run rule: only canonical `#RRGGBB` with uppercase hex digits is accepted, anything else marks the field invalid and sends nothing. Apply style sends one `set_graphic_style` with the whole style, as `null` when every field is the default, and is disabled when the stored style would not change; Use default style sends `null`. Like the line width and arrow forms it keeps the press-time document, revision and graphic, so a queued edit lapses after an earlier revision, and it is not replayed against a restarted service.
 
 ## Effective selection scope and movement (P32a)
 

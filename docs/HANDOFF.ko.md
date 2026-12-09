@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S2b: 웹 스타일 조절
+
+graphic 패널에 graphic 하나가 선택되면 Graphic style 폼이 나온다(`apps/web/src/components/graphic-style-form.tsx`, 명령 작성은 `apps/web/src/editor/graphic-style.ts`). 캡션 색 입력과 같은 방식으로 Stroke color 텍스트(빈칸은 테마 전경색), Dash select, 사각형·타원·다각형에만 Fill color 텍스트(빈칸은 채움 없음)가 있다. 대문자 `#RRGGBB`가 아니면 칸이 invalid가 되고 아무것도 보내지 않는다. Apply style은 스타일 전체를 `set_graphic_style`로 보내고 모두 기본값이면 null을 보내며, 저장값이 바뀌지 않으면 꺼진다. Use default style은 null을 보낸다. 누를 때의 문서·revision·그래픽을 지켜 앞선 revision 뒤 대기 편집은 취소되고, 재시작된 서비스에는 재생하지 않는다. 화살표 폼의 select는 공용 `choice-select.tsx`로 옮겼다. 계약·모델 변화 없음. 시험: `scripts/web-graphic-style-client-check.mjs`에 명령 작성 시험, 새 브라우저 시험 `npm run test:browser:graphic-style`(CI 단계 추가)이 엄격한 색 입력, 선 색·점선, 화살표 머리 색·실선, 사각형 채움, undo/redo, 기본 스타일, 대기 편집 취소, v34 저장·재열기를 본다. 다음: S3(과학 기호).
+
 ## P36 S2a: 그래픽 스타일(색·점선·채움)
 
 조언자 둘이 일치했고 점선 길이만 사용자가 골랐다(선 굵기 비례). `set_graphic_style`은 graphic 하나의 `style`(`{color, dash, fill}` 또는 null)을 통째로 바꾼다. color·fill은 null이거나 대문자 `#RRGGBB`(캡션 색 규칙), dash는 solid·dashed·dotted, 채움은 사각형·타원·다각형만이고 어기면 `graphic_style_invalid`, 키 누락·모르는 dash는 `invalid_request`다. 모두 기본값인 style은 null로 저장한다(저장 파일·붙여넣기에는 기본값 객체가 올 수 없다). null은 예전 그림과 같고(웹 전경색, 내보내기 검정), 명시 색은 선과 화살표 머리에 칠하며 머리는 항상 실선이다. dashed는 3w 2w(butt 끝), dotted는 0 2w(둥근 끝), w는 실제 선 굵기, 길이는 최소 0.5 pt. 선택·hit는 바뀌지 않는다. 배치는 Rust `svg/scene.rs`·`svg/writer.rs`(`chemifree-svg-8`·`chemifree-scene-7`), 웹은 render.scene에서 색·점선·채움을 그리고 null 색은 테마 토큰을 쓴다. 네이티브 v34(v1–33 키 금지, v35 거절, style 하나 64바이트), scene clipboard v8(style이 있을 때만, arrow 키도 필수). CDXML·CDX는 계속 `scene_object` 손실. 시험: `crates/application/tests/graphic_style.rs`, `crates/providers/tests/graphic_style_format.rs`, `scripts/web-graphic-style-client-check.mjs`, 기존 고정값(버전·모델 id·카탈로그 수·parity fixture의 null style 키) 갱신. 다음: S2b(웹 스타일 조절).

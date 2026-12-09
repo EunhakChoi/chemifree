@@ -271,3 +271,53 @@ for (const [name, graphic, style] of PREVIEWS) {
     assert.deepStrictEqual(graphicMarks({ ...graphic, style }, 1), plain)
   })
 }
+
+const { effectiveGraphicStyle, graphicStyleCommands, graphicTakesFill, parseGraphicColor, sameGraphicStyle, storedGraphicStyle } = await import('../apps/web/src/editor/graphic-style.ts')
+
+test('the style form reads colours like a caption run: blank is null, only canonical #RRGGBB is a colour', () => {
+  assert.equal(parseGraphicColor(''), null)
+  assert.equal(parseGraphicColor('#1A2B3C'), '#1A2B3C')
+  for (const text of [' ', '#1a2b3c', '#ABC', '#AABBCCDD', 'black', ' #1A2B3C']) assert.equal(parseGraphicColor(text), undefined, text)
+})
+
+test('only rectangles, ellipses and polygons take a fill, and a null style shows the default', () => {
+  assert.deepStrictEqual(SHAPES.filter((shape) => graphicTakesFill({ shape })), ['rectangle', 'ellipse', 'polygon'])
+  assert.deepStrictEqual(effectiveGraphicStyle({ shape: 'line', style: null }), { color: null, dash: 'solid', fill: null })
+  assert.deepStrictEqual(effectiveGraphicStyle({ shape: 'line' }), { color: null, dash: 'solid', fill: null })
+  const style = { color: '#FF0000', dash: 'dotted', fill: null }
+  assert.equal(effectiveGraphicStyle({ shape: 'line', style }), style)
+})
+
+test('an all-default style compares and is sent as null', () => {
+  const plain = { color: null, dash: 'solid', fill: null }
+  assert.equal(storedGraphicStyle(plain), null)
+  assert.equal(sameGraphicStyle(plain, null), true)
+  assert.equal(sameGraphicStyle({ color: '#000000', dash: 'solid', fill: null }, null), false, 'an explicit black is an override')
+  assert.equal(sameGraphicStyle({ color: null, dash: 'dashed', fill: null }, { color: null, dash: 'dashed', fill: null }), true)
+})
+
+test('style commands send only a changed valid style to the press-time graphic', () => {
+  const graphic = { kind: 'graphic', id: 's5', parent: 's4', shape: 'rectangle', points: twoPoints(), style: null }
+  const document = replyWith(graphic).document
+  const edit = { documentId: document.id, revision: document.revision, graphic }
+  const style = { color: '#1A2B3C', dash: 'dashed', fill: '#00FF00' }
+  assert.deepStrictEqual(graphicStyleCommands(document, { ...edit, style }), [{ op: 'set_graphic_style', object: 's5', style }])
+  assert.equal(graphicStyleCommands(document, { ...edit, style: { color: null, dash: 'solid', fill: null } }), null, 'default over null is unchanged')
+  assert.equal(graphicStyleCommands(document, { ...edit, style: null }), null)
+  assert.equal(graphicStyleCommands(document, { ...edit, style, revision: document.revision + 1 }), null, 'stale revision')
+  assert.equal(graphicStyleCommands(document, { ...edit, style, documentId: 'other' }), null, 'other document')
+  assert.equal(graphicStyleCommands(document, { ...edit, style, graphic: { ...graphic, points: threePoints().slice(0, 2) } }), null, 'stale graphic')
+  assert.equal(graphicStyleCommands(document, { ...edit, style: { ...style, color: '#1a2b3c' } }), null, 'a lowercase colour is never sent')
+
+  const styled = { ...graphic, style }
+  const styledDocument = replyWith(styled).document
+  const styledEdit = { documentId: styledDocument.id, revision: styledDocument.revision, graphic: styled }
+  assert.deepStrictEqual(graphicStyleCommands(styledDocument, { ...styledEdit, style: { color: null, dash: 'solid', fill: null } }), [{ op: 'set_graphic_style', object: 's5', style: null }], 'resetting every field sends null')
+  assert.equal(graphicStyleCommands(styledDocument, { ...styledEdit, style: { ...style } }), null, 'an equal style is unchanged')
+
+  const line = { kind: 'graphic', id: 's5', parent: 's4', shape: 'line', points: twoPoints(), style: null }
+  const lineDocument = replyWith(line).document
+  const lineEdit = { documentId: lineDocument.id, revision: lineDocument.revision, graphic: line }
+  assert.equal(graphicStyleCommands(lineDocument, { ...lineEdit, style: { color: null, dash: 'solid', fill: '#00FF00' } }), null, 'a line takes no fill')
+  assert.deepStrictEqual(graphicStyleCommands(lineDocument, { ...lineEdit, style: { color: '#FF0000', dash: 'dotted', fill: null } }), [{ op: 'set_graphic_style', object: 's5', style: { color: '#FF0000', dash: 'dotted', fill: null } }])
+})

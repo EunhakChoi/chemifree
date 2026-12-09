@@ -161,7 +161,9 @@ an advance table where the browser measures it.
    `chemifree-svg-7` / `chemifree-scene-6`, and graphic styles, P36 S2a, `chemifree-svg-8` / `chemifree-scene-7`) are laid out in `svg/scene.rs`, with the style's paint and dash written by `svg/writer.rs`; the web's local
    `graphic-marks.ts` repeats that geometry only for previews and drags, and a client check
    ties the two. The arrow form (P36 S1b, `graphic-arrow-form.tsx`) only builds
-   `set_graphic_arrow` commands through `editor/graphic-arrow.ts`; it draws nothing itself.
+   `set_graphic_arrow` commands through `editor/graphic-arrow.ts`; it draws nothing itself. The style
+   form (P36 S2b, `graphic-style-form.tsx`) likewise builds `set_graphic_style` through
+   `editor/graphic-style.ts`; both share the `choice-select.tsx` control.
 3. The existing TypeScript atom, bond and label geometry is frozen at its current scope
    until the font engine (P38b3) lands; then it is moved to Rust and the parity fixture is
    removed. Until then the Rust port closes its gaps against that frozen geometry, tied by

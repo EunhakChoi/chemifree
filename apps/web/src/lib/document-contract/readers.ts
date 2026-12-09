@@ -221,12 +221,22 @@ export function isGraphicStyle(value: unknown): value is GraphicStyle {
   if (!isRecord(value) || !onlyKeys(value, ['color', 'dash', 'fill'])) return false
   const { color, dash, fill } = value
   if (!DASHES.includes(dash) || (color !== null && !isCaptionColor(color)) || (fill !== null && !isCaptionColor(fill))) return false
-  return !(color === null && dash === 'solid' && fill === null)
+  return !isDefaultGraphicStyle({ color, dash, fill })
+}
+
+/** The all-default style (theme colour, solid, no fill), which the service stores as null. */
+export function isDefaultGraphicStyle(style: { color: unknown; dash: unknown; fill: unknown }): boolean {
+  return style.color === null && style.dash === 'solid' && style.fill === null
+}
+
+/** The shapes whose interior a fill paints: a rectangle, ellipse or polygon. */
+export function graphicShapeTakesFill(shape: unknown): boolean {
+  return shape === 'rectangle' || shape === 'ellipse' || shape === 'polygon'
 }
 
 /** `isGraphicStyle`, and only a rectangle, ellipse or polygon holds a fill. Shared by the snapshot reader and the scene clipboard. */
 export function isGraphicStyleFor(value: unknown, shape: unknown): value is GraphicStyle {
-  return isGraphicStyle(value) && (value.fill === null || shape === 'rectangle' || shape === 'ellipse' || shape === 'polygon')
+  return isGraphicStyle(value) && (value.fill === null || graphicShapeTakesFill(shape))
 }
 
 /** Absent (older replies) or null is the default style; otherwise `isGraphicStyleFor`. */
