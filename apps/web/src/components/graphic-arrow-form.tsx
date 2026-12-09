@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
+import { ChoiceSelect } from '@/components/choice-select'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FieldDescription, FieldGroup } from '@/components/ui/field'
 import { effectiveArrowStyle, graphicArrowCommands, sameArrow, withArrowVariant } from '@/editor/graphic-arrow'
 import type { GraphicObject } from '@/editor/graphic-points'
 import type { DocumentEditor } from '@/hooks/use-document-editor'
@@ -45,33 +45,4 @@ export function GraphicArrowForm({ document, graphic, editor }: { document: Docu
       <Button type="button" variant="outline" size="sm" disabled={editor.busy || stored === null} onClick={() => submit(null)}>Use default appearance</Button>
     </div>
   </form>
-}
-
-function ChoiceSelect<T extends string>({ id, label, labels, choices, value, disabled, onChoose }: {
-  id: string
-  label: string
-  labels: Record<T, string>
-  choices: readonly T[]
-  value: T
-  disabled: boolean
-  onChoose: (value: T) => void
-}) {
-  return (
-    <Field data-disabled={disabled || undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select items={labels} value={value} disabled={disabled} onValueChange={(next) => {
-        const chosen = choices.find((choice) => choice === next)
-        if (chosen) onChoose(chosen)
-      }}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {choices.map((choice) => <SelectItem key={choice} value={choice}>{labels[choice]}</SelectItem>)}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
-  )
 }
