@@ -2,8 +2,11 @@ import { EmbeddedImagePanel } from '@/components/embedded-image-panel'
 import { SceneOrderBoundaryButtons } from '@/components/scene-order-boundary-buttons'
 import { SelectionRotationForm } from '@/components/selection-rotation-form'
 import { GraphicToolControls } from '@/components/graphic-tool-controls'
+import { SymbolToolControls } from '@/components/symbol-tool-controls'
 import { graphicPointsCommands } from '@/editor/graphic-points'
+import { DEFAULT_SYMBOL_KIND } from '@/editor/symbol-creation'
 import { GraphicPointsPanel } from '@/components/graphic-points-panel'
+import { SymbolPanel } from '@/components/symbol-form'
 import { FragmentDisplayPanel } from '@/components/fragment-display-panel'
 import { AbbreviationPanel } from '@/components/abbreviation-panel'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -14,6 +17,7 @@ import {
   ArrowRightIcon,
   ArrowUpIcon,
   AtomIcon,
+  CirclePlusIcon,
   CopyIcon,
   CopyPlusIcon,
   EraserIcon,
@@ -142,6 +146,7 @@ import {
   type Radical,
   type StorageReason,
 } from '@/lib/document-contract'
+import type { SymbolKind } from '@/lib/document-contract/model'
 
 const ELEMENTS = ['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I']
 const TOOLS: { value: Tool; label: string; key: string; icon: ReactNode }[] = [
@@ -149,6 +154,7 @@ const TOOLS: { value: Tool; label: string; key: string; icon: ReactNode }[] = [
   { value: 'atom', label: 'Atom', key: 'A', icon: <AtomIcon /> },
   { value: 'bond', label: 'Bond', key: 'B', icon: <SlashIcon /> },
   { value: 'graphic', label: 'Graphic', key: 'G', icon: <SquareIcon /> },
+  { value: 'symbol', label: 'Symbol', key: 'S', icon: <CirclePlusIcon /> },
   { value: 'ring', label: 'Insert carbon ring', key: 'R', icon: <HexagonIcon /> },
   { value: 'erase', label: 'Erase', key: 'E', icon: <EraserIcon /> },
   { value: 'pan', label: 'Pan view', key: 'H', icon: <HandIcon /> },
@@ -610,6 +616,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
   const [element, setElement] = useState('C')
   const [bondKind, setBondKind] = useState<DrawnKind>('single')
   const [graphicShape, setGraphicShape] = useState<SceneGraphicShape | null>(null)
+  const [symbolKind, setSymbolKind] = useState<SymbolKind>(DEFAULT_SYMBOL_KIND)
   const [ringSize, setRingSize] = useState<RingSize>(6)
   const [ringPattern, setRingPattern] = useState<RingPattern>('single')
   const [ringMode, setRingMode] = useState<'independent' | 'attach'>('independent')
@@ -837,6 +844,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
       </div>
 
       {tool === 'graphic' && <GraphicToolControls shape={graphicShape} onShapeChange={setGraphicShape} disabled={editor.busy || dragging} />}
+      {tool === 'symbol' && <SymbolToolControls kind={symbolKind} onKindChange={setSymbolKind} disabled={editor.busy || dragging} />}
       {tool === 'ring' && <ToggleGroup
         aria-label="Ring placement"
         variant="outline"
@@ -916,6 +924,8 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
             onGraphicCreate={(creation) => void editor.createGraphic(creation)}
             onSplineCreate={(creation) => void editor.createSpline(creation)}
             onPolygonCreate={(creation) => void editor.createPolygon(creation)}
+            symbolKind={symbolKind}
+            onSymbolCreate={(creation) => void editor.createSymbol(creation)}
             onGraphicPoints={(edit) => void editor.apply((latest) => graphicPointsCommands(latest, edit))}
             onCommands={(commands, before) => void editor.apply(
               (latest) => latest.id === document.id ? stillApplicable(commands, latest) : null,
@@ -1456,6 +1466,7 @@ function SceneControls({ document, editor, activePlacement }: { document: Docume
         ))}
       </div>
       <GraphicPointsPanel document={document} editor={editor} />
+      <SymbolPanel document={document} editor={editor} />
       <EmbeddedImagePanel document={document} editor={editor} />
       <Button size="sm" variant="outline" disabled={!link || Boolean(alreadyLinked)} onClick={() => {
         if (link) void editor.apply((latest) => stillApplicable([{ op: 'add_reference', ...link }], latest))

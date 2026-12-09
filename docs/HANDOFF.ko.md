@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S3b: 웹 기호 도구와 폼
+
+웹만 바뀌었고 계약·저장 형식은 같다. 툴바에 Symbol 도구(단축키 S)와 종류 선택(ToggleGroup, `symbol-tool-controls.tsx`, 기본 plus)을 더했다. 캔버스에서 끌지 않고 누르면 그 점에 `add_symbol` 하나를 보낸다(`editor.createSymbol`, 그래픽 생성처럼 누를 때 문서·revision·서비스 세대·도구·종류를 잡고 바뀌면 보내지 않으며, 새 기호는 선택하지 않는다). 기호 하나를 고르면 Scene 패널에 `symbol-form.tsx`(종류 읽기 전용, Angle 텍스트, Color, Apply, Use default, +90/−90)가 나온다. 순수 논리는 `editor/symbol-creation.ts`·`editor/symbol-edit.ts`(정규화 후 같으면 보내지 않음). 시험: `scripts/web-symbol-client-check.mjs`(편집 명령과 웹 reach 5.5 pt를 계약 기하표에 고정), 브라우저 `scripts/web-symbol-check.mjs`(`test:browser:symbol`, CI 단계). 다음: S4 오비탈.
+
 ## P36 S3a: 과학 기호
 
 조언자 둘이 일치했고 선 굵기 고정과 종류 불변은 사용자가 골랐다. 기호 종류는 REA 분석(전하·원 안 전하·전자·dagger)을 따르고 모양은 독자 설계다. 새 scene 객체 `symbol`(`symbol` 종류 plus·minus·circled_plus·circled_minus·radical·lone_pair·dagger, 중심 `position`, `angle_deg` [0,360), `color` 대문자 #RRGGBB 또는 null)은 원자에 붙지 않는다(그룹이나 의미 없는 reference로 묶음). `add_symbol`은 추가, `update_symbol`은 각도·색을 통째로 바꾸고, 종류는 못 바꾼다. 잘못된 각도·색은 `symbol_invalid`. 이동·정렬·삭제·그룹·순서·clipboard는 그대로 되고, `transform_selection` 회전은 각도에 더하며 반사는 a→180−a(가로축)·a→−a(세로축)다. 선택 범위는 `objects`, 마퀴·정렬은 중심점, 페이지 소속과 view box는 잉크. 기하는 고정 pt(plus·minus 팔 3, 선 1.0; 원 안 전하 반지름 4.5, 선 0.8, 안쪽 팔 2.5; 라디칼 점 반지름 1.4는 원자 라벨 점과 같음; 고립 전자쌍 ±2.4; dagger 줄기 ±5, 가로대 y −2 폭 ±2.5). 화학·layout·codec은 기호를 읽지 않는다(CDXML·CDX·MOL·SDF·SMILES는 `scene_object` 손실). 배치는 Rust `svg/symbol.rs`(`chemifree-svg-9`·`chemifree-scene-8`), render.scene은 line·circle·dot 표시를 싣고 웹이 그린다(hit 6 pt + 5 px). 네이티브 v35(v1–34 금지, v36 거절, 기호 하나 224바이트), scene clipboard v9(기호가 있을 때만), `document.transform_plan`에 `symbols` 배열 추가. 시험: `crates/application/tests/symbol.rs`, `crates/providers/tests/symbol_format.rs`, `scripts/web-symbol-client-check.mjs`, 기존 고정값 갱신. 다음: S3b(웹 기호 도구·폼).

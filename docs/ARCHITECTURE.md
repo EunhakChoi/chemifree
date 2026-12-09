@@ -58,7 +58,7 @@ Every entry adapter calls the same `Application`:
 
 - `Application::execute` (and `execute_with`, which adds a host stop signal) takes one
   operation request and returns one reply. Forty operation ids are registered; the ones with
-  no implementation (for example `layout.reaction`, `render.scene`,
+  no implementation (for example `layout.reaction`,
   `chem.name_to_structure`, `prediction.evaluate`, `script.evaluate`) answer `unsupported`.
 - HTTP exposes it as `POST /api/v1/operations`, next to the document REST routes.
 - The CLI exposes it as `chemifree operations`, one JSON request per line in and one reply

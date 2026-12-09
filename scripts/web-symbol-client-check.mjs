@@ -2,6 +2,7 @@
 // share, the chemifree-scene-8 render.scene reader, the drag preview, the selection and pivot counts of a symbol's
 // position, clipboard v9, the restart list and the hit geometry. Expected values are written out here, not computed by
 // the code under test. The functions checked here read no clock, random source or network.
+// The file also checks the P36 S3b tool and form writers: symbol creation, symbol edits, the angle parser and the reach pin.
 import assert from 'node:assert/strict'
 import { register } from 'node:module'
 import { test } from 'node:test'
@@ -14,7 +15,10 @@ const { sceneClipboardCopyMatches, sceneClipboardGraphicStyles, sceneClipboardPa
 const { layoutPartsOf, translatedSymbolLayout, wantsSceneLayout } = await import('../apps/web/src/editor/scene-layout.ts')
 const { marqueeSelection, selectionMove, selectionTransform } = await import('../apps/web/src/editor/selection-geometry.ts')
 const { RESTART_REFUSED_OPS } = await import('../apps/web/src/hooks/restart-refused-ops.ts')
-const { symbolFitCorners, symbolHitRadius } = await import('../apps/web/src/editor/symbol-geometry.ts')
+const { SYMBOL_REACH_PT, symbolFitCorners, symbolHitRadius } = await import('../apps/web/src/editor/symbol-geometry.ts')
+const { normalizeSymbolAngle, rotatedSymbolAngle, symbolAppearanceUnchanged, symbolEditCommands } = await import('../apps/web/src/editor/symbol-edit.ts')
+const { DEFAULT_SYMBOL_KIND, SYMBOL_KIND_CHOICES, symbolCreationCommands, symbolCreationCurrent } = await import('../apps/web/src/editor/symbol-creation.ts')
+const { parseRotationDegrees } = await import('../apps/web/src/editor/selection-rotation.ts')
 
 /** The seven glyphs of the model, written out here rather than read from the code under test. */
 const GLYPHS = ['plus', 'minus', 'circled_plus', 'circled_minus', 'radical', 'lone_pair', 'dagger']
@@ -308,4 +312,334 @@ for (const [unitsPerPixel, radius] of [[0, 6], [1, 11], [2, 16], [0.5, 8.5]]) {
 
 test('hit disc and fit reach: the fit corners lie 5.5 pt from the position on each axis', () => {
   assert.deepStrictEqual(symbolFitCorners({ x: 10, y: -4 }), [{ x: 4.5, y: -9.5 }, { x: 15.5, y: 1.5 }])
+})
+
+test('symbol kinds: the picker lists the seven kinds in contract order with their names and glyphs', () => {
+  assert.deepStrictEqual(SYMBOL_KIND_CHOICES, [
+    { value: 'plus', label: 'Plus', glyph: '+' },
+    { value: 'minus', label: 'Minus', glyph: '−' },
+    { value: 'circled_plus', label: 'Circled plus', glyph: '⊕' },
+    { value: 'circled_minus', label: 'Circled minus', glyph: '⊖' },
+    { value: 'radical', label: 'Radical', glyph: '•' },
+    { value: 'lone_pair', label: 'Lone pair', glyph: ':' },
+    { value: 'dagger', label: 'Dagger', glyph: '†' },
+  ])
+})
+
+test('symbol kinds: the picker values are the GLYPHS kinds in that order', () => {
+  assert.deepStrictEqual(SYMBOL_KIND_CHOICES.map((choice) => choice.value), GLYPHS)
+})
+
+test('symbol kinds: the Symbol tool starts with plus', () => {
+  assert.equal(DEFAULT_SYMBOL_KIND, 'plus')
+})
+
+/** A press-time creation of `symbol` in `document`, as the Symbol tool records it: the document, its revision and the service process. */
+function creationOf(document, symbol, position = { x: 12.5, y: -3 }) {
+  return { documentId: document.id, revision: document.revision, serviceGeneration: 1, symbol, position }
+}
+
+for (const kind of GLYPHS) {
+  test(`symbol creation: a press sends one page-root add_symbol for ${kind} at the pointer`, () => {
+    const document = drawingWithSymbol()
+    assert.deepStrictEqual(symbolCreationCommands(document, creationOf(document, kind)), [
+      { op: 'add_symbol', symbol: kind, position: { x: 12.5, y: -3 } },
+    ])
+  })
+}
+
+test('symbol creation: a press at the -100000 and 100000 pt bounds is accepted', () => {
+  const document = drawingWithSymbol()
+  assert.deepStrictEqual(symbolCreationCommands(document, creationOf(document, 'plus', { x: 100000, y: -100000 })), [
+    { op: 'add_symbol', symbol: 'plus', position: { x: 100000, y: -100000 } },
+  ])
+})
+
+/** Each row changes one part of a press-time creation, which must then send nothing. */
+const CREATION_REFUSALS = [
+  ['a press from another document', (creation) => { creation.documentId = 'other' }],
+  ['a press from an earlier revision', (creation) => { creation.revision -= 1 }],
+  ['a position x beyond the 100000 pt bound', (creation) => { creation.position = { x: 100000.01, y: 0 } }],
+  ['a position y that is not a number', (creation) => { creation.position = { x: 0, y: Number.NaN } }],
+  ['an unknown kind', (creation) => { creation.symbol = 'star' }],
+]
+
+for (const [name, change] of CREATION_REFUSALS) {
+  test(`symbol creation: refused for ${name}`, () => {
+    const document = drawingWithSymbol()
+    const creation = creationOf(document, 'plus')
+    change(creation)
+    assert.equal(symbolCreationCommands(document, creation), null)
+  })
+}
+
+/** The arguments of symbolCreationCurrent for a plus pressed in a fresh drawing; `change` edits them before the check. */
+function currentArgs(change = () => {}) {
+  const document = drawingWithSymbol()
+  const args = { document, kind: 'plus', serviceGeneration: 1, creation: creationOf(document, 'plus') }
+  change(args)
+  return args
+}
+
+test('symbol creation currency: an unchanged press is current', () => {
+  const args = currentArgs()
+  assert.equal(symbolCreationCurrent(args.document, args.kind, args.serviceGeneration, args.creation), true)
+})
+
+/** Each row changes the latest document or the arguments of the check, which must then find the press stale. */
+const CREATION_STALE = [
+  ['the kind changed', (args) => { args.kind = 'minus' }],
+  ['no kind is chosen', (args) => { args.kind = undefined }],
+  ['the service process restarted', (args) => { args.serviceGeneration = 2 }],
+  ['the revision moved on', (args) => { args.document.revision = 4 }],
+  ['the document changed', (args) => { args.document.id = 'other' }],
+]
+
+for (const [name, change] of CREATION_STALE) {
+  test(`symbol creation currency: a press is stale when ${name}`, () => {
+    const args = currentArgs(change)
+    assert.equal(symbolCreationCurrent(args.document, args.kind, args.serviceGeneration, args.creation), false)
+  })
+}
+
+/** Each row is a degree value and the angle the server stores for it: modulo 360, with -0 and a rounded 360 stored as 0. */
+const ANGLE_ROWS = [
+  [450, 90],
+  [-90, 270],
+  [360, 0],
+  [720, 0],
+  [0, 0],
+  [359.5, 359.5],
+  [-1e-20, 0],
+]
+
+for (const [degrees, angle] of ANGLE_ROWS) {
+  test(`symbol angles: ${degrees} degrees is stored as ${angle}`, () => {
+    assert.equal(normalizeSymbolAngle(degrees), angle)
+  })
+}
+
+test('symbol angles: negative zero is stored as positive zero', () => {
+  assert.equal(Object.is(normalizeSymbolAngle(-0), 0), true)
+})
+
+/** The symbol s8 of `document`. */
+function symbolIn(document) {
+  return document.scene.objects.find((object) => object.id === 's8')
+}
+
+/** The press-time edit of s8 in `document` to `angle` and `color`, as the form records it. */
+function editOf(document, angle, color) {
+  return { documentId: document.id, revision: document.revision, symbol: symbolIn(document), angle, color }
+}
+
+/** Each row stores `stored` as the colour, then sends `angle` and `color`: one update_symbol with both fields. */
+const EDIT_ROWS = [
+  ['a new angle with the theme colour', null, 90, null],
+  ['an angle of 450 is sent as typed', null, 450, null],
+  ['a new colour keeps the stored angle', null, 45, '#1A2B3C'],
+  ['a new angle keeps the stored colour', '#00FF00', 120, '#00FF00'],
+]
+
+for (const [name, stored, angle, color] of EDIT_ROWS) {
+  test(`symbol edits: ${name}`, () => {
+    const document = drawingWithSymbol((symbol) => { symbol.color = stored })
+    assert.deepStrictEqual(symbolEditCommands(document, editOf(document, angle, color)), [
+      { op: 'update_symbol', object: 's8', angle_deg: angle, color },
+    ])
+  })
+}
+
+/** Each row is a press that leaves the stored symbol (45 degrees, theme colour) as it is, so no command is sent. */
+const NO_OP_ROWS = [
+  ['the stored angle with the theme colour', 45, null],
+  ['an equivalent angle of 405', 405, null],
+  ['an equivalent angle of -315', -315, null],
+]
+
+for (const [name, angle, color] of NO_OP_ROWS) {
+  test(`symbol edits: a press of ${name} sends nothing`, () => {
+    const document = drawingWithSymbol()
+    assert.equal(symbolEditCommands(document, editOf(document, angle, color)), null)
+  })
+}
+
+test('symbol edits: the unchanged check compares the normalised angle', () => {
+  assert.equal(symbolAppearanceUnchanged(snapshotSymbol(), 405, null), true)
+})
+
+/** A press-time edit of s8 at 90 degrees with the theme colour, and the latest document; each is a fresh copy that a row may change. */
+function pressedAndLatest() {
+  const pressed = drawingWithSymbol()
+  return { edit: editOf(pressed, 90, null), latest: drawingWithSymbol() }
+}
+
+/** Each row changes the press-time edit or the latest document, and the edit must then send nothing. */
+const EDIT_REFUSALS = [
+  ['a press from an earlier revision', ({ edit }) => { edit.revision -= 1 }],
+  ['a press from another document', ({ edit }) => { edit.documentId = 'other' }],
+  ['a symbol deleted since the press', ({ latest }) => {
+    latest.scene.objects = latest.scene.objects.filter((object) => object.id !== 's8')
+    latest.scene.roots = latest.scene.roots.filter((id) => id !== 's8')
+  }],
+  ['a group under the symbol id', ({ latest }) => {
+    latest.scene.objects = latest.scene.objects.map((object) => (object.id === 's8' ? { kind: 'group', id: 's8', parent: null, children: [] } : object))
+  }],
+  ['a symbol changed since the press', ({ latest }) => { symbolIn(latest).angle_deg = 30 }],
+  ['an angle of NaN', ({ edit }) => { edit.angle = Number.NaN }],
+  ['an angle of Infinity', ({ edit }) => { edit.angle = Number.POSITIVE_INFINITY }],
+  ['a lowercase colour', ({ edit }) => { edit.color = '#1a2b3c' }],
+  ['a three-digit colour', ({ edit }) => { edit.color = '#ABC' }],
+]
+
+for (const [name, change] of EDIT_REFUSALS) {
+  test(`symbol edits: refused for ${name}`, () => {
+    const state = pressedAndLatest()
+    change(state)
+    assert.equal(symbolEditCommands(state.latest, state.edit), null)
+  })
+}
+
+test('symbol edits: Use default sends angle 0 with the theme colour', () => {
+  const document = drawingWithSymbol()
+  assert.deepStrictEqual(symbolEditCommands(document, editOf(document, 0, null)), [
+    { op: 'update_symbol', object: 's8', angle_deg: 0, color: null },
+  ])
+})
+
+test('symbol edits: Use default on a stored colour sends the theme colour', () => {
+  const document = drawingWithSymbol((symbol) => { symbol.color = '#00FF00' })
+  assert.deepStrictEqual(symbolEditCommands(document, editOf(document, 0, null)), [
+    { op: 'update_symbol', object: 's8', angle_deg: 0, color: null },
+  ])
+})
+
+test('symbol edits: Use default on a symbol already at the default sends nothing', () => {
+  const document = drawingWithSymbol((symbol) => { symbol.angle_deg = 0 })
+  assert.equal(symbolEditCommands(document, editOf(document, 0, null)), null)
+})
+
+/** Each row turns a symbol stored at `stored` degrees by `quarter` and names the stored angle that results. */
+const ROTATION_ROWS = [
+  ['a quarter turn from 45 degrees is 135', 45, 90, 135],
+  ['a quarter turn back from 45 degrees wraps to 315', 45, -90, 315],
+  ['a quarter turn from 300 degrees wraps to 30', 300, 90, 30],
+  ['a quarter turn back from 0 degrees wraps to 270', 0, -90, 270],
+]
+
+for (const [name, stored, quarter, angle] of ROTATION_ROWS) {
+  test(`symbol rotation: ${name}`, () => {
+    const symbol = snapshotSymbol((snapshot) => { snapshot.angle_deg = stored })
+    assert.equal(rotatedSymbolAngle(symbol, quarter), angle)
+  })
+}
+
+test('symbol rotation: a quarter turn sends the rotated angle with the stored colour', () => {
+  const document = drawingWithSymbol((symbol) => { symbol.color = '#00FF00' })
+  const symbol = symbolIn(document)
+  assert.deepStrictEqual(symbolEditCommands(document, editOf(document, rotatedSymbolAngle(symbol, 90), symbol.color)), [
+    { op: 'update_symbol', object: 's8', angle_deg: 135, color: '#00FF00' },
+  ])
+})
+
+for (const [text, degrees] of [['450', 450], ['-90', -90]]) {
+  test(`angle input: "${text}" is ${degrees} degrees`, () => {
+    assert.equal(parseRotationDegrees(text), degrees)
+  })
+}
+
+for (const text of ['', '   ', 'abc']) {
+  test(`angle input: ${JSON.stringify(text)} is invalid, never 0`, () => {
+    assert.equal(parseRotationDegrees(text), null)
+  })
+}
+
+/*
+ * The marks of each kind in local pt, written from CONTRACT.md "Scientific symbols (P36 S3a)", the Drawing paragraph (line 1317):
+ * centred on the position, +y down, then rotated clockwise by angle_deg. The shapes use the names render.scene gives them.
+ * This table is independent of symbol-geometry.ts, so the reach pin compares the code's constant with the contract.
+ */
+const GEOMETRY = {
+  plus: [
+    { shape: 'line', x1: -3, y1: 0, x2: 3, y2: 0, width: 1 },
+    { shape: 'line', x1: 0, y1: -3, x2: 0, y2: 3, width: 1 },
+  ],
+  minus: [{ shape: 'line', x1: -3, y1: 0, x2: 3, y2: 0, width: 1 }],
+  circled_plus: [
+    { shape: 'circle', cx: 0, cy: 0, r: 4.5, width: 0.8 },
+    { shape: 'line', x1: -2.5, y1: 0, x2: 2.5, y2: 0, width: 0.8 },
+    { shape: 'line', x1: 0, y1: -2.5, x2: 0, y2: 2.5, width: 0.8 },
+  ],
+  circled_minus: [
+    { shape: 'circle', cx: 0, cy: 0, r: 4.5, width: 0.8 },
+    { shape: 'line', x1: -2.5, y1: 0, x2: 2.5, y2: 0, width: 0.8 },
+  ],
+  radical: [{ shape: 'dot', cx: 0, cy: 0, r: 1.4 }],
+  lone_pair: [
+    { shape: 'dot', cx: -2.4, cy: 0, r: 1.4 },
+    { shape: 'dot', cx: 2.4, cy: 0, r: 1.4 },
+  ],
+  dagger: [
+    { shape: 'line', x1: 0, y1: -5, x2: 0, y2: 5, width: 1 },
+    { shape: 'line', x1: -2.5, y1: -2, x2: 2.5, y2: -2, width: 1 },
+  ],
+}
+
+/** The written distance of each kind's farthest ink from its position, in pt, worked out from the contract geometry above. */
+const WRITTEN_REACH = { plus: 3.5, minus: 3.5, circled_plus: 4.9, circled_minus: 4.9, radical: 1.4, lone_pair: 3.8, dagger: 5.5 }
+
+const REACH_ANGLES = [0, 30, 45, 90, 137.5, 180, 270, 333]
+
+/** The points a mark is built around, and how far its ink grows past each: half the width of a line, the radius and half the width of a circle, the radius of a dot. */
+function markSpan(mark) {
+  switch (mark.shape) {
+    case 'line':
+      return { centres: [{ x: mark.x1, y: mark.y1 }, { x: mark.x2, y: mark.y2 }], grow: mark.width / 2 }
+    case 'circle':
+      return { centres: [{ x: mark.cx, y: mark.cy }], grow: mark.r + mark.width / 2 }
+    case 'dot':
+      return { centres: [{ x: mark.cx, y: mark.cy }], grow: mark.r }
+    default:
+      throw new Error(`unknown mark shape ${mark.shape}`)
+  }
+}
+
+/** `point` turned clockwise by `degrees` in +y-down coordinates: x' = x cos a - y sin a, y' = x sin a + y cos a. */
+function turned(point, degrees) {
+  const radians = (degrees * Math.PI) / 180
+  return {
+    x: point.x * Math.cos(radians) - point.y * Math.sin(radians),
+    y: point.x * Math.sin(radians) + point.y * Math.cos(radians),
+  }
+}
+
+/** The farthest ink of `kind` from its position, and the farthest on the x and y axes, with the kind turned by `degrees`. */
+function kindExtents(kind, degrees) {
+  const inks = GEOMETRY[kind].flatMap((mark) => {
+    const { centres, grow } = markSpan(mark)
+    return centres.map((centre) => ({ centre: turned(centre, degrees), grow }))
+  })
+  return {
+    reach: Math.max(...inks.map(({ centre, grow }) => Math.hypot(centre.x, centre.y) + grow)),
+    x: Math.max(...inks.map(({ centre, grow }) => Math.abs(centre.x) + grow)),
+    y: Math.max(...inks.map(({ centre, grow }) => Math.abs(centre.y) + grow)),
+  }
+}
+
+for (const kind of GLYPHS) {
+  for (const degrees of REACH_ANGLES) {
+    test(`symbol reach pin: the ${kind} ink at ${degrees} degrees stays within SYMBOL_REACH_PT and reaches its written distance`, () => {
+      const extents = kindExtents(kind, degrees)
+      const [, high] = symbolFitCorners({ x: 0, y: 0 })
+      assert.ok(extents.reach <= SYMBOL_REACH_PT + 1e-9, `reach ${extents.reach} pt exceeds SYMBOL_REACH_PT`)
+      assert.ok(Math.abs(extents.reach - WRITTEN_REACH[kind]) <= 1e-9, `reach ${extents.reach} pt, written ${WRITTEN_REACH[kind]} pt`)
+      assert.ok(extents.x <= high.x + 1e-9, `x extent ${extents.x} pt exceeds the fit square`)
+      assert.ok(extents.y <= high.y + 1e-9, `y extent ${extents.y} pt exceeds the fit square`)
+    })
+  }
+}
+
+test('symbol reach pin: the dagger at 0 degrees reaches exactly SYMBOL_REACH_PT, which is 5.5 pt', () => {
+  assert.equal(SYMBOL_REACH_PT, 5.5)
+  assert.equal(kindExtents('dagger', 0).reach, SYMBOL_REACH_PT)
 })

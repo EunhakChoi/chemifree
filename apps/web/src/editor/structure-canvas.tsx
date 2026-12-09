@@ -10,10 +10,11 @@ import { SceneSymbol } from '@/editor/scene-symbol'
 import { symbolFitCorners } from '@/editor/symbol-geometry'
 import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
+import { symbolCreationCurrent, type SymbolCreation } from '@/editor/symbol-creation'
 import { translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
 import { compactDisplaysIn, abbreviationTargets, compactView, ethylLabel } from '@/editor/abbreviation'
 import type { SceneGraphicShape, RingPattern, RingSize } from '@/lib/document-contract'
-import type { GraphicStyle } from '@/lib/document-contract/model'
+import type { GraphicStyle, SymbolKind } from '@/lib/document-contract/model'
 import { Fragment, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 
 import { SceneCaption } from '@/editor/scene-caption'
@@ -69,7 +70,7 @@ export type { DrawnOrder } from '@/editor/bond-gestures'
 /** What the bond tool draws: a kind of bond, or a stereo mark on a single bond. */
 export type DrawnKind = DrawnOrder | 'wedge' | 'hash' | 'wavy'
 
-export type Tool = 'select' | 'atom' | 'bond' | 'erase' | 'pan' | 'ring' | 'graphic'
+export type Tool = 'select' | 'atom' | 'bond' | 'erase' | 'pan' | 'ring' | 'graphic' | 'symbol'
 
 /** Below this pointer travel in CSS pixels a press is a click, not a drag. */
 const DRAG_THRESHOLD = 3
@@ -80,6 +81,7 @@ const DRAG_THRESHOLD = 3
  */
 type Drag =
   | { kind: 'graphic-create'; start: Position; creation: GraphicCreation }
+  | { kind: 'symbol-create'; start: Position; creation: SymbolCreation }
   | { kind: 'spline-point'; start: Position; creation: SplineCreation }
   | { kind: 'polygon-vertex'; start: Position; creation: PolygonCreation }
   | ({ kind: 'endpoint' } & GraphicEndpointGesture)
@@ -175,6 +177,10 @@ interface StructureCanvasProps {
   onGraphicCreate?: (creation: GraphicCreation) => void
   onSplineCreate?: (creation: SplineCreation) => void
   onPolygonCreate?: (creation: PolygonCreation) => void
+  /** The kind the Symbol tool places (P36 S3b). */
+  symbolKind?: SymbolKind
+  /** A press-time symbol placement; the parent sends it only to the press-time revision and service. */
+  onSymbolCreate?: (creation: SymbolCreation) => void
   onCommands: (commands: Command[], selectionBefore?: ReadonlySet<string>) => void
   /** A stereo-mark gesture, built from the document on screen; the parent sends it to the latest. */
   onMark: (intent: MarkIntent) => void
@@ -228,6 +234,8 @@ export function StructureCanvas({
   onGraphicCreate,
   onSplineCreate,
   onPolygonCreate,
+  symbolKind,
+  onSymbolCreate,
   onMark,
   rings = [],
   cipLabels = [],
@@ -521,8 +529,9 @@ export function StructureCanvas({
     if (gesture?.kind === 'spline-point' && (tool !== 'graphic' || !splineDraftCurrent(document, graphicShape, serviceGeneration, gesture.creation))) cancelPointer()
     if (gesture?.kind === 'polygon-vertex' && (tool !== 'graphic' || !polygonDraftCurrent(document, graphicShape, serviceGeneration, gesture.creation))) cancelPointer()
     if (gesture?.kind === 'graphic-create' && (tool !== 'graphic' || !graphicCreationCurrent(document, graphicShape, serviceGeneration, gesture.creation))) cancelPointer()
+    if (gesture?.kind === 'symbol-create' && (tool !== 'symbol' || !symbolCreationCurrent(document, symbolKind, serviceGeneration, gesture.creation))) cancelPointer()
   })
-  useEffect(() => { cancelExpiredGraphic() }, [document, selection, tool, graphicShape, serviceGeneration])
+  useEffect(() => { cancelExpiredGraphic() }, [document, selection, tool, graphicShape, symbolKind, serviceGeneration])
 
   const cancelFromWindow = useEffectEvent(() => { cancelPointer(); setPolygonDraft(null); setSplineDraft(null) })
 
@@ -666,6 +675,12 @@ export function StructureCanvas({
       }
       return
     }
+    if (tool === 'symbol') {
+      if (symbolKind && onSymbolCreate && graphicPointValid(point)) {
+        setDrag({ kind: 'symbol-create', start: point, creation: { documentId: document.id, revision: document.revision, serviceGeneration, symbol: symbolKind, position: { ...point } } })
+      }
+      return
+    }
     const { hit, instance } = locate(point)
     if (tool === 'ring' && ringMode === 'attach') {
       const atom = hit?.kind === 'atom' ? drawingOf(instance).atoms.get(hit.id) : undefined
@@ -777,6 +792,10 @@ export function StructureCanvas({
       }
       return
     }
+    if (gesture.kind === 'symbol-create') {
+      if (!dragged && tool === 'symbol' && symbolCreationCurrent(document, symbolKind, serviceGeneration, gesture.creation)) onSymbolCreate?.(gesture.creation)
+      return
+    }
     if (gesture.kind === 'endpoint') {
       const points = graphicEndpointPoints(gesture, point)
       if (!dragged || tool !== 'select' || !graphicEndpointCurrent(document, selection, gesture) || !points || !onGraphicPoints) return
@@ -830,6 +849,7 @@ export function StructureCanvas({
       case 'spline-point':
       case 'polygon-vertex':
       case 'graphic-create':
+      case 'symbol-create':
       case 'endpoint':
         return []
       case 'move': {
