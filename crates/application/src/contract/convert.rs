@@ -5,7 +5,9 @@ use chemifree_domain::document::{
     Vector,
 };
 use chemifree_domain::image::{Image, ImageSize, PngCache, PngDecoder};
-use chemifree_domain::scene::{CaptionScript, DeleteMode, Graphic, GraphicShape, SceneError};
+use chemifree_domain::scene::{
+    CaptionScript, DeleteMode, Graphic, GraphicShape, SceneError, Symbol,
+};
 use chemifree_domain::states::{Radical, StateError};
 use chemifree_domain::stereo::StereoMark;
 
@@ -417,6 +419,32 @@ fn to_command(
         CommandDto::SetGraphicStyle { object, style } => Command::SetGraphicStyle {
             object: instance_id(object)?,
             style: style.clone().map(Into::into),
+        },
+        CommandDto::AddSymbol {
+            symbol,
+            position,
+            angle_deg,
+            color,
+            parent,
+            index,
+        } => Command::AddSymbol {
+            symbol: Symbol {
+                symbol: (*symbol).into(),
+                position: point(*position)?,
+                angle_deg: *angle_deg,
+                color: color.clone(),
+            },
+            parent: parent.as_deref().map(instance_id).transpose()?,
+            index: *index,
+        },
+        CommandDto::UpdateSymbol {
+            object,
+            angle_deg,
+            color,
+        } => Command::UpdateSymbol {
+            object: instance_id(object)?,
+            angle_deg: *angle_deg,
+            color: color.clone(),
         },
         CommandDto::AddSpline {
             points,

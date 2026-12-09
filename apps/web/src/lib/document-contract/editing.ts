@@ -1,7 +1,7 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
   ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, GraphicStyle, Hydrogens,
-  Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit,
+  Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
 import { ApiError, type DocumentResponse } from '@/lib/document-contract/responses'
@@ -207,6 +207,10 @@ export type Command =
   | { op: 'set_graphic_line_width'; object: string; line_width_pt: number | null }
   | { op: 'set_graphic_arrow'; object: string; arrow: ArrowStyle | null }
   | { op: 'set_graphic_style'; object: string; style: GraphicStyle | null }
+  /** A free-floating scientific symbol; angle_deg defaults to 0 and color to null (the theme foreground). */
+  | { op: 'add_symbol'; symbol: SymbolKind; position: Position; angle_deg?: number; color?: string | null; parent?: string; index?: number }
+  /** Replaces the angle and colour together; the glyph and position are kept. */
+  | { op: 'update_symbol'; object: string; angle_deg: number; color: string | null }
   | { op: 'group'; objects: string[] }
   | { op: 'ungroup'; group: string }
   | { op: 'reorder'; object: string; index: number }

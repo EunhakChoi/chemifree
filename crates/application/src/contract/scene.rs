@@ -4,7 +4,7 @@ use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
     CaptionWeight, DistributionAxis, GraphicDash, GraphicStyle, ObjectArrangement,
-    SelectionTransform,
+    SelectionTransform, SymbolKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -159,6 +159,64 @@ impl From<GraphicStyleDto> for GraphicStyle {
                 GraphicDashDto::Dotted => GraphicDash::Dotted,
             },
             fill: style.fill,
+        }
+    }
+}
+
+/// A scientific symbol's glyph (P36 S3a). Appearance only: no charge, radical, electron or
+/// reaction meaning.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum SymbolKindDto {
+    Plus,
+    Minus,
+    CircledPlus,
+    CircledMinus,
+    Radical,
+    LonePair,
+    Dagger,
+}
+
+impl SymbolKindDto {
+    /// The wire name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Plus => "plus",
+            Self::Minus => "minus",
+            Self::CircledPlus => "circled_plus",
+            Self::CircledMinus => "circled_minus",
+            Self::Radical => "radical",
+            Self::LonePair => "lone_pair",
+            Self::Dagger => "dagger",
+        }
+    }
+}
+
+impl From<SymbolKind> for SymbolKindDto {
+    fn from(kind: SymbolKind) -> Self {
+        match kind {
+            SymbolKind::Plus => SymbolKindDto::Plus,
+            SymbolKind::Minus => SymbolKindDto::Minus,
+            SymbolKind::CircledPlus => SymbolKindDto::CircledPlus,
+            SymbolKind::CircledMinus => SymbolKindDto::CircledMinus,
+            SymbolKind::Radical => SymbolKindDto::Radical,
+            SymbolKind::LonePair => SymbolKindDto::LonePair,
+            SymbolKind::Dagger => SymbolKindDto::Dagger,
+        }
+    }
+}
+
+impl From<SymbolKindDto> for SymbolKind {
+    fn from(kind: SymbolKindDto) -> Self {
+        match kind {
+            SymbolKindDto::Plus => SymbolKind::Plus,
+            SymbolKindDto::Minus => SymbolKind::Minus,
+            SymbolKindDto::CircledPlus => SymbolKind::CircledPlus,
+            SymbolKindDto::CircledMinus => SymbolKind::CircledMinus,
+            SymbolKindDto::Radical => SymbolKind::Radical,
+            SymbolKindDto::LonePair => SymbolKind::LonePair,
+            SymbolKindDto::Dagger => SymbolKind::Dagger,
         }
     }
 }

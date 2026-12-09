@@ -2,7 +2,7 @@
 //! objects and both sides of each undo and redo entry, holds the `style` key as `null` or as an
 //! object with exactly `color`, `dash` and `fill`. Versions 1 to 33 forbid the key, even as `null`
 //! and even in history. A version 33 file loads with no styles, and its original bytes are
-//! archived before the first version 34 write. Version 35 is refused untouched, and so is every
+//! archived before the first version 35 write. Version 36 is refused untouched, and so is every
 //! stored style that the file format or the domain refuses. The persistence reservation of a
 //! non-null style covers its longest encoding, and a worst-case file fits its reservation.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
@@ -45,7 +45,7 @@ const NULL_STYLE_KEY: &str = ",\"style\":null";
 /// The longest style key: both colours, and `dashed`, which is as long as `dotted`.
 const LONGEST_STYLE_KEY: &str =
     ",\"style\":{\"color\":\"#ABCDEF\",\"dash\":\"dashed\",\"fill\":\"#ABCDEF\"}";
-/// The refusal of a graphic state without the `style` key in version 34.
+/// The refusal of a graphic state without the `style` key in version 35.
 const MISSING_STYLE: &str = "Graphic style is required";
 /// The refusal of the key in versions 1 to 33.
 const FORBIDDEN_STYLE: &str = "forbidden in v1–33";
@@ -88,7 +88,7 @@ const PLACES: [Place; 5] = [
     Place::RedoAfter,
 ];
 
-/// A stored style that version 34 refuses, written onto the current graphic of `shape`.
+/// A stored style that version 35 refuses, written onto the current graphic of `shape`.
 struct InvalidStyle {
     name: &'static str,
     shape: &'static str,
@@ -342,7 +342,7 @@ fn stored_redone_rectangle() -> Value {
     json!({"color": "#00FF00", "dash": "solid", "fill": "#FF0000"})
 }
 
-/// The stored style that version 34 refuses on the current graphic of each shape, each refused on
+/// The stored style that version 35 refuses on the current graphic of each shape, each refused on
 /// its own: a colour that is not canonical, a fill on a line, an all-default style, and the two
 /// unknown names that the codec refuses.
 fn invalid_styles() -> Vec<InvalidStyle> {
@@ -494,9 +494,32 @@ fn strip_arrow(value: &mut Value) {
     });
 }
 
-/// Rewrites a version 34 file as `version`, which forbids the style key, and which forbids the
+/// Panics when a file of version 1 to 34 holds a symbol, because the downgrade helpers cannot
+/// strip one.
+fn assert_no_symbols(value: &Value) {
+    match value {
+        Value::Object(map) => {
+            assert!(
+                map.get("kind").and_then(Value::as_str) != Some("symbol"),
+                "a v1–34 file cannot hold a symbol; this helper does not strip one"
+            );
+            for child in map.values() {
+                assert_no_symbols(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                assert_no_symbols(child);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Rewrites a version 35 file as `version`, which forbids the style key, and which forbids the
 /// arrow key too below version 33.
 fn downgraded(mut value: Value, version: u64) -> Value {
+    assert_no_symbols(&value);
     strip_style(&mut value);
     if version < 33 {
         strip_arrow(&mut value);
@@ -520,12 +543,12 @@ fn style_is_stored_form(style: &Value) -> bool {
     }
 }
 
-/// Every graphic state of a stored version 34 file holds the `style` key in the stored form. The
+/// Every graphic state of a stored version 35 file holds the `style` key in the stored form. The
 /// file must hold `expected` graphic states, current and history.
 fn assert_style_keys(label: &str, value: &Value, expected: usize) -> TestResult {
     assert_eq!(
-        value["format_version"], 34,
-        "{label}: the file must be version 34"
+        value["format_version"], 35,
+        "{label}: the file must be version 35"
     );
     let pointers = graphic_pointers(value);
     assert_eq!(
@@ -713,7 +736,7 @@ fn saved_bytes(document: &Document) -> Result<Vec<u8>, Box<dyn Error>> {
 }
 
 #[test]
-fn v34_writes_the_style_key_on_every_graphic_state() -> TestResult {
+fn v35_writes_the_style_key_on_every_graphic_state() -> TestResult {
     let store = Store::new()?;
     let document = styles_document()?;
     store.save_with_draft(&document)?;
@@ -768,7 +791,7 @@ fn v34_writes_the_style_key_on_every_graphic_state() -> TestResult {
 }
 
 #[test]
-fn v34_refuses_a_missing_style_key_untouched() -> TestResult {
+fn v35_refuses_a_missing_style_key_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&styles_document()?)?;
     for kind in KINDS {
@@ -793,7 +816,7 @@ fn v34_refuses_a_missing_style_key_untouched() -> TestResult {
 }
 
 #[test]
-fn v34_refuses_invalid_stored_styles_untouched() -> TestResult {
+fn v35_refuses_invalid_stored_styles_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&styles_document()?)?;
     for kind in KINDS {
@@ -876,7 +899,7 @@ fn v33_reads_with_null_styles_and_is_archived() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 33);
     assert!(
         archived.is_file(),
-        "the version 33 bytes must be archived before the first version 34 write, at {}",
+        "the version 33 bytes must be archived before the first version 35 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -913,17 +936,17 @@ fn v33_reads_with_null_styles_and_is_archived() -> TestResult {
 }
 
 #[test]
-fn version_35_is_refused_untouched() -> TestResult {
+fn version_36_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&styles_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(35);
+        value["format_version"] = json!(36);
         store.assert_refused(
-            &format!("{kind:?} as version 35"),
+            &format!("{kind:?} as version 36"),
             kind,
             &value,
-            "version 35",
+            "version 36",
         )?;
     }
     Ok(())

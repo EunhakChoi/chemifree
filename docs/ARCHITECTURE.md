@@ -116,7 +116,7 @@ only, no new port).
   The single graph and single page are constants, not assumptions spread through the code.
 - **Decision:** multi-page documents (P40) and reaction roles (P49) each start with a
   model-widening PR that includes the file-format migration, before any feature work.
-- The native file format is version 34 (graphic style, P36 S2a; arrow appearance since v33, page setup since v32, image orientation since v31). Older versions, including their undo history, are
+- The native file format is version 35 (symbol objects, P36 S3a; graphic style since v34, arrow appearance since v33, page setup since v32, image orientation since v31). Older versions, including their undo history, are
   migrated in memory when read.
 - Page geometry has one home: `crates/application/src/svg/pages.rs` computes the S2 units, their laid-out ink and the
   cell membership that `render.scene`, the page operations and the PDF pages use, and `svg/region.rs` (P40 S5) reuses
@@ -158,7 +158,7 @@ an advance table where the browser measures it.
    endpoint-drag preview of a selected line, arrow, rectangle or ellipse. The web still runs no
    Rust: it receives data.
 2. New object kinds are laid out only in Rust. Graphic arrow heads and variants (P36 S1a,
-   `chemifree-svg-7` / `chemifree-scene-6`, and graphic styles, P36 S2a, `chemifree-svg-8` / `chemifree-scene-7`) are laid out in `svg/scene.rs`, with the style's paint and dash written by `svg/writer.rs`; the web's local
+   `chemifree-svg-7` / `chemifree-scene-6`, graphic styles, P36 S2a, `chemifree-svg-8` / `chemifree-scene-7`, and symbols, P36 S3a, `chemifree-svg-9` / `chemifree-scene-8`, whose marks come from `svg/symbol.rs`) are laid out in `svg/scene.rs`, with the style's paint and dash written by `svg/writer.rs`; the web's local
    `graphic-marks.ts` repeats that geometry only for previews and drags, and a client check
    ties the two. The arrow form (P36 S1b, `graphic-arrow-form.tsx`) only builds
    `set_graphic_arrow` commands through `editor/graphic-arrow.ts`; it draws nothing itself. The style

@@ -29,8 +29,8 @@ const BLESS: &str = "CHEMIFREE_BLESS_SVG";
 /// The slack allowed when a computed coordinate is compared with a drawn one.
 const EPSILON: f64 = 1e-9;
 /// The model of the drawing's markup, and the model of the layout that `render.scene` returns.
-const SVG_MODEL_ID: &str = "chemifree-svg-8";
-const SCENE_MODEL_ID: &str = "chemifree-scene-7";
+const SVG_MODEL_ID: &str = "chemifree-svg-9";
+const SCENE_MODEL_ID: &str = "chemifree-scene-8";
 /// The identity orientation: the stored PNG is drawn as it is stored.
 const IDENTITY: ImageOrientationView = ImageOrientationView {
     quarter_turns: 0,

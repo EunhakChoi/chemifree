@@ -12,7 +12,7 @@ use crate::scene::{
     ArrangementPlan, ArrangementUnit, Bounds, Graphic, GraphicShape, MAX_REFERENCES,
     ObjectArrangement, ObjectKind, ReferenceTarget, SceneObject, SceneReference, Selection,
     SelectionScope, SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage,
-    TransformedPosition,
+    TransformedPosition, TransformedSymbol,
 };
 
 impl Content {
@@ -155,7 +155,10 @@ impl Content {
                 SceneObject::Graphic(_) => {
                     scope.graphics.insert(*object);
                 }
-                SceneObject::Caption(_) | SceneObject::Image(_) | SceneObject::Group { .. } => {}
+                SceneObject::Caption(_)
+                | SceneObject::Image(_)
+                | SceneObject::Symbol(_)
+                | SceneObject::Group { .. } => {}
             }
         }
         let mut atoms = selection.atoms.clone();
@@ -211,6 +214,12 @@ impl Content {
                     points.extend([image.origin, image.end()?]);
                 }
             }
+            // A symbol contributes its position only; its drawn extent is not measured.
+            for id in &scope.objects {
+                if let SceneObject::Symbol(symbol) = self.scene.get(*id)? {
+                    points.push(symbol.position);
+                }
+            }
             let bounds =
                 Bounds::from_points(points).ok_or(EditError::ArrangementEmptyGeometry(object))?;
             units.push(ArrangementUnit {
@@ -237,6 +246,11 @@ impl Content {
                 if let SceneObject::Image(image) = self.scene.get(*id)? {
                     unit.translated(image.origin)?;
                     unit.translated(image.end()?)?;
+                }
+            }
+            for id in &unit.scope.objects {
+                if let SceneObject::Symbol(symbol) = self.scene.get(*id)? {
+                    unit.translated(symbol.position)?;
                 }
             }
             for graphic in &unit.scope.graphics {
@@ -346,6 +360,18 @@ impl Content {
                 });
             }
         }
+        // Symbols follow every transform: no quarter-turn rule applies to them.
+        let mut symbols = Vec::new();
+        for object in &scope.objects {
+            if let SceneObject::Symbol(before) = self.scene.get(*object)? {
+                let after = before.transformed(transform, prepared, pivot)?;
+                symbols.push(TransformedSymbol {
+                    object: *object,
+                    before: before.clone(),
+                    after,
+                });
+            }
+        }
         let drawing_stereo_may_change = positions
             .iter()
             .any(|position| position.before != position.after);
@@ -354,6 +380,7 @@ impl Content {
             positions,
             graphics,
             images,
+            symbols,
             drawing_stereo_may_change,
         })
     }

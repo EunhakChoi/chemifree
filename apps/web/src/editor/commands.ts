@@ -58,12 +58,14 @@ function referencedIds(command: Command): string[] {
     case 'update_graphic_points':
     case 'update_image_geometry':
     case 'update_caption':
+    case 'update_symbol':
       return [command.object]
     case 'add_image':
     case 'add_caption':
     case 'add_spline':
     case 'add_polygon':
     case 'add_graphic':
+    case 'add_symbol':
       return command.parent === undefined ? [] : [command.parent]
     case 'group':
     case 'delete_objects':

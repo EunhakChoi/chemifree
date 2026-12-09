@@ -287,6 +287,17 @@ impl DocumentResponse {
                                         })
                                         .collect(),
                                 },
+                                SceneObject::Symbol(symbol) => SceneObjectView::Symbol {
+                                    id,
+                                    parent,
+                                    symbol: symbol.symbol.into(),
+                                    position: PositionView {
+                                        x: symbol.position.x(),
+                                        y: symbol.position.y(),
+                                    },
+                                    angle_deg: symbol.angle_deg,
+                                    color: symbol.color.clone(),
+                                },
                             }
                         })
                         .collect(),

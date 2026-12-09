@@ -58,6 +58,21 @@ pub struct TransformedImageView {
     pub after: ImageBoxView,
 }
 
+/// A symbol's centre and clockwise angle.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct SymbolPlacementView {
+    pub position: PositionView,
+    pub angle_deg: f64,
+}
+
+/// An exact symbol target: its centre and angle before and after (P36 S3a).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct TransformedSymbolView {
+    pub object: String,
+    pub before: SymbolPlacementView,
+    pub after: SymbolPlacementView,
+}
+
 /// A checked geometry transform and the immutable source snapshot. The advisory is not
 /// a stereo assessment or transaction loss; it says only that graph positions actually change.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -69,6 +84,7 @@ pub struct TransformPlanResult {
     pub positions: Vec<TransformedPositionView>,
     pub graphics: Vec<TransformedGraphicView>,
     pub images: Vec<TransformedImageView>,
+    pub symbols: Vec<TransformedSymbolView>,
     pub drawing_stereo_may_change: bool,
 }
 
@@ -132,6 +148,10 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             },
             orientation: image.orientation.into(),
         };
+        let placement = |symbol: &chemifree_domain::scene::Symbol| SymbolPlacementView {
+            position: position(symbol.position),
+            angle_deg: symbol.angle_deg,
+        };
         let revision = snapshot.document.revision;
         let result = TransformPlanResult {
             snapshot: snapshot.into(),
@@ -172,6 +192,15 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                     object: target.object.to_string(),
                     before: image_box(&target.before),
                     after: image_box(&target.after),
+                })
+                .collect(),
+            symbols: plan
+                .symbols
+                .into_iter()
+                .map(|target| TransformedSymbolView {
+                    object: target.object.to_string(),
+                    before: placement(&target.before),
+                    after: placement(&target.after),
                 })
                 .collect(),
             drawing_stereo_may_change: plan.drawing_stereo_may_change,

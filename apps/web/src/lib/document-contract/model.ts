@@ -117,6 +117,14 @@ export type GraphicDash = 'solid' | 'dashed' | 'dotted'
 /** A graphic's whole style: null colour follows the theme foreground; fill only on a rectangle, ellipse or polygon. */
 export interface GraphicStyle { color: string | null; dash: GraphicDash; fill: string | null }
 export const GRAPHIC_DASHES: readonly GraphicDash[] = ['solid', 'dashed', 'dotted']
+/** A scientific symbol's glyph (CONTRACT.md add_symbol). Appearance only; no chemical meaning. */
+export type SymbolKind = 'plus' | 'minus' | 'circled_plus' | 'circled_minus' | 'radical' | 'lone_pair' | 'dagger'
+export const SYMBOL_KINDS: readonly SymbolKind[] = ['plus', 'minus', 'circled_plus', 'circled_minus', 'radical', 'lone_pair', 'dagger']
+
+/** Whether `value` names a symbol kind. */
+export function isSymbolKind(value: unknown): value is SymbolKind {
+  return SYMBOL_KINDS.some((kind) => kind === value)
+}
 
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
@@ -126,6 +134,7 @@ export type SceneObject =
   | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null; style?: GraphicStyle | null }
+  | { kind: 'symbol'; id: string; parent: string | null; symbol: SymbolKind; position: Position; angle_deg: number; color: string | null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

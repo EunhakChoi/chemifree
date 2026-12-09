@@ -5,7 +5,7 @@ import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
   type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
-  isImageOrientation, isSceneGraphicShape,
+  isImageOrientation, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
   distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
@@ -244,6 +244,27 @@ function isGraphicStyleField(value: unknown, shape: unknown): boolean {
   return value === undefined || value === null || isGraphicStyleFor(value, shape)
 }
 
+/** The largest magnitude of a scene coordinate, in page points. */
+const SCENE_COORDINATE_LIMIT = 100_000
+
+/** A finite x and y, each within +-100000 pt. */
+function isScenePosition(value: Record<string, unknown>): value is { x: number; y: number } {
+  return isFiniteNumber(value.x) && isFiniteNumber(value.y) &&
+    Math.abs(value.x) <= SCENE_COORDINATE_LIMIT && Math.abs(value.y) <= SCENE_COORDINATE_LIMIT
+}
+
+/**
+ * The fields of a symbol object (CONTRACT.md add_symbol), shared by the snapshot reader and the scene clipboard: a known glyph,
+ * a finite position within +-100000 pt, a finite angle in [0, 360) that is not -0, and a colour that is null (the theme
+ * foreground) or canonical `#RRGGBB`. A missing colour is refused. Extra keys are not checked here.
+ */
+export function isSymbolFields(value: Record<string, unknown>): boolean {
+  return isSymbolKind(value.symbol) &&
+    isRecord(value.position) && isScenePosition(value.position) &&
+    isFiniteNumber(value.angle_deg) && value.angle_deg >= 0 && value.angle_deg < 360 && !Object.is(value.angle_deg, -0) &&
+    (value.color === null || isCaptionColor(value.color))
+}
+
 function isSceneObject(value: unknown): value is SceneObject {
   if (!isRecord(value) || typeof value.id !== 'string' || (value.parent !== null && typeof value.parent !== 'string')) return false
   switch (value.kind) {
@@ -254,10 +275,9 @@ function isSceneObject(value: unknown): value is SceneObject {
     case 'image': {
       const metadata = value.mime_type === 'image/png' ? embeddedPngMetadata(value.data_base64) : null
       return metadata !== null && isImageOrientation(value.orientation) && value.pixel_width === metadata.pixelWidth && value.pixel_height === metadata.pixelHeight &&
-        isRecord(value.origin) && isFiniteNumber(value.origin.x) && isFiniteNumber(value.origin.y) &&
+        isRecord(value.origin) && isScenePosition(value.origin) &&
         isRecord(value.size_pt) && isFiniteNumber(value.size_pt.x) && isFiniteNumber(value.size_pt.y) && value.size_pt.x > 0 && value.size_pt.y > 0 &&
-        Math.abs(value.origin.x) <= 100_000 && Math.abs(value.origin.y) <= 100_000 &&
-        Math.abs(value.origin.x + value.size_pt.x) <= 100_000 && Math.abs(value.origin.y + value.size_pt.y) <= 100_000
+        Math.abs(value.origin.x + value.size_pt.x) <= SCENE_COORDINATE_LIMIT && Math.abs(value.origin.y + value.size_pt.y) <= SCENE_COORDINATE_LIMIT
     }
     case 'caption':
       return (value.alignment === 'left' || value.alignment === 'center' || value.alignment === 'right') && isRecord(value.anchor) && isFiniteNumber(value.anchor.x) && isFiniteNumber(value.anchor.y) && validCaptionRuns(value.runs)
@@ -268,8 +288,10 @@ function isSceneObject(value: unknown): value is SceneObject {
         isGraphicArrow(value.arrow, value.shape) &&
         isGraphicStyleField(value.style, value.shape) &&
         Array.isArray(value.points) && graphicPointCountValid(value.shape, value.points.length) &&
-        value.points.every((point) => isRecord(point) && isFiniteNumber(point.x) && isFiniteNumber(point.y) && ((value.shape !== 'polygon' && value.shape !== 'spline') || (Math.abs(point.x) <= 100_000 && Math.abs(point.y) <= 100_000)))
+        value.points.every((point) => isRecord(point) && isFiniteNumber(point.x) && isFiniteNumber(point.y) && ((value.shape !== 'polygon' && value.shape !== 'spline') || isScenePosition(point)))
       )
+    case 'symbol':
+      return isSymbolFields(value)
     default:
       return false
   }

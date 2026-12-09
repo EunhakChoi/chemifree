@@ -14,7 +14,7 @@ use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
     Graphic, GraphicDash, GraphicShape, GraphicStyle, ReferenceTarget, SceneObject, SceneReference,
-    Selection,
+    Selection, Symbol, SymbolKind,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
@@ -23,7 +23,7 @@ use super::scene::{
     SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredCaptionAlignment,
     StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight, StoredDash,
     StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation, StoredReference,
-    StoredReferenceTarget, StoredSelection, StoredShape, StoredStyle,
+    StoredReferenceTarget, StoredSelection, StoredShape, StoredStyle, StoredSymbolKind,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -148,6 +148,12 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
                 GraphicShape::Spline => StoredShape::Spline,
             },
             points: graphic.points.iter().map(stored_point).collect(),
+        },
+        SceneObject::Symbol(symbol) => SceneState::Symbol {
+            symbol: stored_symbol_kind(symbol.symbol),
+            position: stored_point(&symbol.position),
+            angle_deg: symbol.angle_deg,
+            color: symbol.color.clone(),
         },
     }
 }
@@ -286,6 +292,17 @@ pub(super) fn read_scene_state(
                 .map(|p| point(p.x, p.y))
                 .collect::<Result<_, _>>()?,
         }),
+        SceneState::Symbol {
+            symbol,
+            position,
+            angle_deg,
+            color,
+        } => SceneObject::Symbol(Symbol {
+            symbol: read_symbol_kind(symbol),
+            position: point(position.x, position.y)?,
+            angle_deg,
+            color,
+        }),
     })
 }
 
@@ -357,6 +374,31 @@ fn read_style(style: StoredStyle) -> GraphicStyle {
             StoredDash::Dotted => GraphicDash::Dotted,
         },
         fill: style.fill,
+    }
+}
+
+/// The glyph is stored under the `symbol` key; the object's own `kind` tag is `symbol`.
+fn stored_symbol_kind(kind: SymbolKind) -> StoredSymbolKind {
+    match kind {
+        SymbolKind::Plus => StoredSymbolKind::Plus,
+        SymbolKind::Minus => StoredSymbolKind::Minus,
+        SymbolKind::CircledPlus => StoredSymbolKind::CircledPlus,
+        SymbolKind::CircledMinus => StoredSymbolKind::CircledMinus,
+        SymbolKind::Radical => StoredSymbolKind::Radical,
+        SymbolKind::LonePair => StoredSymbolKind::LonePair,
+        SymbolKind::Dagger => StoredSymbolKind::Dagger,
+    }
+}
+
+fn read_symbol_kind(kind: StoredSymbolKind) -> SymbolKind {
+    match kind {
+        StoredSymbolKind::Plus => SymbolKind::Plus,
+        StoredSymbolKind::Minus => SymbolKind::Minus,
+        StoredSymbolKind::CircledPlus => SymbolKind::CircledPlus,
+        StoredSymbolKind::CircledMinus => SymbolKind::CircledMinus,
+        StoredSymbolKind::Radical => SymbolKind::Radical,
+        StoredSymbolKind::LonePair => SymbolKind::LonePair,
+        StoredSymbolKind::Dagger => SymbolKind::Dagger,
     }
 }
 

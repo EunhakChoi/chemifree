@@ -98,6 +98,7 @@ fn paint_entry(object: &ObjectLayout) -> String {
         ObjectLayout::Graphic { id, .. } => format!("graphic {id}"),
         ObjectLayout::Image { id, .. } => format!("image {id}"),
         ObjectLayout::Caption(caption) => format!("caption {}", caption.id),
+        ObjectLayout::Symbol { id, .. } => format!("symbol {id}"),
     }
 }
 

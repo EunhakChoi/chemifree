@@ -45,7 +45,7 @@ pub use scene::{
     ArrangementModeDto, ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, CaptionAlignmentDto,
     CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto, DeleteModeDto,
     GraphicDashDto, GraphicShapeDto, GraphicStyleDto, ReferenceDto, ReferenceTargetDto,
-    SelectionTransformDto,
+    SelectionTransformDto, SymbolKindDto,
 };
 pub use settings::{
     CarbonLabelsDto, DisplayUnitDto, ImportSettingsRequest, LabelFontDto, LabelStyleDto,

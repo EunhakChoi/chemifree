@@ -934,6 +934,24 @@ fn document_text(response: &DocumentResponse) -> String {
                     lines.push(format!("    line width: {width} pt (override)"));
                 }
             }
+            SceneObjectView::Symbol {
+                id,
+                parent,
+                symbol,
+                position,
+                angle_deg,
+                color,
+            } => {
+                lines.push(format!(
+                    "  {id}  {} symbol in {} at ({}, {}), {}°, colour {}",
+                    symbol.as_str(),
+                    parent.as_deref().unwrap_or("page"),
+                    position.x,
+                    position.y,
+                    angle_deg,
+                    color.as_deref().unwrap_or("default")
+                ));
+            }
         }
     }
     for reference in &document.scene.references {

@@ -884,6 +884,7 @@ fn graphics_and_images_paint_in_scene_order_between_instances() {
                 SceneObjectView::Graphic { .. } => Some("graphic"),
                 SceneObjectView::Image { .. } => Some("image"),
                 SceneObjectView::Caption { .. } => Some("caption"),
+                SceneObjectView::Symbol { .. } => Some("symbol"),
                 SceneObjectView::Group { .. } => None,
             })
             .collect();

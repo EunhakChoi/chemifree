@@ -3,11 +3,11 @@
 //! the SVG export draws, and never the stored geometry.
 //!
 //! A unit is either one connected component of an instance, which is the instance's id with that
-//! component's atoms, or one outermost scene object that is a graphic, image, caption or group. A
-//! group is one unit whose ink is the union of its descendants, and an instance inside a group
-//! belongs to that unit only. A unit belongs to the cell whose rectangle its ink overlaps most,
-//! with a tie going to the lowest row-major index. It is `crossing` when its ink is not inside
-//! that cell's printable rectangle, and `off_grid` when no cell overlaps it.
+//! component's atoms, or one outermost scene object that is a graphic, image, caption, group or
+//! symbol. A group is one unit whose ink is the union of its descendants, and an instance inside a
+//! group belongs to that unit only. A unit belongs to the cell whose rectangle its ink overlaps
+//! most, with a tie going to the lowest row-major index. It is `crossing` when its ink is not
+//! inside that cell's printable rectangle, and `off_grid` when no cell overlaps it.
 //!
 //! `page_delta` gives the translation from one cell to another, which the page edits use.
 
@@ -33,7 +33,7 @@ pub struct PageRect {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum PageUnit {
-    /// A scene object that is a graphic, image, caption or group, by its id.
+    /// A scene object that is a graphic, image, caption, group or symbol, by its id.
     Object { object: String },
     /// One connected component of an instance: the instance's id and the component's atoms in
     /// ascending serial order.
@@ -295,8 +295,9 @@ impl<'a> Lookup<'a> {
     }
 
     /// The ink of the object `id` and of everything under it. A group's ink is the union of its
-    /// children's. An instance's is the union of the atoms it draws. A graphic's, image's or
-    /// caption's is the ink the layout gives it, which is `None` when the layout draws none.
+    /// children's. An instance's is the union of the atoms it draws. A graphic's, image's,
+    /// caption's or symbol's is the ink the layout gives it, which is `None` when the layout draws
+    /// none.
     fn subtree_ink(&self, id: &str) -> Option<Ink> {
         match self.objects.get(id)? {
             SceneObjectView::Group { children, .. } => {
@@ -315,7 +316,8 @@ impl<'a> Lookup<'a> {
             }
             SceneObjectView::Caption { .. }
             | SceneObjectView::Graphic { .. }
-            | SceneObjectView::Image { .. } => {
+            | SceneObjectView::Image { .. }
+            | SceneObjectView::Symbol { .. } => {
                 self.painted.get(id).copied().and_then(scene::object_ink)
             }
         }
@@ -329,6 +331,7 @@ fn object_id(object: &SceneObjectView) -> &str {
         | SceneObjectView::Group { id, .. }
         | SceneObjectView::Image { id, .. }
         | SceneObjectView::Graphic { id, .. }
+        | SceneObjectView::Symbol { id, .. }
         | SceneObjectView::Instance { id, .. } => id,
     }
 }
@@ -338,7 +341,8 @@ fn layout_id(object: &ObjectLayout) -> &str {
     match object {
         ObjectLayout::Instance { id }
         | ObjectLayout::Graphic { id, .. }
-        | ObjectLayout::Image { id, .. } => id,
+        | ObjectLayout::Image { id, .. }
+        | ObjectLayout::Symbol { id, .. } => id,
         ObjectLayout::Caption(caption) => &caption.id,
     }
 }

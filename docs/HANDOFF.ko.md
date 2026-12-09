@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S3a: 과학 기호
+
+조언자 둘이 일치했고 선 굵기 고정과 종류 불변은 사용자가 골랐다. 기호 종류는 REA 분석(전하·원 안 전하·전자·dagger)을 따르고 모양은 독자 설계다. 새 scene 객체 `symbol`(`symbol` 종류 plus·minus·circled_plus·circled_minus·radical·lone_pair·dagger, 중심 `position`, `angle_deg` [0,360), `color` 대문자 #RRGGBB 또는 null)은 원자에 붙지 않는다(그룹이나 의미 없는 reference로 묶음). `add_symbol`은 추가, `update_symbol`은 각도·색을 통째로 바꾸고, 종류는 못 바꾼다. 잘못된 각도·색은 `symbol_invalid`. 이동·정렬·삭제·그룹·순서·clipboard는 그대로 되고, `transform_selection` 회전은 각도에 더하며 반사는 a→180−a(가로축)·a→−a(세로축)다. 선택 범위는 `objects`, 마퀴·정렬은 중심점, 페이지 소속과 view box는 잉크. 기하는 고정 pt(plus·minus 팔 3, 선 1.0; 원 안 전하 반지름 4.5, 선 0.8, 안쪽 팔 2.5; 라디칼 점 반지름 1.4는 원자 라벨 점과 같음; 고립 전자쌍 ±2.4; dagger 줄기 ±5, 가로대 y −2 폭 ±2.5). 화학·layout·codec은 기호를 읽지 않는다(CDXML·CDX·MOL·SDF·SMILES는 `scene_object` 손실). 배치는 Rust `svg/symbol.rs`(`chemifree-svg-9`·`chemifree-scene-8`), render.scene은 line·circle·dot 표시를 싣고 웹이 그린다(hit 6 pt + 5 px). 네이티브 v35(v1–34 금지, v36 거절, 기호 하나 224바이트), scene clipboard v9(기호가 있을 때만), `document.transform_plan`에 `symbols` 배열 추가. 시험: `crates/application/tests/symbol.rs`, `crates/providers/tests/symbol_format.rs`, `scripts/web-symbol-client-check.mjs`, 기존 고정값 갱신. 다음: S3b(웹 기호 도구·폼).
+
 ## P36 S2b: 웹 스타일 조절
 
 graphic 패널에 graphic 하나가 선택되면 Graphic style 폼이 나온다(`apps/web/src/components/graphic-style-form.tsx`, 명령 작성은 `apps/web/src/editor/graphic-style.ts`). 캡션 색 입력과 같은 방식으로 Stroke color 텍스트(빈칸은 테마 전경색), Dash select, 사각형·타원·다각형에만 Fill color 텍스트(빈칸은 채움 없음)가 있다. 대문자 `#RRGGBB`가 아니면 칸이 invalid가 되고 아무것도 보내지 않는다. Apply style은 스타일 전체를 `set_graphic_style`로 보내고 모두 기본값이면 null을 보내며, 저장값이 바뀌지 않으면 꺼진다. Use default style은 null을 보낸다. 누를 때의 문서·revision·그래픽을 지켜 앞선 revision 뒤 대기 편집은 취소되고, 재시작된 서비스에는 재생하지 않는다. 화살표 폼의 select는 공용 `choice-select.tsx`로 옮겼다. 계약·모델 변화 없음. 시험: `scripts/web-graphic-style-client-check.mjs`에 명령 작성 시험, 새 브라우저 시험 `npm run test:browser:graphic-style`(CI 단계 추가)이 엄격한 색 입력, 선 색·점선, 화살표 머리 색·실선, 사각형 채움, undo/redo, 기본 스타일, 대기 편집 취소, v34 저장·재열기를 본다. 다음: S3(과학 기호).

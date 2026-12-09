@@ -6,7 +6,9 @@ import { PolygonDraftControls } from '@/components/polygon-draft-controls'
 import { appendPolygonVertex, polygonDraftCurrent, polygonVerticesValid, type PolygonCreation } from '@/editor/polygon'
 import { graphicMarks } from '@/editor/graphic-marks'
 import { SceneGraphic } from '@/editor/scene-graphic'
-import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, type HeldPreview, type ImageLayout, type SceneLayoutState } from '@/editor/scene-layout'
+import { SceneSymbol } from '@/editor/scene-symbol'
+import { symbolFitCorners } from '@/editor/symbol-geometry'
+import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
 import { translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
 import { compactDisplaysIn, abbreviationTargets, compactView, ethylLabel } from '@/editor/abbreviation'
@@ -442,7 +444,7 @@ export function StructureCanvas({
       viewBox(
         [
           ...drawings.flatMap((drawing) => drawing.view.atoms.map((atom) => atom.position)),
-          ...(document.scene?.objects?.flatMap((object) => object.kind === 'graphic' ? object.points : object.kind === 'caption' ? [object.anchor] : object.kind === 'image' ? imageCorners(object) : []) ?? []),
+          ...(document.scene?.objects?.flatMap((object) => object.kind === 'graphic' ? object.points : object.kind === 'caption' ? [object.anchor] : object.kind === 'image' ? imageCorners(object) : object.kind === 'symbol' ? symbolFitCorners(object.position) : []) ?? []),
         ],
         [...(pageGrid?.cells.map((cell) => cell.rect) ?? []), ...captionBoxes.values(), ...drawings.flatMap((drawing) => [
           ...drawing.view.atoms.flatMap((atom) => labelBox(drawing.labels, atom.id, atom.position) ?? []),
@@ -969,7 +971,7 @@ export function StructureCanvas({
     return false
   }
   /**
-   * The move of a document object (a graphic when `graphic`, else an image): the move preview's delta when the
+   * The move of a document object (a graphic when `graphic`, else an image or a symbol): the move preview's delta when the
    * preview moves it, else the held move's delta; null when neither moves it.
    */
   const moveDelta = (id: string, graphic: boolean): Position | null => {
@@ -997,6 +999,13 @@ export function StructureCanvas({
     if (!laid) return null
     const delta = moveDelta(id, false)
     return delta ? translatedImageLayout(laid, delta) : laid
+  }
+  /** A document symbol's marks: its layout, moved by a move preview or a held move; null until the layout has it. */
+  const symbolInk = (id: string): SymbolLayout | null => {
+    const laid = laidOut?.symbols.get(id)
+    if (!laid) return null
+    const delta = moveDelta(id, false)
+    return delta ? translatedSymbolLayout(laid, delta) : laid
   }
   // Derived per document, not per render: pointer moves re-render the canvas.
   const shadowRuns = useMemo(() => shadowRunsFrom(sceneObjects, drawings), [sceneObjects, drawings])
@@ -1147,6 +1156,20 @@ export function StructureCanvas({
               if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
             }} />
         )
+        if (object.kind === 'symbol') {
+          // A moved symbol's centre follows its marks: the same move delta that translates its layout.
+          const delta = moveDelta(object.id, false)
+          return (
+            <SceneSymbol key={object.id} id={object.id} layout={symbolInk(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
+              center={delta ? { x: object.position.x + delta.x, y: object.position.y + delta.y } : object.position}
+              onPointerDown={(event) => {
+                if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
+                event.stopPropagation()
+                const point = toDocument(event)
+                if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
+              }} />
+          )
+        }
         if (object.kind === 'graphic') {
           const ink = graphicInk(object)
           return (
@@ -1360,7 +1383,7 @@ function ChunkText({ chunk, at, shadow = false, ...rest }: { chunk: LabelChunk; 
 /**
  * The runs of instances that share one chemical shadow group, keyed by the id of each run's first
  * drawing (null without a scene). Instances paint in scene order, each over what precedes it, so an
- * image, graphic or caption ends a run: the instances after it paint above it. A `group` paints
+ * image, graphic, caption or symbol ends a run: the instances after it paint above it. A `group` paints
  * nothing and an instance without a drawing paints nothing, so neither ends a run. A run with no
  * shadowed label gets no group.
  */
@@ -1380,6 +1403,7 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
         case 'image':
         case 'caption':
         case 'graphic':
+        case 'symbol':
           current = null
           break
         case 'instance': {

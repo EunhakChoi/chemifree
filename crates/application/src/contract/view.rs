@@ -8,7 +8,7 @@ use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
     ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto,
-    GraphicStyleDto, ReferenceDto,
+    GraphicStyleDto, ReferenceDto, SymbolKindDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -153,6 +153,16 @@ pub enum SceneObjectView {
         style: Option<GraphicStyleDto>,
         shape: GraphicShapeDto,
         points: Vec<PositionView>,
+    },
+    /// A scientific symbol (P36 S3a): its glyph, centre, clockwise angle in [0, 360) and colour
+    /// (null draws the default). Always all keys.
+    Symbol {
+        id: String,
+        parent: Option<String>,
+        symbol: SymbolKindDto,
+        position: PositionView,
+        angle_deg: f64,
+        color: Option<String>,
     },
 }
 

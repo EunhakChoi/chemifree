@@ -10,6 +10,7 @@ use super::{
 use crate::scene;
 use crate::scene::{
     DeleteMode, Graphic, GraphicShape, GraphicStyle, MAX_REFERENCES, ObjectKind, SceneObject,
+    Symbol,
 };
 use crate::states::AtomKind;
 use crate::stereo::{
@@ -585,6 +586,47 @@ impl Draft {
                     graphic.validate()?;
                 }
             }
+            Command::AddSymbol {
+                symbol,
+                parent,
+                index,
+            } => {
+                let symbol = Symbol::new(
+                    symbol.symbol,
+                    symbol.position,
+                    symbol.angle_deg,
+                    symbol.color.clone(),
+                )?;
+                let id = self.allocate_object()?;
+                self.content
+                    .scene
+                    .insert(id, SceneObject::Symbol(symbol), *parent, *index)?;
+                created = Created::Object(id);
+            }
+            Command::UpdateSymbol {
+                object,
+                angle_deg,
+                color,
+            } => {
+                let SceneObject::Symbol(current) = self.content.scene.get(*object)? else {
+                    return Err(EditError::ObjectKindMismatch {
+                        object: *object,
+                        expected: ObjectKind::Symbol,
+                    });
+                };
+                // Normalizing first makes an identical update equal the stored state, so the
+                // change set is empty.
+                let updated = Symbol {
+                    angle_deg: scene::normalized_angle(*angle_deg)?,
+                    color: color.clone(),
+                    ..current.clone()
+                };
+                updated.validate()?;
+                self.content
+                    .scene
+                    .objects
+                    .insert(*object, SceneObject::Symbol(updated));
+            }
             Command::UpdateGraphicPoints { object, points } => {
                 self.content.scene.require(*object, ObjectKind::Graphic)?;
                 if let Some(SceneObject::Graphic(graphic)) =
@@ -651,6 +693,13 @@ impl Draft {
                             }
                         }
                     }
+                    for id in &unit.scope.objects {
+                        if let Some(SceneObject::Symbol(symbol)) =
+                            self.content.scene.objects.get_mut(id)
+                        {
+                            symbol.position = unit.translated(symbol.position)?;
+                        }
+                    }
                 }
             }
             Command::TransformSelection {
@@ -676,6 +725,12 @@ impl Draft {
                         .scene
                         .objects
                         .insert(image.object, SceneObject::Image(image.after));
+                }
+                for symbol in plan.symbols {
+                    self.content
+                        .scene
+                        .objects
+                        .insert(symbol.object, SceneObject::Symbol(symbol.after));
                 }
             }
             Command::AddReference { reference } => {

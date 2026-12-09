@@ -7,12 +7,16 @@
 import type { TwoPointGraphicObject } from '@/editor/graphic-points'
 import type { DocumentView, GraphicMark, Position, RenderScene, SceneObjectLayout, ScenePages } from '@/lib/document-contract'
 import type { GraphicDash } from '@/lib/document-contract/model'
+import type { SymbolMark } from '@/lib/document-contract/render-scene'
 
 /** A graphic of the layout, as `render.scene` lists it. */
 export type GraphicLayout = Extract<SceneObjectLayout, { kind: 'graphic' }>
 
 /** An image of the layout, as `render.scene` lists it. */
 export type ImageLayout = Extract<SceneObjectLayout, { kind: 'image' }>
+
+/** A symbol of the layout, as `render.scene` lists it. */
+export type SymbolLayout = Extract<SceneObjectLayout, { kind: 'symbol' }>
 
 /** The snapshot that a layout or a failure belongs to: the document, its revision and the service process. */
 export interface SceneSnapshotKey {
@@ -21,10 +25,11 @@ export interface SceneSnapshotKey {
   generation: number
 }
 
-/** The graphics and images of one answered snapshot, by object id, and its page grid. */
+/** The graphics, images and symbols of one answered snapshot, by object id, and its page grid. */
 export interface LaidOutScene extends SceneSnapshotKey {
   graphics: ReadonlyMap<string, GraphicLayout>
   images: ReadonlyMap<string, ImageLayout>
+  symbols: ReadonlyMap<string, SymbolLayout>
   /** The page grid of the answer, or null without a page setup. */
   pages: ScenePages | null
 }
@@ -59,25 +64,25 @@ type SceneReply = { kind: 'ok'; scene: RenderScene } | { kind: 'failed'; message
 /** The state with no layout and no failure. */
 export const EMPTY_SCENE_LAYOUT: SceneLayoutState = { layout: null, failure: null }
 
-/** The parts of a drawing that `render.scene` lays out: its graphics and images, and its page grid. */
+/** The parts of a drawing that `render.scene` lays out: its graphics, images and symbols, and its page grid. */
 export interface LayoutParts {
   graphics: boolean
   pages: boolean
 }
 
 /**
- * The parts of the drawing that `render.scene` is asked for: a graphic or an image, and a page setup (the page grid is
- * drawn from `pages`). The kinds (graphic, image) are the ones the web paints from `render.scene` (docs/CONTRACT.md,
+ * The parts of the drawing that `render.scene` is asked for: a graphic, an image or a symbol, and a page setup (the page grid
+ * is drawn from `pages`). The kinds (graphic, image, symbol) are the ones the web paints from `render.scene` (docs/CONTRACT.md,
  * the `render.scene` row; docs/ARCHITECTURE.md, "## Rendering"), and they must change with them.
  */
 export function layoutPartsOf(document: DocumentView): LayoutParts {
   return {
-    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image') ?? false,
+    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image' || object.kind === 'symbol') ?? false,
     pages: document.page_setup !== undefined && document.page_setup !== null,
   }
 }
 
-/** Whether `render.scene` is asked for the drawing: it has a graphic, an image or a page setup (see `layoutPartsOf`). */
+/** Whether `render.scene` is asked for the drawing: it has a graphic, an image, a symbol or a page setup (see `layoutPartsOf`). */
 export function wantsSceneLayout(document: DocumentView): boolean {
   const parts = layoutPartsOf(document)
   return parts.graphics || parts.pages
@@ -93,22 +98,24 @@ function onScreen(entry: SceneSnapshotKey | null, document: DocumentView): entry
   return entry !== null && entry.documentId === document.id
 }
 
-/** The graphics and images of an answer, by object id. The other objects stay in the TypeScript geometry. */
+/** The graphics, images and symbols of an answer, by object id. The other objects stay in the TypeScript geometry. */
 function layoutOf(key: SceneSnapshotKey, scene: RenderScene): LaidOutScene {
   const graphics = new Map<string, GraphicLayout>()
   const images = new Map<string, ImageLayout>()
+  const symbols = new Map<string, SymbolLayout>()
   for (const object of scene.objects) {
     if (object.kind === 'graphic') graphics.set(object.id, object)
     else if (object.kind === 'image') images.set(object.id, object)
+    else if (object.kind === 'symbol') symbols.set(object.id, object)
   }
-  return { ...key, graphics, images, pages: scene.pages }
+  return { ...key, graphics, images, symbols, pages: scene.pages }
 }
 
 /**
  * Asks the service for the layout of the drawing on screen: one request at a time, and one request per
  * snapshot. A reply is painted only when it lays out the snapshot on screen when it arrives. A request
- * that was retired (the document switched, the runner detached, no graphic, image or page setup is left)
- * reports nothing.
+ * that was retired (the document switched, the runner detached, no graphic, image, symbol or page setup
+ * is left) reports nothing.
  */
 export class SceneLayoutRunner {
   private state: SceneLayoutState = EMPTY_SCENE_LAYOUT
@@ -169,7 +176,7 @@ export class SceneLayoutRunner {
     if (!this.attached) return
     const { document, generation } = this.source
     if (!wantsSceneLayout(document)) {
-      // Without a graphic, an image or a page setup nothing is asked, and the layout of the last one removed is cleared.
+      // Without a graphic, an image, a symbol or a page setup nothing is asked, and the layout of the last one removed is cleared.
       this.retire()
       this.asked = null
       this.set(EMPTY_SCENE_LAYOUT)
@@ -290,6 +297,27 @@ export function translatedImageLayout(image: ImageLayout, delta: Position): Imag
     width: image.width,
     height: image.height,
     orientation: image.orientation,
+  }
+}
+
+/** A symbol moved by `delta`, as a new layout: the answered layout is not changed. */
+export function translatedSymbolLayout(symbol: SymbolLayout, delta: Position): SymbolLayout {
+  return { kind: 'symbol', id: symbol.id, marks: symbol.marks.map((mark) => translatedSymbolMark(mark, delta)), color: symbol.color }
+}
+
+/** One symbol mark moved by `delta`. Widths, radii and the colour are not positions, so they are copied unchanged. */
+function translatedSymbolMark(mark: SymbolMark, delta: Position): SymbolMark {
+  switch (mark.shape) {
+    case 'line':
+      return { shape: 'line', x1: mark.x1 + delta.x, y1: mark.y1 + delta.y, x2: mark.x2 + delta.x, y2: mark.y2 + delta.y, width: mark.width }
+    case 'circle':
+      return { shape: 'circle', cx: mark.cx + delta.x, cy: mark.cy + delta.y, r: mark.r, width: mark.width }
+    case 'dot':
+      return { shape: 'dot', cx: mark.cx + delta.x, cy: mark.cy + delta.y, r: mark.r }
+    default: {
+      const unhandled: never = mark
+      throw new Error(`Unhandled symbol mark: ${JSON.stringify(unhandled)}`)
+    }
   }
 }
 

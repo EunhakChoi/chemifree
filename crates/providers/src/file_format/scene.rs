@@ -1,4 +1,4 @@
-//! The version 34 shapes: document, history, scene objects, references, selection, groups and
+//! The version 35 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v34 scene/history: groups, styled/aligned captions, and Et display maps.
+/// Current v35 scene/history: groups, styled/aligned captions, Et display maps, and symbols.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -114,14 +114,22 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–34: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–35: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–35: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
+    },
+    /// v35 only (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// Validation is left to Document::restore.
+    Symbol {
+        symbol: StoredSymbolKind,
+        position: StoredPoint,
+        angle_deg: f64,
+        color: Option<String>,
     },
 }
 
@@ -245,6 +253,19 @@ pub(super) enum StoredDash {
     Solid,
     Dashed,
     Dotted,
+}
+
+/// The glyph of a symbol object (v35); the snake_case names are the stored strings.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredSymbolKind {
+    Plus,
+    Minus,
+    CircledPlus,
+    CircledMinus,
+    Radical,
+    LonePair,
+    Dagger,
 }
 
 #[derive(Deserialize, Serialize)]
