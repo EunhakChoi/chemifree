@@ -1,5 +1,6 @@
-// Client check for image crop (P36 S5a): the snapshot and render.scene readers, translatedImageLayout, imagePaint and
-// imageCropPaint against the Rust crop golden in crates/application/tests/fixtures/svg, and the restart rule of set_image_crop.
+// Client check for image crop (P36 S5a and the S5b crop form): the snapshot and render.scene readers, translatedImageLayout,
+// imagePaint and imageCropPaint against the Rust crop golden in crates/application/tests/fixtures/svg, the restart rule of
+// set_image_crop, and the crop form logic of editor/image-crop-edit.ts.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { register } from 'node:module'
@@ -343,3 +344,217 @@ test('set_image_crop names its object, so the gesture lapses when that object is
   assert.deepEqual(stillApplicable([onExisting], document), [onExisting])
   assert.equal(stillApplicable([{ op: 'set_image_crop', object: 'missing', crop: null }], document), null)
 })
+
+const { IMAGE_CROP_MESSAGE, cropFromInsets, imageCropCommands, imageCropUnchanged, insetsOf, parseCropInset } = await import('../apps/web/src/editor/image-crop-edit.ts')
+
+test('crop form message is the exact text', () => {
+  assert.equal(IMAGE_CROP_MESSAGE, 'Enter whole pixels; at least 1 px must remain in each direction.')
+})
+
+/** Text that the crop form reads as a whole number of pixels, with that number. */
+const PARSED_INSETS = [
+  { name: '0', text: '0', value: 0 },
+  { name: '3', text: '3', value: 3 },
+  { name: 'surrounding spaces', text: ' 2 ', value: 2 },
+  { name: 'leading zeros', text: '007', value: 7 },
+]
+
+for (const { name, text, value } of PARSED_INSETS) {
+  test(`parseCropInset reads ${name}`, () => {
+    assert.equal(parseCropInset(text), value)
+  })
+}
+
+/** Text that the crop form does not read as a whole number of pixels: each one is null, never 0. */
+const REFUSED_INSETS = [
+  { name: 'blank', text: '' },
+  { name: 'spaces', text: '   ' },
+  { name: '1.5', text: '1.5' },
+  { name: '1.0', text: '1.0' },
+  { name: '-1', text: '-1' },
+  { name: '+1', text: '+1' },
+  { name: '1e2', text: '1e2' },
+  { name: '0x10', text: '0x10' },
+  { name: 'abc', text: 'abc' },
+  { name: '1 2', text: '1 2' },
+]
+
+for (const { name, text } of REFUSED_INSETS) {
+  test(`parseCropInset refuses ${name}`, () => {
+    assert.equal(parseCropInset(text), null)
+  })
+}
+
+/** The object with `id` in a document; a missing object fails the test. */
+function objectWithId(document, id) {
+  const object = document.scene.objects.find((candidate) => candidate.id === id)
+  assert.ok(object, `the document has the ${id} object`)
+  return object
+}
+
+/** The document of the snapshot that `edit` makes, and its s6 image as the document holds it. */
+function snapshotOf(edit) {
+  const document = imageSnapshot(edit).document
+  return { document, image: objectWithId(document, 's6') }
+}
+
+test('insetsOf: null crop gives four zeros', () => {
+  assert.deepEqual(insetsOf(snapshotOf(withCrop(null)).image), { left: 0, top: 0, right: 0, bottom: 0 })
+})
+
+/** Stored crops of the 4 x 2 PNG, with the insets that they read as in original PNG pixels. */
+const INSETS_OF_CROPS = [
+  { name: 'an inner rectangle', crop: CROP, insets: { left: 1, top: 0, right: 1, bottom: 1 } },
+  {
+    name: 'a rectangle touching the right and bottom edges',
+    crop: { x: 2, y: 0, width: 2, height: 2 },
+    insets: { left: 2, top: 0, right: 0, bottom: 0 },
+  },
+]
+
+for (const { name, crop, insets } of INSETS_OF_CROPS) {
+  test(`insetsOf reads ${name}`, () => {
+    assert.deepEqual(insetsOf(snapshotOf(withCrop(crop)).image), insets)
+  })
+}
+
+for (const orientation of ORIENTATIONS) {
+  test(`insets are original PNG edges whatever the orientation: ${label(orientation)}`, () => {
+    const { image } = snapshotOf((object) => {
+      withCrop(CROP)(object)
+      object.orientation = structuredClone(orientation)
+    })
+    const insets = insetsOf(image)
+    assert.deepEqual(insets, { left: 1, top: 0, right: 1, bottom: 1 })
+    assert.deepEqual(cropFromInsets(image, insets), CROP)
+  })
+}
+
+for (const { name, crop } of ACCEPTED_CROPS) {
+  test(`cropFromInsets gives back the stored crop: ${name}`, () => {
+    const { image } = snapshotOf(withCrop(crop))
+    assert.deepEqual(cropFromInsets(image, insetsOf(image)), crop)
+  })
+}
+
+/** Insets of the 4 x 2 PNG and the crop that keeps them; all zero keeps the whole PNG, which is stored as null. */
+const CROPS_FROM_INSETS = [
+  { name: 'all zero -> null', insets: { left: 0, top: 0, right: 0, bottom: 0 }, crop: null },
+  { name: 'one pixel from the left and one from the right', insets: { left: 1, top: 0, right: 1, bottom: 0 }, crop: { x: 1, y: 0, width: 2, height: 2 } },
+  { name: 'one pixel from the top', insets: { left: 0, top: 1, right: 0, bottom: 0 }, crop: { x: 0, y: 1, width: 4, height: 1 } },
+  { name: 'three from the left and one from the top', insets: { left: 3, top: 1, right: 0, bottom: 0 }, crop: { x: 3, y: 1, width: 1, height: 1 } },
+  { name: 'three from the right and one from the bottom', insets: { left: 0, top: 0, right: 3, bottom: 1 }, crop: { x: 0, y: 0, width: 1, height: 1 } },
+]
+
+for (const { name, insets, crop } of CROPS_FROM_INSETS) {
+  test(`cropFromInsets: ${name}`, () => {
+    assert.deepEqual(cropFromInsets({ pixel_width: PNG_WIDTH, pixel_height: PNG_HEIGHT }, insets), crop)
+  })
+}
+
+/** Insets that the crop form refuses with undefined: a crop that keeps no pixel, a negative, a fraction or NaN. */
+const INVALID_INSETS = [
+  { name: 'left + right = width', insets: { left: 2, top: 0, right: 2, bottom: 0 } },
+  { name: 'top + bottom = height', insets: { left: 0, top: 1, right: 0, bottom: 1 } },
+  { name: 'left past the width', insets: { left: 5, top: 0, right: 0, bottom: 0 } },
+  { name: 'negative left', insets: { left: -1, top: 0, right: 0, bottom: 0 } },
+  { name: 'left 1.5', insets: { left: 1.5, top: 0, right: 0, bottom: 0 } },
+  { name: 'NaN top', insets: { left: 0, top: Number.NaN, right: 0, bottom: 0 } },
+]
+
+for (const { name, insets } of INVALID_INSETS) {
+  test(`cropFromInsets refuses ${name}`, () => {
+    assert.equal(cropFromInsets({ pixel_width: PNG_WIDTH, pixel_height: PNG_HEIGHT }, insets), undefined)
+  })
+}
+
+/** A stored crop and an edited crop, with whether the edit leaves the stored crop unchanged. */
+const UNCHANGED_CASES = [
+  { name: 'null on the whole PNG', stored: null, crop: null, unchanged: true },
+  { name: 'a crop with its fields in another order', stored: CROP, crop: { height: 1, width: 2, y: 0, x: 1 }, unchanged: true },
+  { name: 'a crop on the whole PNG', stored: null, crop: CROP, unchanged: false },
+  { name: 'null on a crop', stored: CROP, crop: null, unchanged: false },
+  { name: 'a crop with another height', stored: CROP, crop: { x: 1, y: 0, width: 2, height: 2 }, unchanged: false },
+]
+
+for (const { name, stored, crop, unchanged } of UNCHANGED_CASES) {
+  test(`imageCropUnchanged compares field by field: ${name}`, () => {
+    assert.equal(imageCropUnchanged({ crop: stored }, crop), unchanged)
+  })
+}
+
+/** The press-time capture of a crop edit to `crop` on the s6 image of the snapshot that `snapshotEdit` makes. */
+function pressedCropEdit(snapshotEdit, crop) {
+  const { document, image } = snapshotOf(snapshotEdit)
+  return { document, edit: { documentId: document.id, revision: document.revision, image, crop } }
+}
+
+/** A crop that is neither the stored CROP nor the whole PNG, and that fits the 4 x 2 PNG. */
+const NEW_CROP = { x: 1, y: 0, width: 2, height: 2 }
+
+test('imageCropCommands sends one set_image_crop for a new crop', () => {
+  const { document, edit } = pressedCropEdit(withCrop(null), NEW_CROP)
+  assert.deepEqual(imageCropCommands(document, edit), [{ op: 'set_image_crop', object: 's6', crop: NEW_CROP }])
+})
+
+test('Remove crop sends crop null', () => {
+  const { document, edit } = pressedCropEdit(withCrop(CROP), null)
+  const commands = imageCropCommands(document, edit)
+  assert.deepEqual(commands, [{ op: 'set_image_crop', object: 's6', crop: null }])
+  assert.equal(Object.hasOwn(commands[0], 'crop'), true)
+})
+
+/** Crop edits that set the stored crop again: each one sends nothing. */
+const UNCHANGED_EDITS = [
+  { name: 'null on the whole PNG', stored: null, crop: null },
+  { name: 'a copy of the stored crop', stored: CROP, crop: { ...CROP } },
+]
+
+for (const { name, stored, crop } of UNCHANGED_EDITS) {
+  test(`unchanged crop sends nothing: ${name}`, () => {
+    const { document, edit } = pressedCropEdit(withCrop(stored), crop)
+    assert.equal(imageCropCommands(document, edit), null)
+  })
+}
+
+/** Changes made after the press, each of which makes the captured crop edit stale. */
+const STALE_CHANGES = [
+  { name: 'the revision moved', change: (document) => { document.revision += 1 } },
+  { name: 'another document', change: (document) => { document.id = 'other' } },
+  {
+    name: 'the image was deleted',
+    change: (document) => { document.scene.objects = document.scene.objects.filter((object) => object.id !== 's6') },
+  },
+  {
+    name: 'the object is no longer an image',
+    change: (document) => {
+      const graphic = { kind: 'graphic', id: 's6', parent: 's4', shape: 'line', points: [{ x: 1, y: 2 }, { x: 31, y: 2 }] }
+      document.scene.objects = document.scene.objects.map((object) => (object.id === 's6' ? graphic : object))
+    },
+  },
+  { name: 'the image moved', change: (document) => { objectWithId(document, 's6').origin.x += 1 } },
+]
+
+for (const { name, change } of STALE_CHANGES) {
+  test(`imageCropCommands sends nothing when ${name}`, () => {
+    const { document, edit } = pressedCropEdit(withCrop(null), NEW_CROP)
+    assert.notEqual(imageCropCommands(document, edit), null)
+    const changed = structuredClone(document)
+    change(changed)
+    assert.equal(imageCropCommands(changed, edit), null)
+  })
+}
+
+/** Crops that the crop form must not send: outside the PNG, the whole PNG (stored as null) and with no width. */
+const INVALID_EDIT_CROPS = [
+  { name: 'out of bounds', crop: { x: 3, y: 0, width: 2, height: 1 } },
+  { name: 'the whole PNG', crop: { x: 0, y: 0, width: 4, height: 2 } },
+  { name: 'zero width', crop: { x: 0, y: 0, width: 0, height: 1 } },
+]
+
+for (const { name, crop } of INVALID_EDIT_CROPS) {
+  test(`imageCropCommands sends nothing for a crop that is ${name}`, () => {
+    const { document, edit } = pressedCropEdit(withCrop(null), crop)
+    assert.equal(imageCropCommands(document, edit), null)
+  })
+}

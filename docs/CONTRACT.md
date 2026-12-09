@@ -733,7 +733,7 @@ nothing. Add requires an explicit physical rectangle and is bound to the
 captured document, revision and service generation. Geometry submission retains
 the captured image identity/source and rejects stale/no-op edits. Existing
 uncertain-outcome reconciliation applies without automatic replay into a new
-process. URLs, JPEG/GIF/SVG, raster replacement, crop, rotation by angles other than quarter turns,
+process. URLs, JPEG/GIF/SVG, raster replacement, crop beyond the integer-pixel rectangle of [Image crop](#image-crop-p36-s5a), rotation by angles other than quarter turns,
 diagonal reflection, interactive resize handles, image clipboard transport, OCR and image-to-graph
 conversion remain unsupported. Focused Rust/web execution and mutations are
 recorded in the [P36k record](verification/p36k-embedded-image.md). Independent
@@ -1412,7 +1412,7 @@ Decisions (2026-12-10). The advisors agreed. The reference analysis has no behav
 - v1–36 forbid the key and are read with `crop` `null`, and v38 is refused untouched. The original bytes are archived before the first replacement.
 - A non-null crop reserves 64 more bytes of storage weight.
 
-**Web.** Readers validate `crop` in snapshots and in `render.scene`, and `set_image_crop` is restart-refused. The crop form comes in P36 S5b.
+**Web.** Readers validate `crop` in snapshots and in `render.scene`, and `set_image_crop` is restart-refused. P36 S5b (client policy) adds a Crop form to the image panel, shown with the geometry form for exactly one selected image: `Crop of {id}`, with integer fields Left, Top, Right and Bottom (pixels removed from each edge of the original PNG, before rotation and mirroring; prefilled from the stored crop; whitespace trimmed, digits only, so blank, signs, decimals and exponents are invalid), a line `Original size W × H px; kept size w × h px.`, Apply crop and Remove crop (disabled when uncropped). Invalid fields or a kept size below 1 px disable Apply with "Enter whole pixels; at least 1 px must remain in each direction." All-zero insets mean `null`. Commands are built from the snapshot at press time; an unchanged crop, a deleted object or a non-image sends nothing.
 
 ## Effective selection scope and movement (P32a)
 
@@ -2769,6 +2769,7 @@ Transaction body: `{ "request_id": string, "expected_revision": number, "command
 | `add_graphic` | `shape`, two `points`, optional `parent` and `index` | Adds a two-point line, rectangle, ellipse or arrow under a group or page; polygon uses its dedicated command |
 | `add_image` | `mime_type`, `data_base64`, `origin`, positive `size_pt`, optional `parent`/`index` | Adds a verified embedded static PNG; [P36k image profile](#embedded-png-image-profile-p36k-candidate) |
 | `update_image_geometry` | `object`, `origin`, positive `size_pt` | Replaces only the image rectangle, retaining immutable source bytes |
+| `set_image_crop` | `object`, `crop` (`{ x, y, width, height }` integer source pixels, or `null`) | Sets the view-only crop; the service keeps the scale and moves the box so visible pixels stay in place ([Image crop](#image-crop-p36-s5a)) |
 | `add_spline` | exactly four `points` P0,C1,C2,P3, optional `parent` and `index` | Adds one inherited-width open cubic; [P36j bounded profile](#single-open-cubic-spline-profile-p36j-candidate) |
 | `update_spline_points` | `object`, exactly four `points` | Replaces the whole cubic definition retaining identity/width/containment/refs; other shapes refuse |
 | `add_polygon` | `vertices` (3–64), optional `parent` and `index` | Adds a closed stroke-only polygon with inherited width; [P36i bounds and budget](#bounded-closed-polygon-profile-p36i-candidate) |

@@ -132,6 +132,8 @@ jobs:
         run: npm run test:browser:graphic-ellipse
       - name: Embedded static PNG, rectangular selection and native persistence
         run: npm run test:browser:embedded-image
+      - name: Image crop form, cropped canvas region and Undo
+        run: npm run test:browser:image-crop
       - name: Cubic spline explicit points, stroke and v6 clipboard
         run: npm run test:browser:graphic-spline
       - name: Graphic polygon browser smoke
