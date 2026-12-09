@@ -44,6 +44,7 @@
     "test:browser:graphic-line-width": "node scripts/web-graphic-line-width-check.mjs",
     "test:browser:graphic-arrow": "node scripts/web-graphic-arrow-check.mjs",
     "test:browser:graphic-style": "node scripts/web-graphic-style-check.mjs",
+    "test:browser:symbol": "node scripts/web-symbol-check.mjs",
     "test:browser:embedded-image": "node scripts/web-image-check.mjs",
     "test:browser:graphic-spline": "node scripts/web-spline-check.mjs",
     "test:browser:graphic-polygon": "node scripts/web-polygon-check.mjs",

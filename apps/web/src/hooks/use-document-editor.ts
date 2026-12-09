@@ -2,6 +2,7 @@ import { imageCreationCommands, type ImageCreation } from '@/editor/image'
 import { splineCreationCommands, type SplineCreation } from '@/editor/spline'
 import { polygonCreationCommands, type PolygonCreation } from '@/editor/polygon'
 import { graphicCreationCommands, type GraphicCreation } from '@/editor/graphic-creation'
+import { symbolCreationCommands, type SymbolCreation } from '@/editor/symbol-creation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useAutosave } from '@/hooks/use-autosave'
@@ -1207,6 +1208,15 @@ export function useDocumentEditor() {
       return mutate((document, restartedFrom) => {
         if (restartedFrom || frozen.serviceGeneration !== serviceGenerationRef.current) return null
         const commands = graphicCreationCommands(document.document, frozen)
+        return commands ? client.transact(frozen.documentId, frozen.revision, commands, { before: selectionSnapshot(pressed, document.document) }) : null
+      })
+    }, [mutate]),
+    createSymbol: useCallback((creation: SymbolCreation) => {
+      const frozen: SymbolCreation = { ...creation, position: { ...creation.position } }
+      const pressed = new Set(selectionRef.current)
+      return mutate((document, restartedFrom) => {
+        if (restartedFrom || frozen.serviceGeneration !== serviceGenerationRef.current) return null
+        const commands = symbolCreationCommands(document.document, frozen)
         return commands ? client.transact(frozen.documentId, frozen.revision, commands, { before: selectionSnapshot(pressed, document.document) }) : null
       })
     }, [mutate]),
