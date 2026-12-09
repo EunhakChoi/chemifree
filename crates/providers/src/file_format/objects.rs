@@ -13,16 +13,17 @@ use chemifree_domain::image::{
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
-    Graphic, GraphicShape, ReferenceTarget, SceneObject, SceneReference, Selection,
+    Graphic, GraphicDash, GraphicShape, GraphicStyle, ReferenceTarget, SceneObject, SceneReference,
+    Selection,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
 use super::records::StoredPoint;
 use super::scene::{
     SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredCaptionAlignment,
-    StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight,
+    StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight, StoredDash,
     StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation, StoredReference,
-    StoredReferenceTarget, StoredSelection, StoredShape,
+    StoredReferenceTarget, StoredSelection, StoredShape, StoredStyle,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -137,6 +138,7 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
         SceneObject::Graphic(graphic) => SceneState::Graphic {
             line_width_pt: graphic.line_width_pt,
             arrow: graphic.arrow.map(stored_arrow),
+            style: graphic.style.clone().map(stored_style),
             shape: match graphic.shape {
                 GraphicShape::Line => StoredShape::Line,
                 GraphicShape::Rectangle => StoredShape::Rectangle,
@@ -266,9 +268,11 @@ pub(super) fn read_scene_state(
             points,
             line_width_pt,
             arrow,
+            style,
         } => SceneObject::Graphic(Graphic {
             line_width_pt,
             arrow: arrow.map(read_arrow),
+            style: style.map(read_style),
             shape: match shape {
                 StoredShape::Line => GraphicShape::Line,
                 StoredShape::Rectangle => GraphicShape::Rectangle,
@@ -328,6 +332,31 @@ fn read_arrow_head(head: StoredArrowHead) -> Head {
         StoredArrowHead::HalfLeft => Head::HalfLeft,
         StoredArrowHead::HalfRight => Head::HalfRight,
         StoredArrowHead::Open => Head::Open,
+    }
+}
+
+fn stored_style(style: GraphicStyle) -> StoredStyle {
+    StoredStyle {
+        color: style.color,
+        dash: match style.dash {
+            GraphicDash::Solid => StoredDash::Solid,
+            GraphicDash::Dashed => StoredDash::Dashed,
+            GraphicDash::Dotted => StoredDash::Dotted,
+        },
+        fill: style.fill,
+    }
+}
+
+/// Maps verbatim; `Document::restore` checks the colours, the fill scope and the non-default rule.
+fn read_style(style: StoredStyle) -> GraphicStyle {
+    GraphicStyle {
+        color: style.color,
+        dash: match style.dash {
+            StoredDash::Solid => GraphicDash::Solid,
+            StoredDash::Dashed => GraphicDash::Dashed,
+            StoredDash::Dotted => GraphicDash::Dotted,
+        },
+        fill: style.fill,
     }
 }
 

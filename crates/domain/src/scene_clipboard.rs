@@ -256,6 +256,7 @@ impl Fragment {
                         })?,
                         line_width_pt: graphic.line_width_pt,
                         arrow: graphic.arrow,
+                        style: graphic.style,
                         parent: None,
                         index: None,
                     }
@@ -263,6 +264,7 @@ impl Fragment {
                     Command::AddPolygon {
                         vertices: graphic.points,
                         line_width_pt: graphic.line_width_pt,
+                        style: graphic.style,
                         parent: None,
                         index: None,
                     }

@@ -1,4 +1,4 @@
-//! The version 33 shapes: document, history, scene objects, references, selection, groups and
+//! The version 34 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,7 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v33 scene/history: groups, styled/aligned captions, and Et display maps.
+/// Current v34 scene/history: groups, styled/aligned captions, and Et display maps.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -114,10 +114,14 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–34: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
+        /// v34: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// default serves migration only.
+        #[serde(default)]
+        style: Option<StoredStyle>,
     },
 }
 
@@ -221,6 +225,26 @@ pub(super) enum StoredArrowVariant {
     Equilibrium,
     Retrosynthetic,
     Resonance,
+}
+
+/// A graphic's style (v34): stroke colour, dash and fill. v1–33 have none, and a null `style`
+/// keeps today's appearance. Colours are checked by the domain on restore.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredStyle {
+    #[serde(deserialize_with = "required_option")]
+    pub(super) color: Option<String>,
+    pub(super) dash: StoredDash,
+    #[serde(deserialize_with = "required_option")]
+    pub(super) fill: Option<String>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredDash {
+    Solid,
+    Dashed,
+    Dotted,
 }
 
 #[derive(Deserialize, Serialize)]

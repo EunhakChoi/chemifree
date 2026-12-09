@@ -157,7 +157,7 @@ fn radical_and_attachment_export_needs_no_consent() -> TestResult {
         transact(&application, &id, radical_and_attachment_commands(radical));
         let reply = export(&application, "export", &id);
         assert_eq!(reply["outcome"], "partial", "{radical}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-svg-7", "{radical}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-svg-8", "{radical}: {reply}");
 
         let mut features = Vec::new();
         let losses = reply["loss_report"]
@@ -214,8 +214,8 @@ fn render_scene_carries_dots_and_marks() -> TestResult {
     );
     let reply = scene(&application, "scene", &id);
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-scene-6", "{reply}");
-    assert_eq!(reply["result"]["model"], "chemifree-scene-6", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-scene-7", "{reply}");
+    assert_eq!(reply["result"]["model"], "chemifree-scene-7", "{reply}");
     assert_eq!(reply["result"]["not_laid_out"], json!([]), "{reply}");
     assert_eq!(reply["loss_report"], json!([]), "{reply}");
 

@@ -20,6 +20,7 @@ fn add(points: [Point; 4]) -> Command {
         points,
         line_width_pt: Some(2.5),
         arrow: None,
+        style: None,
         parent: None,
         index: None,
     }
@@ -94,6 +95,7 @@ fn repeated_and_degenerate_defining_points_are_preserved_with_noop_and_distinct_
     doc.apply(&[Command::AddPolygon {
         vertices: vec![point(0., 0.); 4],
         line_width_pt: None,
+        style: None,
         parent: None,
         index: None,
     }])

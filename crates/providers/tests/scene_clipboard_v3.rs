@@ -22,6 +22,7 @@ fn copied_widths_keep_native26_and_recovery_undo_without_rewriting_the_source() 
                 graphic: Graphic {
                     line_width_pt: Some(2.75),
                     arrow: None,
+                    style: None,
                     shape: GraphicShape::Line,
                     points: vec![
                         Point::new(0.0, 0.0).unwrap(),
@@ -35,6 +36,7 @@ fn copied_widths_keep_native26_and_recovery_undo_without_rewriting_the_source() 
                 graphic: Graphic {
                     line_width_pt: None,
                     arrow: None,
+                    style: None,
                     shape: GraphicShape::Arrow,
                     points: vec![
                         Point::new(20.0, 0.0).unwrap(),
@@ -89,7 +91,7 @@ fn copied_widths_keep_native26_and_recovery_undo_without_rewriting_the_source() 
     app.save("styled-target", None, 2).unwrap();
     let target_path = root.path().join("documents/styled-target.json");
     let native: Value = serde_json::from_slice(&fs::read(&target_path).unwrap()).unwrap();
-    assert_eq!(native["format_version"], 33);
+    assert_eq!(native["format_version"], 34);
     assert_eq!(
         native["document"]["objects"][1]["state"]["line_width_pt"],
         2.75

@@ -8,7 +8,7 @@ use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
     ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto,
-    ReferenceDto,
+    GraphicStyleDto, ReferenceDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -149,6 +149,8 @@ pub enum SceneObjectView {
         parent: Option<String>,
         line_width_pt: Option<f64>,
         arrow: Option<ArrowStyleDto>,
+        /// Null draws the default style; always present (P36 S2a).
+        style: Option<GraphicStyleDto>,
         shape: GraphicShapeDto,
         points: Vec<PositionView>,
     },

@@ -11,7 +11,8 @@ use super::{
     ClipboardIdMapping, DocumentResult, Known, OperationResponse, OperationResult, Outcome, failure,
 };
 use crate::contract::{
-    self, ArrowStyleDto, DocumentView, GraphicShapeDto, PointDto, SceneObjectView, SelectionDto,
+    self, ArrowStyleDto, DocumentView, GraphicShapeDto, GraphicStyleDto, PointDto, SceneObjectView,
+    SelectionDto,
 };
 use crate::scene_clipboard;
 use crate::{Application, ApplicationError, CapabilityCatalog, DocumentRepository};
@@ -140,6 +141,7 @@ pub(crate) fn mapping(
                     shape,
                     line_width_pt,
                     arrow,
+                    style,
                     ..
                 },
             ) => {
@@ -155,6 +157,7 @@ pub(crate) fn mapping(
                 if !matches
                     || graphic.line_width_pt != *line_width_pt
                     || graphic.arrow.map(ArrowStyleDto::from) != *arrow
+                    || graphic.style.clone().map(GraphicStyleDto::from) != *style
                 {
                     return Err(invalid_mapping());
                 }

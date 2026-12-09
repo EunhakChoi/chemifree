@@ -8,7 +8,9 @@ use super::{
     fragment_display, unique, validated_title,
 };
 use crate::scene;
-use crate::scene::{DeleteMode, Graphic, GraphicShape, MAX_REFERENCES, ObjectKind, SceneObject};
+use crate::scene::{
+    DeleteMode, Graphic, GraphicShape, GraphicStyle, MAX_REFERENCES, ObjectKind, SceneObject,
+};
 use crate::states::AtomKind;
 use crate::stereo::{
     AtomConfiguration, BondConfiguration, CenterState, DoubleBondState, Graph, StereoError,
@@ -486,6 +488,7 @@ impl Draft {
                 points,
                 line_width_pt,
                 arrow,
+                style,
                 parent,
                 index,
             } => {
@@ -494,6 +497,7 @@ impl Draft {
                     points: points.to_vec(),
                     line_width_pt: *line_width_pt,
                     arrow: *arrow,
+                    style: style.clone(),
                 };
                 graphic.validate()?;
                 let id = self.allocate_object()?;
@@ -516,6 +520,7 @@ impl Draft {
             Command::AddPolygon {
                 vertices,
                 line_width_pt,
+                style,
                 parent,
                 index,
             } => {
@@ -524,6 +529,7 @@ impl Draft {
                     points: vertices.clone(),
                     line_width_pt: *line_width_pt,
                     arrow: None,
+                    style: style.clone(),
                 };
                 graphic.validate()?;
                 let id = self.allocate_object()?;
@@ -565,6 +571,17 @@ impl Draft {
                         return Err(EditError::GraphicCommandMismatch);
                     }
                     graphic.arrow = *arrow;
+                    graphic.validate()?;
+                }
+            }
+            Command::SetGraphicStyle { object, style } => {
+                self.content.scene.require(*object, ObjectKind::Graphic)?;
+                if let Some(SceneObject::Graphic(graphic)) =
+                    self.content.scene.objects.get_mut(object)
+                {
+                    // Normalizing first makes an all-default style equal the stored None, so an
+                    // unchanged style leaves the change set empty.
+                    graphic.style = GraphicStyle::normalized(style.clone());
                     graphic.validate()?;
                 }
             }

@@ -330,7 +330,7 @@ test('removing the page setup of a drawing without graphics clears the layout an
 test('a layout of a drawing without a page setup has no page grid', async () => {
   const service = fakeService()
   const drawing = { id: 'd', revision: 1, scene: { objects: [{ kind: 'graphic', id: 's2' }] } }
-  const graphic = { kind: 'graphic', id: 's2', width: 1.5, marks: [{ shape: 'line', x1: 0, y1: 0, x2: 10, y2: 10 }] }
+  const graphic = { kind: 'graphic', id: 's2', width: 1.5, marks: [{ shape: 'line', x1: 0, y1: 0, x2: 10, y2: 10 }], style: null }
   const runner = new SceneLayoutRunner(service.show(drawing))
   runner.attach()
   await service.resolve(0, checkedScene(1, null, [graphic]))

@@ -33,6 +33,13 @@ const PAGE_SETUP: usize = 512;
 const ABBREVIATION: usize = 192;
 // v33: one non-null arrow reserves 96 bytes; see the bound notes above history_weight.
 const ARROW: usize = 96;
+// v34: one non-null graphic style reserves 64 bytes. Its longest JSON,
+// `,"style":{"color":"#RRGGBB","dash":"dashed","fill":"#RRGGBB"}`, is 61 bytes ("dotted" is
+// as long); 64 is the next multiple of 32. See the bound notes above history_weight.
+const STYLE: usize = 64;
+// v34: the 13-byte `,"style":null` key that every graphic state now carries, reserved in the
+// physical weight of a two-point graphic only, so admission weights stay unchanged.
+const STYLE_KEY: usize = 32;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -56,6 +63,10 @@ fn arrow_weight(graphic: &Graphic) -> usize {
     if graphic.arrow.is_some() { ARROW } else { 0 }
 }
 
+fn style_weight(graphic: &Graphic) -> usize {
+    if graphic.style.is_some() { STYLE } else { 0 }
+}
+
 fn object_weight(object: &SceneObject) -> usize {
     object_weight_with(object, false)
 }
@@ -72,12 +83,16 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
         SceneObject::Graphic(graphic)
             if matches!(graphic.shape, GraphicShape::Polygon | GraphicShape::Spline) =>
         {
-            256 + 96 * graphic.points.len() + arrow_weight(graphic)
+            256 + 96 * graphic.points.len() + arrow_weight(graphic) + style_weight(graphic)
         }
         // Native v26's width field still fits this reservation: at most 244 JSON
         // bytes for id/state, the longest two-point shape and five <=25-byte f64 lexemes.
         // Keeping it unchanged preserves every old current/history admission limit.
-        SceneObject::Graphic(graphic) => 256 + arrow_weight(graphic),
+        SceneObject::Graphic(graphic) => {
+            256 + arrow_weight(graphic)
+                + style_weight(graphic)
+                + if admission { 0 } else { STYLE_KEY }
+        }
         SceneObject::Group { children } => 128 + ids_weight(children.len()),
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
@@ -146,6 +161,13 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // their admission weights. Its worst case still fits the 256-byte two-point reservation: the
 // 244-byte bound in `object_weight_with` assumes 25-byte f64 lexemes, but serde_json writes at
 // most 24, so an arrowless graphic is at most 239 + 13 = 252 bytes.
+// v34 adds a nullable `style` key to every graphic state. A non-null style reserves 64 more
+// bytes for admission and physical encoding (longest JSON 61 bytes). The 13-byte `,"style":null`
+// takes an arrowless, styleless two-point graphic to at most 239 + 13 + 13 = 265 bytes, so its
+// physical weight reserves STYLE_KEY = 32 more (288); admission weights are unchanged. That is
+// at most 32 extra physical bytes per current object, inside the existing <=1,024 per object
+// (1,000 x 1,024 = 1,024,000) current reserve, and 288/256 < 6/5 for history, so the
+// 61,537,754-byte whole-file bound is unchanged.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())

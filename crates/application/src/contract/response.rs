@@ -15,7 +15,7 @@ use super::page_setup::page_setup_view;
 use super::request::SelectionDto;
 use super::scene::{
     ArrowStyleDto, CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GraphicShapeDto,
-    ReferenceDto, ReferenceTargetDto,
+    GraphicStyleDto, ReferenceDto, ReferenceTargetDto,
 };
 use super::settings::settings_view;
 use super::stereo::{MarkDto, StereoView};
@@ -269,6 +269,7 @@ impl DocumentResponse {
                                     parent,
                                     line_width_pt: graphic.line_width_pt,
                                     arrow: graphic.arrow.map(ArrowStyleDto::from),
+                                    style: graphic.style.clone().map(GraphicStyleDto::from),
                                     shape: match graphic.shape {
                                         GraphicShape::Line => GraphicShapeDto::Line,
                                         GraphicShape::Rectangle => GraphicShapeDto::Rectangle,

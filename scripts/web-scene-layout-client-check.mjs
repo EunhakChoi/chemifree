@@ -42,7 +42,7 @@ function drawing(id, revision, objects = [{ kind: 'graphic', id: 's2' }, { kind:
 }
 
 function graphicLayout() {
-  return { kind: 'graphic', id: 's2', width: 1.5, marks: [{ shape: 'line', x1: 0, y1: 0, x2: 10, y2: 10 }] }
+  return { kind: 'graphic', id: 's2', width: 1.5, marks: [{ shape: 'line', x1: 0, y1: 0, x2: 10, y2: 10 }], style: null }
 }
 
 function imageLayout() {
@@ -52,7 +52,7 @@ function imageLayout() {
 /** A `render.scene` answer for one snapshot of the document `documentId`. */
 function sceneReply(documentId, revision) {
   return {
-    model: 'chemifree-scene-6',
+    model: 'chemifree-scene-7',
     fontTable: 'fonts',
     viewBox: { x: 0, y: 0, width: 100, height: 50 },
     snapshot: { documentId, revision },
@@ -352,7 +352,7 @@ test('attach after detach asks for the snapshot on screen again', () => {
   assert.deepEqual(service.asked(), ['d@1', 'd@1'])
 })
 
-const graphicWith = (...marks) => ({ kind: 'graphic', id: 's2', width: 1.5, marks })
+const graphicWith = (...marks) => ({ kind: 'graphic', id: 's2', width: 1.5, marks, style: null })
 
 const MOVES = [
   {
@@ -389,6 +389,12 @@ const MOVES = [
     name: 'graphic with a cubic mark',
     input: graphicWith({ shape: 'cubic', points: [{ x: 0, y: 0 }, { x: 1, y: 2 }, { x: 3, y: 4 }, { x: 5, y: 6 }] }),
     expected: graphicWith({ shape: 'cubic', points: [{ x: 12, y: -5 }, { x: 13, y: -3 }, { x: 15, y: -1 }, { x: 17, y: 1 }] }),
+    translate: translatedGraphicLayout,
+  },
+  {
+    name: 'styled graphic keeps its style and',
+    input: { ...graphicWith({ shape: 'line', x1: 1, y1: 2, x2: 3, y2: 4 }), style: { color: '#FF0000', dash: 'dashed', fill: null } },
+    expected: { ...graphicWith({ shape: 'line', x1: 13, y1: -3, x2: 15, y2: -1 }), style: { color: '#FF0000', dash: 'dashed', fill: null } },
     translate: translatedGraphicLayout,
   },
   {

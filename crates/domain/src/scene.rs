@@ -13,6 +13,7 @@
 
 mod arrangement;
 pub mod arrow;
+pub mod graphic_style;
 mod transform;
 
 pub(crate) use arrangement::plan as plan_arrangement;
@@ -21,6 +22,7 @@ pub use arrangement::{
     ObjectArrangement,
 };
 pub use arrow::ArrowStyle;
+pub use graphic_style::{GraphicDash, GraphicStyle};
 pub(crate) use transform::PreparedTransform;
 pub use transform::{
     SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedPosition,
@@ -89,6 +91,8 @@ pub struct Graphic {
     pub line_width_pt: Option<f64>,
     /// None draws the shape's default: an arrow's full head at its second point, no head on a spline.
     pub arrow: Option<ArrowStyle>,
+    /// None draws the default style (theme foreground stroke, solid, no fill); Some is an explicit, non-default style (P36 S2a).
+    pub style: Option<GraphicStyle>,
     pub shape: GraphicShape,
     /// Exactly two endpoints/corners for the original shapes, 3–64 ordered polygon vertices, or four cubic defining points.
     pub points: Vec<Point>,
@@ -113,6 +117,9 @@ impl Graphic {
         if let Some(arrow) = self.arrow {
             arrow.validate_for(self.shape)?;
         }
+        if let Some(style) = &self.style {
+            style.validate_for(self.shape)?;
+        }
         Ok(())
     }
 
@@ -120,6 +127,7 @@ impl Graphic {
         Ok(Self {
             line_width_pt: self.line_width_pt,
             arrow: self.arrow,
+            style: self.style.clone(),
             shape: self.shape,
             points: self
                 .points
@@ -200,6 +208,16 @@ pub(crate) fn valid_caption_run_text(text: &str) -> bool {
             .any(|ch| ch.is_control() || matches!(ch, '\u{2028}' | '\u{2029}'))
 }
 
+/// Shared colour profile for caption runs and graphic styles: canonical opaque sRGB `#RRGGBB`
+/// with uppercase ASCII hex digits.
+pub(crate) fn valid_canonical_color(color: &str) -> bool {
+    color.len() == 7
+        && color.starts_with('#')
+        && color.as_bytes()[1..]
+            .iter()
+            .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(byte))
+}
+
 impl Caption {
     /// Validate edits and every restored/history state without truncating input.
     ///
@@ -212,15 +230,12 @@ impl Caption {
             || self.runs.len() > 32
             || bytes > 16_384
             || self.runs.iter().any(|run| {
-                run.color.as_ref().is_some_and(|color| {
-                    color.len() != 7
-                        || !color.starts_with('#')
-                        || !color.as_bytes()[1..]
-                            .iter()
-                            .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(byte))
-                }) || run
-                    .size_pt
-                    .is_some_and(|size| !size.is_finite() || !LABEL_SIZE_RANGE.contains(&size))
+                run.color
+                    .as_deref()
+                    .is_some_and(|color| !valid_canonical_color(color))
+                    || run
+                        .size_pt
+                        .is_some_and(|size| !size.is_finite() || !LABEL_SIZE_RANGE.contains(&size))
                     || !valid_caption_run_text(&run.text)
             })
             || !self
@@ -321,6 +336,8 @@ pub enum SceneError {
     GraphicCommandMismatch,
     /// An arrow appearance violates its shape rules.
     GraphicArrowInvalid,
+    /// A graphic style violates its colour, fill or canonical-form rules.
+    GraphicStyleInvalid,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -374,12 +391,13 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 35] = [
+    pub const ALL: [Self; 36] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
         Self::GraphicCommandMismatch,
         Self::GraphicArrowInvalid,
+        Self::GraphicStyleInvalid,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -420,6 +438,7 @@ impl SceneError {
             Self::GraphicGeometryInvalid => "graphic_geometry_invalid",
             Self::GraphicCommandMismatch => "graphic_command_mismatch",
             Self::GraphicArrowInvalid => "graphic_arrow_invalid",
+            Self::GraphicStyleInvalid => "graphic_style_invalid",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",

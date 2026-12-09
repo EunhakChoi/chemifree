@@ -3,7 +3,7 @@ import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
-  type FragmentDisplayRun, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
+  type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
   type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   isImageOrientation, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
@@ -210,6 +210,30 @@ function isGraphicArrow(value: unknown, shape: unknown): boolean {
   return value === undefined || value === null || isArrowStyleFor(value, shape)
 }
 
+const DASHES: readonly unknown[] = GRAPHIC_DASHES
+
+/**
+ * Whether `value` is a stored graphic style, under the domain rules except the shape: exactly the keys color, dash and
+ * fill; color and fill null or canonical `#RRGGBB` (`isCaptionColor`); a known dash; never the all-default style, which the
+ * service stores as null. The render.scene reader uses this; graphics with a shape use `isGraphicStyleFor`.
+ */
+export function isGraphicStyle(value: unknown): value is GraphicStyle {
+  if (!isRecord(value) || !onlyKeys(value, ['color', 'dash', 'fill'])) return false
+  const { color, dash, fill } = value
+  if (!DASHES.includes(dash) || (color !== null && !isCaptionColor(color)) || (fill !== null && !isCaptionColor(fill))) return false
+  return !(color === null && dash === 'solid' && fill === null)
+}
+
+/** `isGraphicStyle`, and only a rectangle, ellipse or polygon holds a fill. Shared by the snapshot reader and the scene clipboard. */
+export function isGraphicStyleFor(value: unknown, shape: unknown): value is GraphicStyle {
+  return isGraphicStyle(value) && (value.fill === null || shape === 'rectangle' || shape === 'ellipse' || shape === 'polygon')
+}
+
+/** Absent (older replies) or null is the default style; otherwise `isGraphicStyleFor`. */
+function isGraphicStyleField(value: unknown, shape: unknown): boolean {
+  return value === undefined || value === null || isGraphicStyleFor(value, shape)
+}
+
 function isSceneObject(value: unknown): value is SceneObject {
   if (!isRecord(value) || typeof value.id !== 'string' || (value.parent !== null && typeof value.parent !== 'string')) return false
   switch (value.kind) {
@@ -232,6 +256,7 @@ function isSceneObject(value: unknown): value is SceneObject {
         isSceneGraphicShape(value.shape) &&
         (value.line_width_pt === undefined || value.line_width_pt === null || (isFiniteNumber(value.line_width_pt) && value.line_width_pt >= SETTING_RANGES.line_width_pt[0] && value.line_width_pt <= SETTING_RANGES.line_width_pt[1])) &&
         isGraphicArrow(value.arrow, value.shape) &&
+        isGraphicStyleField(value.style, value.shape) &&
         Array.isArray(value.points) && graphicPointCountValid(value.shape, value.points.length) &&
         value.points.every((point) => isRecord(point) && isFiniteNumber(point.x) && isFiniteNumber(point.y) && ((value.shape !== 'polygon' && value.shape !== 'spline') || (Math.abs(point.x) <= 100_000 && Math.abs(point.y) <= 100_000)))
       )

@@ -6,6 +6,7 @@
  */
 import type { TwoPointGraphicObject } from '@/editor/graphic-points'
 import type { DocumentView, GraphicMark, Position, RenderScene, SceneObjectLayout, ScenePages } from '@/lib/document-contract'
+import type { GraphicDash } from '@/lib/document-contract/model'
 
 /** A graphic of the layout, as `render.scene` lists it. */
 export type GraphicLayout = Extract<SceneObjectLayout, { kind: 'graphic' }>
@@ -270,7 +271,13 @@ export function pageListView(state: SceneLayoutState, document: DocumentView, ge
 
 /** A graphic moved by `delta`, as a new layout: the answered layout is not changed. */
 export function translatedGraphicLayout(graphic: GraphicLayout, delta: Position): GraphicLayout {
-  return { kind: 'graphic', id: graphic.id, width: graphic.width, marks: graphic.marks.map((mark) => translatedMark(mark, delta)) }
+  return {
+    kind: 'graphic',
+    id: graphic.id,
+    width: graphic.width,
+    marks: graphic.marks.map((mark) => translatedMark(mark, delta)),
+    style: graphic.style,
+  }
 }
 
 /** An image moved by `delta`, as a new layout: the answered layout is not changed. */
@@ -332,6 +339,29 @@ export function imagePaint(image: ImageLayout): ImagePaint {
     width: odd ? image.height : image.width,
     height: odd ? image.width : image.height,
     matrix: [a, b, c, d, e, f],
+  }
+}
+
+/**
+ * The dash of a graphic's stroke as the drawing writes it (`graphic_dash`, crates/application/src/svg/writer.rs):
+ * dashed is 3w on and 2w off with butt caps; dotted is a zero-length dash every 2w with round caps (true dots).
+ * Each non-zero length is at least 0.5 pt and rounded to the hundredth, and `width` is the layout's effective width w.
+ * Solid draws no dash, so it returns null.
+ */
+export function graphicDashPaint(dash: GraphicDash, width: number): { strokeDasharray: string; strokeLinecap: 'butt' | 'round' } | null {
+  // Math.round on the hundredths is the writer's `round2` (js_round in crates/application/src/svg/geometry.rs).
+  const length = (multiple: number): number => Math.round(Math.max(multiple * width, 0.5) * 100) / 100
+  switch (dash) {
+    case 'solid':
+      return null
+    case 'dashed':
+      return { strokeDasharray: `${length(3)} ${length(2)}`, strokeLinecap: 'butt' }
+    case 'dotted':
+      return { strokeDasharray: `0 ${length(2)}`, strokeLinecap: 'round' }
+    default: {
+      const unhandled: never = dash
+      throw new Error(`Unhandled graphic dash: ${JSON.stringify(unhandled)}`)
+    }
   }
 }
 

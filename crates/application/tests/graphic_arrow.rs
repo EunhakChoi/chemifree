@@ -1299,8 +1299,8 @@ fn clipboard_arrow_key_is_version_gated() -> TestResult {
             "clipboard_scene_fragment_invalid",
         ),
         (
-            "a version 8 payload",
-            with_version(&arrowed, 8),
+            "a version 9 payload",
+            with_version(&arrowed, 9),
             "clipboard_format_unsupported",
         ),
     ];

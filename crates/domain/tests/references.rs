@@ -30,6 +30,7 @@ fn graphic(x: f64) -> Command {
         graphic: Graphic {
             line_width_pt: None,
             arrow: None,
+            style: None,
             shape: GraphicShape::Line,
             points: vec![
                 Point::new(x, 0.0).unwrap(),

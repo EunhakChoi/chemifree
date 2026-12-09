@@ -14,6 +14,7 @@ fn document() -> Document {
         points: [Point::new(-100000., 100000.).unwrap(); 4],
         line_width_pt: Some(10.),
         arrow: None,
+        style: None,
         parent: None,
         index: None,
     }])
@@ -75,6 +76,26 @@ fn strip_arrow(value: &mut Value) {
     }
 }
 
+/// Removes every `style` key from a graphic at any depth. Versions below 34 forbid the key.
+fn strip_style(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("style");
+            }
+            for child in object.values_mut() {
+                strip_style(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_style(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn native30_current_history_and_draft_preserve_every_vertex_and_fit_physical_reservation() {
     let root = tempfile::tempdir().unwrap();
@@ -90,7 +111,7 @@ fn native30_current_history_and_draft_preserve_every_vertex_and_fit_physical_res
     let path = root.path().join("documents/spline-native.json");
     let bytes = fs::read(path).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 33);
+    assert_eq!(raw["format_version"], 34);
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     assert!(bytes.len() <= doc.persistence_weight());
     assert!((bytes.len() as u64) < MAX_DOCUMENT_BYTES);
@@ -124,6 +145,7 @@ fn old_headers_and_malformed_history_only_spline_refuse_without_rewriting() {
             let mut old = template.clone();
             strip_page_setup(&mut old);
             strip_arrow(&mut old);
+            strip_style(&mut old);
             old["format_version"] = json!(version);
             let bytes = serde_json::to_vec(&old).unwrap();
             fs::write(&path, &bytes).unwrap();
@@ -167,6 +189,7 @@ fn version28_document_and_draft_archive_exact_bytes_before_rewrite_to29() {
     doc.apply(&[Command::AddPolygon {
         vertices: vec![Point::new(0., 0.).unwrap(); 3],
         line_width_pt: None,
+        style: None,
         parent: None,
         index: None,
     }])
@@ -176,6 +199,7 @@ fn version28_document_and_draft_archive_exact_bytes_before_rewrite_to29() {
     let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_page_setup(&mut value);
     strip_arrow(&mut value);
+    strip_style(&mut value);
     value["format_version"] = json!(28);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&path, &original).unwrap();
@@ -198,6 +222,7 @@ fn version28_document_and_draft_archive_exact_bytes_before_rewrite_to29() {
     let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_page_setup(&mut value);
     strip_arrow(&mut value);
+    strip_style(&mut value);
     value["format_version"] = json!(28);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&path, &original).unwrap();
@@ -233,6 +258,7 @@ fn full_cubic_forest_with_retained_history_stays_below_encoding_reservation_and6
                     points: [Point::new(1.2345678901234567, -9.876543210987654).unwrap(); 4],
                     line_width_pt: Some(0.1),
                     arrow: None,
+                    style: None,
                     parent: None,
                     index: None,
                 })

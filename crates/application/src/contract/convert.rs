@@ -389,6 +389,7 @@ fn to_command(
             graphic: Graphic {
                 line_width_pt: None,
                 arrow: None,
+                style: None,
                 shape: match shape {
                     GraphicShapeDto::Line => GraphicShape::Line,
                     GraphicShapeDto::Rectangle => GraphicShape::Rectangle,
@@ -413,6 +414,10 @@ fn to_command(
             object: instance_id(object)?,
             arrow: arrow.map(Into::into),
         },
+        CommandDto::SetGraphicStyle { object, style } => Command::SetGraphicStyle {
+            object: instance_id(object)?,
+            style: style.clone().map(Into::into),
+        },
         CommandDto::AddSpline {
             points,
             parent,
@@ -426,6 +431,7 @@ fn to_command(
             ],
             line_width_pt: None,
             arrow: None,
+            style: None,
             parent: parent.as_deref().map(instance_id).transpose()?,
             index: *index,
         },
@@ -449,6 +455,7 @@ fn to_command(
                 .map(point)
                 .collect::<Result<_, _>>()?,
             line_width_pt: None,
+            style: None,
             parent: parent.as_deref().map(instance_id).transpose()?,
             index: *index,
         },

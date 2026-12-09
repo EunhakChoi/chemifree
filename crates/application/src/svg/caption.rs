@@ -33,7 +33,7 @@ const CAPTION_DESCENT: f64 = 0.4;
 /// caption by 2.
 const CAPTION_PADDING: f64 = 2.0;
 /// The colour of a run with no stored colour. The theme foreground is black in an exported drawing.
-const DEFAULT_COLOR: &str = "#000000";
+pub(super) const DEFAULT_COLOR: &str = "#000000";
 /// The opacity of a caption's shadow group, as the shadow layer of `SceneCaption` in
 /// `scene-caption.tsx` sets it.
 const SHADOW_OPACITY: f64 = 0.35;

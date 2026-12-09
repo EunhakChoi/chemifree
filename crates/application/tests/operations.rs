@@ -725,6 +725,7 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_polygon_vertices",
             "set_graphic_line_width",
             "set_graphic_arrow",
+            "set_graphic_style",
             "group",
             "ungroup",
             "reorder",
@@ -777,6 +778,7 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_polygon_vertices",
             "set_graphic_line_width",
             "set_graphic_arrow",
+            "set_graphic_style",
             "add_caption",
             "update_caption",
             "contract_fragment",
@@ -835,12 +837,12 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "split_stereo_group"
         ]
     );
-    assert_eq!(commands.len(), 56, "{commands:?}");
+    assert_eq!(commands.len(), 57, "{commands:?}");
     assert_eq!(capabilities.len(), 11, "{capabilities:?}");
     assert_eq!(
         transaction["sub_operations"].as_array().unwrap().len(),
-        67,
-        "56 command rows and 11 capability rows"
+        68,
+        "57 command rows and 11 capability rows"
     );
     assert_eq!(document_count(&app), 1, "no part changed anything");
 }

@@ -7,8 +7,8 @@ use super::{
 use crate::image::{Image, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
-    ArrowStyle, Caption, DeleteMode, Graphic, ObjectArrangement, SceneReference, Selection,
-    SelectionTransform,
+    ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, SceneReference,
+    Selection, SelectionTransform,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -163,6 +163,8 @@ pub enum Command {
         line_width_pt: Option<f64>,
         /// A pasted spline's arrow; the wire add_spline always sends None.
         arrow: Option<ArrowStyle>,
+        /// A pasted spline's style; the wire add_spline always sends None.
+        style: Option<GraphicStyle>,
         parent: Option<ObjectId>,
         index: Option<usize>,
     },
@@ -171,10 +173,12 @@ pub enum Command {
         object: ObjectId,
         points: [Point; 4],
     },
-    /// Adds a closed stroke-only polygon.
+    /// Adds a closed polygon: stroke-only unless a pasted style gives it a fill.
     AddPolygon {
         vertices: Vec<Point>,
         line_width_pt: Option<f64>,
+        /// A pasted polygon's style; the wire add_polygon always sends None.
+        style: Option<GraphicStyle>,
         parent: Option<ObjectId>,
         index: Option<usize>,
     },
@@ -198,6 +202,12 @@ pub enum Command {
     SetGraphicArrow {
         object: ObjectId,
         arrow: Option<ArrowStyle>,
+    },
+    /// Replaces one graphic's whole style (stroke color, dash and, for closed shapes, fill), or
+    /// with None restores the default style. An explicit all-default style is stored as None.
+    SetGraphicStyle {
+        object: ObjectId,
+        style: Option<GraphicStyle>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of
     /// the earliest of them; they keep their order.

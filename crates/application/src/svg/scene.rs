@@ -5,6 +5,7 @@
 use serde::Serialize;
 
 use super::geometry::{self, Point};
+use crate::contract::GraphicStyleDto;
 use crate::{
     ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, GraphicShapeDto, ImageOrientationView,
     PositionView,
@@ -12,7 +13,8 @@ use crate::{
 
 /// One primitive of a graphic, in the order it is painted (`SceneGraphic`,
 /// `scene-graphic.tsx`, which paints this layout). A head is filled as well as stroked
-/// (`structure-canvas.tsx:1204`); an open head and every other mark are stroked only.
+/// (`structure-canvas.tsx:1204`); a rectangle, an ellipse or a polygon is filled only when its
+/// graphic stores a fill, and a line, an open head and a cubic are stroked only.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum GraphicMark {
@@ -46,11 +48,14 @@ pub enum GraphicMark {
 pub enum ObjectLayout {
     /// An instance: the drawing of the `InstanceLayout` with this id.
     Instance { id: String },
-    /// A graphic, with its stroke width in pt and its marks.
+    /// A graphic, with its stroke width in pt, its marks and its stored style.
     Graphic {
         id: String,
         width: f64,
         marks: Vec<GraphicMark>,
+        /// The stored style, null for the default: the canvas then paints the theme foreground, the
+        /// drawing #000000. Dash and fill change no geometry.
+        style: Option<GraphicStyleDto>,
     },
     /// An image's displayed rectangle in pt and the orientation its stored PNG is drawn with in
     /// it (`scene-image.tsx`). Its bytes are not laid out.
