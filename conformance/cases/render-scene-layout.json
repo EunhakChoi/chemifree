@@ -67,12 +67,12 @@
       },
       "expect": {
         "outcome": "ok",
-        "model_id": "chemifree-scene-8",
+        "model_id": "chemifree-scene-9",
         "document_revision": 1,
         "loss_report": [],
         "diagnostics": [],
         "result": {
-          "model": "chemifree-scene-8",
+          "model": "chemifree-scene-9",
           "font_table": "chemifree-label-advance-1",
           "view_box": {
             "x": -4,

@@ -1231,11 +1231,11 @@ fn render_scene_carries_the_style() -> TestResult {
     )?;
 
     let before = render_reply(&application, &id)?;
-    assert_eq!(before["model_id"], "chemifree-scene-8", "{before}");
-    assert_eq!(before["result"]["model"], "chemifree-scene-8", "{before}");
+    assert_eq!(before["model_id"], "chemifree-scene-9", "{before}");
+    assert_eq!(before["result"]["model"], "chemifree-scene-9", "{before}");
     let marks = layout_graphic(&before, "s2")?["marks"].clone();
     let svg = svg_reply(&application, &id)?;
-    assert_eq!(svg["model_id"], "chemifree-svg-9", "{svg}");
+    assert_eq!(svg["model_id"], "chemifree-svg-10", "{svg}");
     let mut plain = Vec::new();
     for (format, signature, model) in PICTURES {
         plain.push(picture(&application, &id, format, signature, model)?);
@@ -1259,7 +1259,7 @@ fn render_scene_carries_the_style() -> TestResult {
         "a style leaves the marks of the graphic as they were"
     );
     let styled_svg = svg_reply(&application, &id)?;
-    assert_eq!(styled_svg["model_id"], "chemifree-svg-9", "{styled_svg}");
+    assert_eq!(styled_svg["model_id"], "chemifree-svg-10", "{styled_svg}");
 
     for ((format, signature, model), before_bytes) in PICTURES.into_iter().zip(plain) {
         let bytes = picture(&application, &id, format, signature, model)?;
@@ -1504,8 +1504,8 @@ fn clipboard_style_key_is_version_gated() -> TestResult {
             "clipboard_scene_fragment_invalid",
         ),
         (
-            "a version 10 payload",
-            with_version(&styled, 10),
+            "a version 11 payload",
+            with_version(&styled, 11),
             "clipboard_format_unsupported",
         ),
     ];

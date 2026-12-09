@@ -1,6 +1,6 @@
 {
   "id": "svg-export-caption",
-  "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-9 and an empty loss report",
+  "title": "A caption of drawable characters exports as SVG text with run styles under chemifree-svg-10 and an empty loss report",
   "requirements": [
     "RENDER-01"
   ],
@@ -61,7 +61,7 @@
       },
       "expect": {
         "loss_report": [],
-        "model_id": "chemifree-svg-9",
+        "model_id": "chemifree-svg-10",
         "outcome": "ok",
         "result": {
           "media_type": "image/svg+xml",

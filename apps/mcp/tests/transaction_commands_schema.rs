@@ -27,8 +27,11 @@ type TestResult = Result<(), Box<dyn Error>>;
 /// The tool whose `commands` argument this file checks.
 const TRANSACTION_TOOL: &str = "chemifree_document_transaction";
 
-/// The budget of the `tools/list` result in bytes: 64 KiB.
-const TOOLS_LIST_BUDGET_BYTES: usize = 65_536;
+/// The budget of the `tools/list` result in bytes: 128 KiB, a temporary tripwire. The 64 KiB
+/// alarm tripped at 66,736 bytes in P36 S4a; the user chose (2026-12-09) to build the D4 fallback
+/// (an open commands schema plus a schema tool) after every remaining track, and to raise the
+/// tripwire until then.
+const TOOLS_LIST_BUDGET_BYTES: usize = 131_072;
 
 /// The server whose tool list the tests read. Listing reads only the router, so the address is never contacted.
 fn server() -> Result<ChemifreeServer, Box<dyn Error>> {
@@ -203,7 +206,7 @@ fn the_tool_list_fits_its_byte_budget() -> TestResult {
     let size = serde_json::to_vec(&json!({ "tools": server()?.listed_tools() }))?.len();
     assert!(
         size <= TOOLS_LIST_BUDGET_BYTES,
-        "the tools/list result is {size} bytes, over the {TOOLS_LIST_BUDGET_BYTES}-byte budget (P82 S4 D4): decide the fallback, the open commands schema plus a schema tool"
+        "the tools/list result is {size} bytes, over the {TOOLS_LIST_BUDGET_BYTES}-byte budget (P82 S4 D4, temporary): build the D4 fallback, the open commands schema plus a schema tool"
     );
     Ok(())
 }

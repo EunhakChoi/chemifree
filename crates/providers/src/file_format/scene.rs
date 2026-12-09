@@ -1,4 +1,4 @@
-//! The version 35 shapes: document, history, scene objects, references, selection, groups and
+//! The version 36 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,8 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v35 scene/history: groups, styled/aligned captions, Et display maps, and symbols.
+/// Current v36 scene/history: groups, styled/aligned captions, Et display maps, symbols, and
+/// orbitals.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -114,21 +115,31 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–35: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–36: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34–35: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–36: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
     },
-    /// v35 only (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// v35–36 (`check_symbol_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Symbol {
         symbol: StoredSymbolKind,
         position: StoredPoint,
         angle_deg: f64,
+        color: Option<String>,
+    },
+    /// v36 only (`check_orbital_fields`): every key required, `color` as null or the colour.
+    /// Validation is left to Document::restore.
+    Orbital {
+        orbital: StoredOrbitalKind,
+        position: StoredPoint,
+        size: f64,
+        angle_deg: f64,
+        fill: StoredOrbitalFill,
         color: Option<String>,
     },
 }
@@ -266,6 +277,30 @@ pub(super) enum StoredSymbolKind {
     Radical,
     LonePair,
     Dagger,
+}
+
+/// The kind of an orbital object (v36); the snake_case names are the stored strings.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredOrbitalKind {
+    S,
+    Oval,
+    Lobe,
+    P,
+    HybridPlus,
+    HybridMinus,
+    Dz2Plus,
+    Dz2Minus,
+    Dxy,
+}
+
+/// The fill of an orbital object (v36); the snake_case names are the stored strings.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredOrbitalFill {
+    Open,
+    Filled,
+    Shaded,
 }
 
 #[derive(Deserialize, Serialize)]

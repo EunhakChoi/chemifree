@@ -126,6 +126,30 @@ export function isSymbolKind(value: unknown): value is SymbolKind {
   return SYMBOL_KINDS.some((kind) => kind === value)
 }
 
+/** A scientific orbital's shape (CONTRACT.md add_orbital). Appearance only; no chemical meaning. */
+export type OrbitalKind = 's' | 'oval' | 'lobe' | 'p' | 'hybrid_plus' | 'hybrid_minus' | 'dz2_plus' | 'dz2_minus' | 'dxy'
+export const ORBITAL_KINDS: readonly OrbitalKind[] = ['s', 'oval', 'lobe', 'p', 'hybrid_plus', 'hybrid_minus', 'dz2_plus', 'dz2_minus', 'dxy']
+
+/** Whether `value` names an orbital kind. */
+export function isOrbitalKind(value: unknown): value is OrbitalKind {
+  return ORBITAL_KINDS.some((kind) => kind === value)
+}
+
+/** An orbital's fill (CONTRACT.md add_orbital): unfilled, solid in the stroke colour, or a 30% tint of it. */
+export type OrbitalFill = 'open' | 'filled' | 'shaded'
+export const ORBITAL_FILLS: readonly OrbitalFill[] = ['open', 'filled', 'shaded']
+
+/** Whether `value` names an orbital fill. */
+export function isOrbitalFill(value: unknown): value is OrbitalFill {
+  return ORBITAL_FILLS.some((fill) => fill === value)
+}
+
+/** The kinds that may be shaded (CONTRACT.md add_orbital). */
+export const SHADED_ORBITAL_KINDS: readonly OrbitalKind[] = ['s', 'oval', 'lobe', 'p']
+
+/** An orbital's size, the lobe length in pt, inclusive at both ends (CONTRACT.md add_orbital). */
+export const ORBITAL_SIZE_RANGE: readonly [number, number] = [4, 200]
+
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
@@ -135,6 +159,7 @@ export type SceneObject =
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null; style?: GraphicStyle | null }
   | { kind: 'symbol'; id: string; parent: string | null; symbol: SymbolKind; position: Position; angle_deg: number; color: string | null }
+  | { kind: 'orbital'; id: string; parent: string | null; orbital: OrbitalKind; position: Position; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

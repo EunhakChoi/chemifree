@@ -1,4 +1,4 @@
-//! Change-set codecs: version 35 change sets in both directions, and version 2 and 3 change sets
+//! Change-set codecs: version 36 change sets in both directions, and version 2 and 3 change sets
 //! read into domain change sets.
 
 use chemifree_domain::document::{Change, ChangeSet, PositionKey};

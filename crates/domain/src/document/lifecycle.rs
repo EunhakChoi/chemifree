@@ -195,6 +195,11 @@ impl Document {
                             RestoreError(format!("invalid symbol history: {error}"))
                         })?;
                     }
+                    if let SceneObject::Orbital(orbital) = object {
+                        orbital.validate().map_err(|error| {
+                            RestoreError(format!("invalid orbital history: {error}"))
+                        })?;
+                    }
                 }
             }
             set.validate_fragment_display_changes().map_err(|error| {

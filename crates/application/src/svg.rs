@@ -1,8 +1,8 @@
-//! Bounded SVG drawing of a document's atoms, bonds, graphics, images, captions and symbols
-//! (P38a1, P38b1, P38b2, P36 S3a). This is a pure text renderer over a `DocumentView`, with no
-//! font engine and no I/O. `document.export` with format `svg` (operations/svg.rs) serves it over
-//! HTTP and the CLI, so its markup is public output: a change to it needs `SVG_MODEL`, the goldens,
-//! the conformance cases and the loss table checked.
+//! Bounded SVG drawing of a document's atoms, bonds, graphics, images, captions, symbols and
+//! orbitals (P38a1, P38b1, P38b2, P36 S3a, P36 S4a). This is a pure text renderer over a
+//! `DocumentView`, with no font engine and no I/O. `document.export` with format `svg`
+//! (operations/svg.rs) serves it over HTTP and the CLI, so its markup is public output: a change
+//! to it needs `SVG_MODEL`, the goldens, the conformance cases and the loss table checked.
 //!
 //! The geometry and the label layout follow `apps/web/src/editor/geometry.ts` and `label.ts`, and
 //! the drawing order follows `structure-canvas.tsx`. `layout_drawing` exposes that layout as data,
@@ -24,6 +24,7 @@ mod font;
 mod geometry;
 mod label;
 mod losses;
+mod orbital;
 mod pages;
 mod region;
 mod scene;
@@ -42,6 +43,7 @@ pub use font::ADVANCE_TABLE_ID;
 pub use geometry::{LabelBox, Pattern, Point, Stroke};
 pub use label::{AtomLabel, ChunkAnchor, LabelDot, LabelMark, LabelRun, MarkRole};
 pub(crate) use losses::{id_list, layout_gaps, svg_losses};
+pub use orbital::{OrbitalMark, PathFill};
 pub use pages::{PageCell, PageRect, PageUnit, ScenePages};
 pub(crate) use pages::{page_delta, page_units};
 pub(crate) use region::{DrawnRegion, RegionRefusal, RegionRequest, drawn_region};
@@ -50,12 +52,12 @@ pub use symbol::SymbolMark;
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-9";
+pub const SVG_MODEL: &str = "chemifree-svg-10";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-8";
+pub const SCENE_MODEL: &str = "chemifree-scene-9";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -283,9 +285,9 @@ pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
 /// The paint list of `view`, in the order the web paints it (`structure-canvas.tsx:1056-1088`).
 /// An instance without a scene object comes first, as `placements` orders it. Then come the
 /// objects of `scene.objects` in order: each instance with a placement, each graphic, each image,
-/// each caption that `caption::layout_caption` lays out, and each symbol. A group has no entry,
-/// since it draws nothing, and a caption outside the drawn character set has none either. A
-/// graphic whose point count its shape does not admit draws nothing: the domain rejects it
+/// each caption that `caption::layout_caption` lays out, each symbol and each orbital. A group has
+/// no entry, since it draws nothing, and a caption outside the drawn character set has none either.
+/// A graphic whose point count its shape does not admit draws nothing: the domain rejects it
 /// (`Graphic::validate`).
 fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLayout> {
     let listed: BTreeSet<&str> = instance_object_ids(view).into_iter().collect();
@@ -366,6 +368,25 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                     color: color.clone(),
                 });
             }
+            SceneObjectView::Orbital {
+                id,
+                orbital,
+                position,
+                size,
+                angle_deg,
+                fill,
+                color,
+                ..
+            } => {
+                let (marks, ink) =
+                    orbital::orbital_marks(*orbital, *fill, *position, *size, *angle_deg);
+                objects.push(ObjectLayout::Orbital {
+                    id: id.clone(),
+                    marks,
+                    color: color.clone(),
+                    ink,
+                });
+            }
             SceneObjectView::Group { .. } => {}
         }
     }
@@ -434,10 +455,10 @@ fn atom_ink(instance: &InstanceLayout, id: &str, reach: f64) -> Option<(f64, f64
 }
 
 /// The view box of a drawing (`viewBox`): the union of every drawn atom's point grown by the reach
-/// of a bond's ink, of every label box grown by `LABEL_MARGIN`, of every graphic's and symbol's ink
-/// and every image's rectangle, each as the writer rounds it, and of every caption's reserved box.
-/// Each edge is moved outward to the hundredth. A drawing with no atom, graphic, image, caption or
-/// symbol has the empty box at the origin.
+/// of a bond's ink, of every label box grown by `LABEL_MARGIN`, of every graphic's, symbol's and
+/// orbital's ink and every image's rectangle, each as the writer rounds it, and of every caption's
+/// reserved box. Each edge is moved outward to the hundredth. A drawing with no atom, graphic,
+/// image, caption, symbol or orbital has the empty box at the origin.
 fn view_box_of(view: &DocumentView, layout: &DrawingLayout) -> ViewBox {
     let reach = bond_reach(view);
     let mut edges: Option<(f64, f64, f64, f64)> = None;

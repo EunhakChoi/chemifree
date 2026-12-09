@@ -157,6 +157,9 @@ impl Draft {
             if let Some(SceneObject::Symbol(symbol)) = self.content.scene.objects.get_mut(id) {
                 *symbol = symbol.translated(delta)?;
             }
+            if let Some(SceneObject::Orbital(orbital)) = self.content.scene.objects.get_mut(id) {
+                *orbital = orbital.translated(delta)?;
+            }
         }
         for key in &scope.positions {
             self.translate(key.instance, [key.atom], delta)?;

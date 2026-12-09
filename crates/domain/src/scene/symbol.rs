@@ -1,7 +1,10 @@
 //! Scientific symbols (P36 S3a): free-floating drawn glyphs with no chemical meaning. A symbol
 //! is never anchored to an atom, and nothing in chemistry, layout or the codecs reads it.
 
-use super::{PreparedTransform, SelectionTransform, valid_canonical_color};
+use super::{
+    PreparedTransform, SelectionTransform, normalized_angle, turned_angle, valid_angle,
+    valid_canonical_color,
+};
 use crate::document::{EditError, Point, Vector};
 
 /// A symbol's glyph. It is fixed at creation: no command changes it.
@@ -36,20 +39,6 @@ pub struct Symbol {
     pub color: Option<String>,
 }
 
-/// `angle_deg` modulo 360 in `[0, 360)`. `rem_euclid` can return -0.0, and it can round a tiny
-/// negative input up to 360.0; both results become 0.
-pub(crate) fn normalized_angle(angle_deg: f64) -> Result<f64, EditError> {
-    if !angle_deg.is_finite() {
-        return Err(EditError::SymbolInvalid);
-    }
-    let angle = angle_deg.rem_euclid(360.0);
-    Ok(if angle == 0.0 || angle >= 360.0 {
-        0.0
-    } else {
-        angle
-    })
-}
-
 impl Symbol {
     /// A symbol whose angle is normalized into `[0, 360)`. Stored and pasted states are checked
     /// with [`Symbol::validate`] instead, which never normalizes.
@@ -65,7 +54,7 @@ impl Symbol {
         let symbol = Self {
             symbol,
             position,
-            angle_deg: normalized_angle(angle_deg)?,
+            angle_deg: normalized_angle(angle_deg).ok_or(EditError::SymbolInvalid)?,
             color,
         };
         symbol.validate()?;
@@ -78,10 +67,8 @@ impl Symbol {
     /// Returns `SymbolInvalid` for an angle that is not finite, lies outside `[0, 360)`, or is
     /// negative zero, and for a colour that is not canonical.
     pub fn validate(&self) -> Result<(), EditError> {
-        let angle_valid = (0.0..360.0).contains(&self.angle_deg)
-            && !(self.angle_deg == 0.0 && self.angle_deg.is_sign_negative());
         let color_valid = self.color.as_deref().is_none_or(valid_canonical_color);
-        if angle_valid && color_valid {
+        if valid_angle(self.angle_deg) && color_valid {
             Ok(())
         } else {
             Err(EditError::SymbolInvalid)
@@ -105,15 +92,7 @@ impl Symbol {
         prepared: PreparedTransform,
         pivot: Point,
     ) -> Result<Self, EditError> {
-        let angle_deg = match transform {
-            // Normalizing the turn first makes a whole-turn rotation add exactly 0, so the angle
-            // is unchanged bit for bit.
-            SelectionTransform::Rotate { degrees } => {
-                normalized_angle(self.angle_deg + normalized_angle(degrees)?)?
-            }
-            SelectionTransform::ReflectHorizontal => normalized_angle(180.0 - self.angle_deg)?,
-            SelectionTransform::ReflectVertical => normalized_angle(-self.angle_deg)?,
-        };
+        let angle_deg = turned_angle(self.angle_deg, transform).ok_or(EditError::SymbolInvalid)?;
         Ok(Self {
             position: prepared.point(self.position, pivot)?,
             angle_deg,

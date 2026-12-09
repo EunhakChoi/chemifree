@@ -122,6 +122,7 @@ fn selection_region(
             | SceneObjectView::Image { id, parent, .. }
             | SceneObjectView::Graphic { id, parent, .. }
             | SceneObjectView::Symbol { id, parent, .. }
+            | SceneObjectView::Orbital { id, parent, .. }
             | SceneObjectView::Instance { id, parent, .. } => (id.as_str(), parent.as_deref()),
         })
         .collect();

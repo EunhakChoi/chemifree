@@ -83,7 +83,7 @@ impl Entry {
 }
 
 /// The parts of a document transaction: each command, and what a document cannot hold yet.
-const TRANSACTION_PARTS: [Entry; 70] = [
+const TRANSACTION_PARTS: [Entry; 72] = [
     runs("attach_ring", "Connects a fresh regular carbon ring to an existing atom along an explicit direction in the only placement (size 5 or 6, default 6; pattern single by default, or explicit kekule for size 6). Connector stays single. Ordinary bond-addition stereo clearing and group notes apply. No fusion, aromaticity inference or layout."),
 
     runs(
@@ -169,6 +169,8 @@ const TRANSACTION_PARTS: [Entry; 70] = [
     runs("set_graphic_style", "Replaces a graphic's whole style: stroke color (canonical opaque #RRGGBB with uppercase hex, or null for the theme foreground), dash (solid, dashed or dotted) and fill (#RRGGBB or null; rectangles, ellipses and polygons only), or restores the default with null; an all-default style is stored as null. Appearance only. Geometry, identity, hierarchy, references and chemical graph are retained."),
     runs("add_symbol", "Adds a free-floating scientific symbol (plus, minus, circled_plus, circled_minus, radical, lone_pair or dagger) centred at a position, with a clockwise angle_deg (default 0, stored in [0, 360)) and a color (canonical opaque #RRGGBB with uppercase hex, or null for the theme foreground). Fixed size. Appearance only: no charge, radical, electron or reaction meaning, and never anchored to an atom."),
     runs("update_symbol", "Replaces a symbol's angle_deg and color together; its glyph, position, identity, hierarchy and references are kept. An identical update is a no-op. Appearance only."),
+    runs("add_orbital", "Adds a free-floating orbital outline (s, oval, lobe, p, hybrid_plus, hybrid_minus, dz2_plus, dz2_minus or dxy) at a nucleus position, with a lobe length size in pt (default 20, 4–200), a clockwise angle_deg (default 0, stored in [0, 360)), a fill (open by default, filled, or shaded for s, oval, lobe and p only) and a color (canonical opaque #RRGGBB with uppercase hex, or null for the theme foreground). Appearance only: no electron, bonding or reaction meaning, and never anchored to an atom."),
+    runs("update_orbital", "Replaces an orbital's size, angle_deg, fill and color together; its kind, position, identity, hierarchy and references are kept. An identical update is a no-op. Appearance only."),
     runs("group", "Groups sibling scene objects in drawing order."),
     runs("ungroup", "Removes a group and keeps its children."),
     runs("reorder", "Moves an object among its siblings."),
@@ -310,6 +312,8 @@ const TRANSACTION_PARTS: [Entry; 70] = [
         "set_graphic_style",
         "add_symbol",
         "update_symbol",
+        "add_orbital",
+        "update_orbital",
         "add_caption",
         "update_caption",
         "contract_fragment",

@@ -12,8 +12,8 @@ use super::page_setup::PageSetupDto;
 use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
-    FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, ReferenceTargetDto,
-    SelectionTransformDto, SymbolKindDto,
+    FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto,
+    ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -37,8 +37,8 @@ pub struct TransactionRequest {
 /// the atom added by the `add_atom` command at index `N` earlier in the same transaction.
 /// Graphic style colours and fills are canonical opaque `#RRGGBB` with uppercase hex digits, the
 /// dash is solid, dashed or dotted, and a fill is allowed only on a rectangle, ellipse or polygon
-/// (`set_graphic_style`). Symbol colours (`add_symbol`, `update_symbol`) follow the same
-/// canonical `#RRGGBB` rule.
+/// (`set_graphic_style`). Symbol and orbital colours (`add_symbol`, `update_symbol`,
+/// `add_orbital`, `update_orbital`) follow the same canonical `#RRGGBB` rule.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -357,6 +357,41 @@ pub enum CommandDto {
         )]
         color: Option<String>,
     },
+    /// Adds a free-floating orbital (P36 S4a) at its nucleus `position`. `size` is the lobe length
+    /// in pt, default 20, finite within 4–200; `angle_deg` is clockwise, default 0, normalised into
+    /// [0, 360); `fill` is open (default), filled, or shaded for s, oval, lobe and p only; `color`
+    /// is null (default) or canonical opaque #RRGGBB with uppercase hex digits. Appearance only.
+    /// Added within v1.
+    AddOrbital {
+        orbital: OrbitalKindDto,
+        position: PointDto,
+        #[serde(default = "default_orbital_size")]
+        size: f64,
+        #[serde(default)]
+        angle_deg: f64,
+        #[serde(default)]
+        fill: OrbitalFillDto,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        parent: Option<String>,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    /// Replaces an orbital's `size`, `angle_deg`, `fill` and `color` together; every key is
+    /// required and the kind is kept. An identical update is a no-op. Added within v1.
+    UpdateOrbital {
+        object: String,
+        size: f64,
+        angle_deg: f64,
+        fill: OrbitalFillDto,
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<String>")
+        )]
+        color: Option<String>,
+    },
     Group {
         objects: Vec<String>,
     },
@@ -571,6 +606,11 @@ pub(super) fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     Option::<T>::deserialize(deserializer)
+}
+
+// Missing size takes the domain's default lobe length; explicit null is malformed.
+fn default_orbital_size() -> f64 {
+    chemifree_domain::scene::DEFAULT_ORBITAL_SIZE
 }
 
 /// Distinguishes an explicit `null` (`Some(None)`) from an absent field (`None`).

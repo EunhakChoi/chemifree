@@ -311,7 +311,7 @@ fn assert_refusal(reply: &Value, code: &str, reason: &str) {
 fn render_reply(application: &App, id: &str) -> TestResult<Value> {
     let reply = call(application, "render.scene", json!({"document_id": id}))?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-scene-8", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-scene-9", "{reply}");
     Ok(reply)
 }
 
@@ -369,7 +369,7 @@ fn svg_reply(application: &App, id: &str, extra: Value) -> TestResult<Value> {
     }
     let reply = call(application, "document.export", parameters)?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(reply["model_id"], "chemifree-svg-9", "{reply}");
+    assert_eq!(reply["model_id"], "chemifree-svg-10", "{reply}");
     Ok(reply)
 }
 
@@ -2135,8 +2135,8 @@ fn clipboard_v9_carries_symbols_and_refuses_what_v9_does_not_allow() -> TestResu
             "clipboard_fragment_invalid",
         ),
         (
-            "a version 10 payload",
-            with_version(&payload, 10),
+            "a version 11 payload",
+            with_version(&payload, 11),
             "clipboard_format_unsupported",
         ),
     ];

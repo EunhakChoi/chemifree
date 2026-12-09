@@ -116,7 +116,7 @@ pub(super) fn symbol_marks(
 
 /// The sine and cosine of a clockwise turn of `angle_deg` on screen. The quarter turns are exact, so
 /// a symbol turned by one has no rounding noise in its coordinates.
-fn turn(angle_deg: f64) -> (f64, f64) {
+pub(super) fn turn(angle_deg: f64) -> (f64, f64) {
     match angle_deg {
         0.0 => (0.0, 1.0),
         90.0 => (1.0, 0.0),

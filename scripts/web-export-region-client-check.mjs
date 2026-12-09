@@ -37,14 +37,14 @@ const FORMATS = [
   {
     name: 'SVG',
     parameters: { format: 'svg', document_id: 'drawing' },
-    model: 'chemifree-svg-9',
+    model: 'chemifree-svg-10',
     run: (client, region, accepted) => client.exportSvg('drawing', accepted, region),
     fields: () => ({
       content: svgContent, media_type: 'image/svg+xml', view_box: viewBox(), font_table: 'chemifree-label-advance-1', snapshot: snapshot(),
     }),
     expected: () => ({
       content: svgContent, media_type: 'image/svg+xml', view_box: viewBox(), font_table: 'chemifree-label-advance-1',
-      model: 'chemifree-svg-9', snapshot: snapshot().document, losses: [],
+      model: 'chemifree-svg-10', snapshot: snapshot().document, losses: [],
     }),
   },
   {

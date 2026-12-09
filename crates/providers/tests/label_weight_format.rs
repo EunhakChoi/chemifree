@@ -74,7 +74,7 @@ fn document_and_draft_require_weight_in_current_and_both_history_directions() {
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-weight.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    assert_eq!(template["format_version"], 35);
+    assert_eq!(template["format_version"], 36);
     for location in [
         "/document/settings",
         "/history/undo/0/settings/before",
@@ -128,14 +128,14 @@ fn document_and_draft_require_weight_in_current_and_both_history_directions() {
 }
 
 #[test]
-fn old_headers_forbid_weight_even_in_history_and_future_36_is_untouched() {
+fn old_headers_forbid_weight_even_in_history_and_future_37_is_untouched() {
     let root = tempfile::tempdir().unwrap();
     let repo = FileDocumentRepository::new(root.path());
     let doc = document();
     repo.save(&doc, None).unwrap();
     let path = root.path().join("documents/label-weight.json");
     let template: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    for version in [16, 17, 36] {
+    for version in [16, 17, 37] {
         for location in [
             "/document/settings",
             "/history/undo/0/settings/before",
@@ -174,8 +174,8 @@ fn old_headers_forbid_weight_even_in_history_and_future_36_is_untouched() {
                     repo.load(doc.id()).unwrap_err().to_string()
                 };
                 assert!(
-                    reason.contains(if version == 36 {
-                        "version 36"
+                    reason.contains(if version == 37 {
+                        "version 37"
                     } else {
                         "label_weight"
                     }),

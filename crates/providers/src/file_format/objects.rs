@@ -13,8 +13,8 @@ use chemifree_domain::image::{
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
-    Graphic, GraphicDash, GraphicShape, GraphicStyle, ReferenceTarget, SceneObject, SceneReference,
-    Selection, Symbol, SymbolKind,
+    Graphic, GraphicDash, GraphicShape, GraphicStyle, Orbital, OrbitalFill, OrbitalKind,
+    ReferenceTarget, SceneObject, SceneReference, Selection, Symbol, SymbolKind,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
@@ -22,8 +22,9 @@ use super::records::StoredPoint;
 use super::scene::{
     SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredCaptionAlignment,
     StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight, StoredDash,
-    StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation, StoredReference,
-    StoredReferenceTarget, StoredSelection, StoredShape, StoredStyle, StoredSymbolKind,
+    StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation,
+    StoredOrbitalFill, StoredOrbitalKind, StoredReference, StoredReferenceTarget, StoredSelection,
+    StoredShape, StoredStyle, StoredSymbolKind,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -154,6 +155,14 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
             position: stored_point(&symbol.position),
             angle_deg: symbol.angle_deg,
             color: symbol.color.clone(),
+        },
+        SceneObject::Orbital(orbital) => SceneState::Orbital {
+            orbital: stored_orbital_kind(orbital.orbital),
+            position: stored_point(&orbital.position),
+            size: orbital.size,
+            angle_deg: orbital.angle_deg,
+            fill: stored_orbital_fill(orbital.fill),
+            color: orbital.color.clone(),
         },
     }
 }
@@ -303,6 +312,21 @@ pub(super) fn read_scene_state(
             angle_deg,
             color,
         }),
+        SceneState::Orbital {
+            orbital,
+            position,
+            size,
+            angle_deg,
+            fill,
+            color,
+        } => SceneObject::Orbital(Orbital {
+            orbital: read_orbital_kind(orbital),
+            position: point(position.x, position.y)?,
+            size,
+            angle_deg,
+            fill: read_orbital_fill(fill),
+            color,
+        }),
     })
 }
 
@@ -399,6 +423,51 @@ fn read_symbol_kind(kind: StoredSymbolKind) -> SymbolKind {
         StoredSymbolKind::Radical => SymbolKind::Radical,
         StoredSymbolKind::LonePair => SymbolKind::LonePair,
         StoredSymbolKind::Dagger => SymbolKind::Dagger,
+    }
+}
+
+/// The shape is stored under the `orbital` key; the object's own `kind` tag is `orbital`.
+fn stored_orbital_kind(kind: OrbitalKind) -> StoredOrbitalKind {
+    match kind {
+        OrbitalKind::S => StoredOrbitalKind::S,
+        OrbitalKind::Oval => StoredOrbitalKind::Oval,
+        OrbitalKind::Lobe => StoredOrbitalKind::Lobe,
+        OrbitalKind::P => StoredOrbitalKind::P,
+        OrbitalKind::HybridPlus => StoredOrbitalKind::HybridPlus,
+        OrbitalKind::HybridMinus => StoredOrbitalKind::HybridMinus,
+        OrbitalKind::Dz2Plus => StoredOrbitalKind::Dz2Plus,
+        OrbitalKind::Dz2Minus => StoredOrbitalKind::Dz2Minus,
+        OrbitalKind::Dxy => StoredOrbitalKind::Dxy,
+    }
+}
+
+fn read_orbital_kind(kind: StoredOrbitalKind) -> OrbitalKind {
+    match kind {
+        StoredOrbitalKind::S => OrbitalKind::S,
+        StoredOrbitalKind::Oval => OrbitalKind::Oval,
+        StoredOrbitalKind::Lobe => OrbitalKind::Lobe,
+        StoredOrbitalKind::P => OrbitalKind::P,
+        StoredOrbitalKind::HybridPlus => OrbitalKind::HybridPlus,
+        StoredOrbitalKind::HybridMinus => OrbitalKind::HybridMinus,
+        StoredOrbitalKind::Dz2Plus => OrbitalKind::Dz2Plus,
+        StoredOrbitalKind::Dz2Minus => OrbitalKind::Dz2Minus,
+        StoredOrbitalKind::Dxy => OrbitalKind::Dxy,
+    }
+}
+
+fn stored_orbital_fill(fill: OrbitalFill) -> StoredOrbitalFill {
+    match fill {
+        OrbitalFill::Open => StoredOrbitalFill::Open,
+        OrbitalFill::Filled => StoredOrbitalFill::Filled,
+        OrbitalFill::Shaded => StoredOrbitalFill::Shaded,
+    }
+}
+
+fn read_orbital_fill(fill: StoredOrbitalFill) -> OrbitalFill {
+    match fill {
+        StoredOrbitalFill::Open => OrbitalFill::Open,
+        StoredOrbitalFill::Filled => OrbitalFill::Filled,
+        StoredOrbitalFill::Shaded => OrbitalFill::Shaded,
     }
 }
 

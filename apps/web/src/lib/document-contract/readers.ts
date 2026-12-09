@@ -3,9 +3,9 @@ import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
-  type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, type PageSetupView, SETTING_RANGES,
-  type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
-  isImageOrientation, isSymbolKind, isSceneGraphicShape,
+  type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
+  type OrbitalFill, type OrbitalKind, SHADED_ORBITAL_KINDS, type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
+  type SymbolKind, isImageOrientation, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
   distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
@@ -253,15 +253,53 @@ function isScenePosition(value: Record<string, unknown>): value is { x: number; 
     Math.abs(value.x) <= SCENE_COORDINATE_LIMIT && Math.abs(value.y) <= SCENE_COORDINATE_LIMIT
 }
 
+/** A finite angle in [0, 360) that is not -0, the stored form of a symbol or orbital angle. */
+function isStoredAngle(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 0 && value < 360 && !Object.is(value, -0)
+}
+
+/** The checked fields of a symbol, as `isSymbolFields` narrows them. */
+export interface SymbolFields {
+  symbol: SymbolKind
+  position: { x: number; y: number }
+  angle_deg: number
+  color: string | null
+}
+
+/** The checked fields of an orbital, as `isOrbitalFields` narrows them. */
+export interface OrbitalFields {
+  orbital: OrbitalKind
+  position: { x: number; y: number }
+  size: number
+  angle_deg: number
+  fill: OrbitalFill
+  color: string | null
+}
+
 /**
  * The fields of a symbol object (CONTRACT.md add_symbol), shared by the snapshot reader and the scene clipboard: a known glyph,
  * a finite position within +-100000 pt, a finite angle in [0, 360) that is not -0, and a colour that is null (the theme
  * foreground) or canonical `#RRGGBB`. A missing colour is refused. Extra keys are not checked here.
  */
-export function isSymbolFields(value: Record<string, unknown>): boolean {
+export function isSymbolFields(value: Record<string, unknown>): value is Record<string, unknown> & SymbolFields {
   return isSymbolKind(value.symbol) &&
     isRecord(value.position) && isScenePosition(value.position) &&
-    isFiniteNumber(value.angle_deg) && value.angle_deg >= 0 && value.angle_deg < 360 && !Object.is(value.angle_deg, -0) &&
+    isStoredAngle(value.angle_deg) &&
+    (value.color === null || isCaptionColor(value.color))
+}
+
+/**
+ * The fields of an orbital object (CONTRACT.md add_orbital), shared by the snapshot reader and the scene clipboard: a known
+ * kind, a finite position within +-100000 pt, a finite size in [4, 200] pt, a finite angle in [0, 360) that is not -0, a known
+ * fill (shaded only on a kind that may be shaded), and a colour that is null (the theme foreground) or canonical `#RRGGBB`.
+ * Extra keys are not checked here.
+ */
+export function isOrbitalFields(value: Record<string, unknown>): value is Record<string, unknown> & OrbitalFields {
+  return isOrbitalKind(value.orbital) &&
+    isRecord(value.position) && isScenePosition(value.position) &&
+    isFiniteNumber(value.size) && value.size >= ORBITAL_SIZE_RANGE[0] && value.size <= ORBITAL_SIZE_RANGE[1] &&
+    isStoredAngle(value.angle_deg) &&
+    isOrbitalFill(value.fill) && (value.fill !== 'shaded' || SHADED_ORBITAL_KINDS.some((kind) => kind === value.orbital)) &&
     (value.color === null || isCaptionColor(value.color))
 }
 
@@ -292,6 +330,8 @@ function isSceneObject(value: unknown): value is SceneObject {
       )
     case 'symbol':
       return isSymbolFields(value)
+    case 'orbital':
+      return isOrbitalFields(value)
     default:
       return false
   }

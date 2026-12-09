@@ -952,6 +952,28 @@ fn document_text(response: &DocumentResponse) -> String {
                     color.as_deref().unwrap_or("default")
                 ));
             }
+            SceneObjectView::Orbital {
+                id,
+                parent,
+                orbital,
+                position,
+                size,
+                angle_deg,
+                fill,
+                color,
+            } => {
+                lines.push(format!(
+                    "  {id}  {} orbital in {} at ({}, {}), size {} pt, {}°, {} fill, colour {}",
+                    orbital.as_str(),
+                    parent.as_deref().unwrap_or("page"),
+                    position.x,
+                    position.y,
+                    size,
+                    angle_deg,
+                    fill.as_str(),
+                    color.as_deref().unwrap_or("default")
+                ));
+            }
         }
     }
     for reference in &document.scene.references {

@@ -2,10 +2,10 @@
 //!
 //! The page holds an ordered containment tree of scene objects: molecule scene instances (each
 //! draws the document's chemical graph with one position per atom), groups (which contain other
-//! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), and
-//! scientific symbols (free-floating glyphs with no chemical meaning). Each object has exactly
-//! one parent, the page or a group, and its place among that parent's children is its drawing
-//! order.
+//! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), scientific
+//! symbols (free-floating glyphs with no chemical meaning), and orbitals (free-floating outlines
+//! with no chemical meaning). Each object has exactly one parent, the page or a group, and its
+//! place among that parent's children is its drawing order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
 //! A selection names scene objects, atoms, and bonds. It is document state: each history entry
@@ -15,6 +15,7 @@
 mod arrangement;
 pub mod arrow;
 pub mod graphic_style;
+mod orbital;
 mod symbol;
 mod transform;
 
@@ -25,12 +26,12 @@ pub use arrangement::{
 };
 pub use arrow::ArrowStyle;
 pub use graphic_style::{GraphicDash, GraphicStyle};
-pub(crate) use symbol::normalized_angle;
+pub use orbital::{DEFAULT_ORBITAL_SIZE, ORBITAL_SIZE_RANGE, Orbital, OrbitalFill, OrbitalKind};
 pub use symbol::{Symbol, SymbolKind};
 pub(crate) use transform::PreparedTransform;
 pub use transform::{
-    SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedPosition,
-    TransformedSymbol,
+    SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage, TransformedOrbital,
+    TransformedPosition, TransformedSymbol,
 };
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -223,6 +224,39 @@ pub(crate) fn valid_canonical_color(color: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(byte))
 }
 
+/// `angle_deg` modulo 360 in `[0, 360)`, or `None` when it is not finite. `rem_euclid` can return
+/// -0.0, and it can round a tiny negative input up to 360.0; both results become 0.
+pub(crate) fn normalized_angle(angle_deg: f64) -> Option<f64> {
+    if !angle_deg.is_finite() {
+        return None;
+    }
+    let angle = angle_deg.rem_euclid(360.0);
+    Some(if angle == 0.0 || angle >= 360.0 {
+        0.0
+    } else {
+        angle
+    })
+}
+
+/// Whether a stored angle lies in `[0, 360)` and is not negative zero.
+pub(crate) fn valid_angle(angle_deg: f64) -> bool {
+    (0.0..360.0).contains(&angle_deg) && !(angle_deg == 0.0 && angle_deg.is_sign_negative())
+}
+
+/// The angle of a symbol or orbital after a selection transform, or `None` for a non-finite
+/// result. A rotation adds to it and a reflection mirrors it.
+pub(crate) fn turned_angle(angle_deg: f64, transform: SelectionTransform) -> Option<f64> {
+    match transform {
+        // Normalizing the turn first makes a whole-turn rotation add exactly 0, so the angle
+        // is unchanged bit for bit.
+        SelectionTransform::Rotate { degrees } => {
+            normalized_angle(angle_deg + normalized_angle(degrees)?)
+        }
+        SelectionTransform::ReflectHorizontal => normalized_angle(180.0 - angle_deg),
+        SelectionTransform::ReflectVertical => normalized_angle(-angle_deg),
+    }
+}
+
 impl Caption {
     /// Validate edits and every restored/history state without truncating input.
     ///
@@ -269,6 +303,8 @@ pub enum SceneObject {
     Image(Image),
     /// A scientific symbol (P36 S3a): a drawn glyph with no chemical meaning.
     Symbol(Symbol),
+    /// An orbital (P36 S4a): a drawn orbital outline with no chemical meaning.
+    Orbital(Orbital),
 }
 
 impl SceneObject {
@@ -280,16 +316,18 @@ impl SceneObject {
             Self::Graphic(_) => ObjectKind::Graphic,
             Self::Image(_) => ObjectKind::Image,
             Self::Symbol(_) => ObjectKind::Symbol,
+            Self::Orbital(_) => ObjectKind::Orbital,
         }
     }
 
     /// Whether `other` is the same object in another state: no command changes an object's
-    /// kind, a graphic's shape or a symbol's glyph.
+    /// kind, a graphic's shape, a symbol's glyph or an orbital's kind.
     pub(crate) fn same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Graphic(a), Self::Graphic(b)) => a.shape == b.shape,
             (Self::Image(a), Self::Image(b)) => a.asset == b.asset,
             (Self::Symbol(a), Self::Symbol(b)) => a.symbol == b.symbol,
+            (Self::Orbital(a), Self::Orbital(b)) => a.orbital == b.orbital,
             _ => self.kind() == other.kind(),
         }
     }
@@ -303,6 +341,7 @@ pub enum ObjectKind {
     Group,
     Graphic,
     Symbol,
+    Orbital,
 }
 
 impl fmt::Display for ObjectKind {
@@ -314,6 +353,7 @@ impl fmt::Display for ObjectKind {
             Self::Graphic => "a graphic",
             Self::Image => "an image",
             Self::Symbol => "a symbol",
+            Self::Orbital => "an orbital",
         })
     }
 }
@@ -352,6 +392,10 @@ pub enum SceneError {
     /// A symbol's angle is not finite, is not stored in `[0, 360)` with no negative zero, or its
     /// colour is not canonical.
     SymbolInvalid,
+    /// An orbital's size is not finite or lies outside 4–200 pt, its angle is not finite or is not
+    /// stored in `[0, 360)` with no negative zero, its fill is shaded on a kind other than s,
+    /// oval, lobe or p, or its colour is not canonical.
+    OrbitalInvalid,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -405,7 +449,7 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 37] = [
+    pub const ALL: [Self; 38] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
@@ -413,6 +457,7 @@ impl SceneError {
         Self::GraphicArrowInvalid,
         Self::GraphicStyleInvalid,
         Self::SymbolInvalid,
+        Self::OrbitalInvalid,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -455,6 +500,7 @@ impl SceneError {
             Self::GraphicArrowInvalid => "graphic_arrow_invalid",
             Self::GraphicStyleInvalid => "graphic_style_invalid",
             Self::SymbolInvalid => "symbol_invalid",
+            Self::OrbitalInvalid => "orbital_invalid",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",
@@ -712,6 +758,7 @@ impl SceneTree {
                 SceneObject::Graphic(graphic) => graphic.validate()?,
                 SceneObject::Image(image) => image.validate()?,
                 SceneObject::Symbol(symbol) => symbol.validate()?,
+                SceneObject::Orbital(orbital) => orbital.validate()?,
                 _ => {}
             }
             if !seen.insert(id) {
@@ -906,6 +953,7 @@ impl SceneTree {
                 Some(SceneObject::Graphic(graphic)) => *graphic = graphic.translated(delta)?,
                 Some(SceneObject::Image(image)) => *image = image.translated(delta)?,
                 Some(SceneObject::Symbol(symbol)) => *symbol = symbol.translated(delta)?,
+                Some(SceneObject::Orbital(orbital)) => *orbital = orbital.translated(delta)?,
                 Some(SceneObject::Caption(caption)) => {
                     caption.anchor = caption.anchor.translated(delta)?
                 }

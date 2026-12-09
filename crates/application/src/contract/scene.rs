@@ -3,8 +3,8 @@
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
-    CaptionWeight, DistributionAxis, GraphicDash, GraphicStyle, ObjectArrangement,
-    SelectionTransform, SymbolKind,
+    CaptionWeight, DistributionAxis, GraphicDash, GraphicStyle, ObjectArrangement, OrbitalFill,
+    OrbitalKind, SelectionTransform, SymbolKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -217,6 +217,113 @@ impl From<SymbolKindDto> for SymbolKind {
             SymbolKindDto::Radical => SymbolKind::Radical,
             SymbolKindDto::LonePair => SymbolKind::LonePair,
             SymbolKindDto::Dagger => SymbolKind::Dagger,
+        }
+    }
+}
+
+/// An orbital's kind (P36 S4a). Appearance only: no electron, bonding or reaction meaning.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum OrbitalKindDto {
+    S,
+    Oval,
+    Lobe,
+    P,
+    HybridPlus,
+    HybridMinus,
+    Dz2Plus,
+    Dz2Minus,
+    Dxy,
+}
+
+impl OrbitalKindDto {
+    /// The wire name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::S => "s",
+            Self::Oval => "oval",
+            Self::Lobe => "lobe",
+            Self::P => "p",
+            Self::HybridPlus => "hybrid_plus",
+            Self::HybridMinus => "hybrid_minus",
+            Self::Dz2Plus => "dz2_plus",
+            Self::Dz2Minus => "dz2_minus",
+            Self::Dxy => "dxy",
+        }
+    }
+}
+
+impl From<OrbitalKind> for OrbitalKindDto {
+    fn from(kind: OrbitalKind) -> Self {
+        match kind {
+            OrbitalKind::S => OrbitalKindDto::S,
+            OrbitalKind::Oval => OrbitalKindDto::Oval,
+            OrbitalKind::Lobe => OrbitalKindDto::Lobe,
+            OrbitalKind::P => OrbitalKindDto::P,
+            OrbitalKind::HybridPlus => OrbitalKindDto::HybridPlus,
+            OrbitalKind::HybridMinus => OrbitalKindDto::HybridMinus,
+            OrbitalKind::Dz2Plus => OrbitalKindDto::Dz2Plus,
+            OrbitalKind::Dz2Minus => OrbitalKindDto::Dz2Minus,
+            OrbitalKind::Dxy => OrbitalKindDto::Dxy,
+        }
+    }
+}
+
+impl From<OrbitalKindDto> for OrbitalKind {
+    fn from(kind: OrbitalKindDto) -> Self {
+        match kind {
+            OrbitalKindDto::S => OrbitalKind::S,
+            OrbitalKindDto::Oval => OrbitalKind::Oval,
+            OrbitalKindDto::Lobe => OrbitalKind::Lobe,
+            OrbitalKindDto::P => OrbitalKind::P,
+            OrbitalKindDto::HybridPlus => OrbitalKind::HybridPlus,
+            OrbitalKindDto::HybridMinus => OrbitalKind::HybridMinus,
+            OrbitalKindDto::Dz2Plus => OrbitalKind::Dz2Plus,
+            OrbitalKindDto::Dz2Minus => OrbitalKind::Dz2Minus,
+            OrbitalKindDto::Dxy => OrbitalKind::Dxy,
+        }
+    }
+}
+
+/// An orbital's fill (P36 S4a): open (no fill), filled (the stroke colour) or shaded (a 30% tint).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum OrbitalFillDto {
+    #[default]
+    Open,
+    Filled,
+    Shaded,
+}
+
+impl OrbitalFillDto {
+    /// The wire name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Filled => "filled",
+            Self::Shaded => "shaded",
+        }
+    }
+}
+
+impl From<OrbitalFill> for OrbitalFillDto {
+    fn from(fill: OrbitalFill) -> Self {
+        match fill {
+            OrbitalFill::Open => OrbitalFillDto::Open,
+            OrbitalFill::Filled => OrbitalFillDto::Filled,
+            OrbitalFill::Shaded => OrbitalFillDto::Shaded,
+        }
+    }
+}
+
+impl From<OrbitalFillDto> for OrbitalFill {
+    fn from(fill: OrbitalFillDto) -> Self {
+        match fill {
+            OrbitalFillDto::Open => OrbitalFill::Open,
+            OrbitalFillDto::Filled => OrbitalFill::Filled,
+            OrbitalFillDto::Shaded => OrbitalFill::Shaded,
         }
     }
 }

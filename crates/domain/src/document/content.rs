@@ -12,7 +12,7 @@ use crate::scene::{
     ArrangementPlan, ArrangementUnit, Bounds, Graphic, GraphicShape, MAX_REFERENCES,
     ObjectArrangement, ObjectKind, ReferenceTarget, SceneObject, SceneReference, Selection,
     SelectionScope, SelectionTransform, TransformPlan, TransformedGraphic, TransformedImage,
-    TransformedPosition, TransformedSymbol,
+    TransformedOrbital, TransformedPosition, TransformedSymbol,
 };
 
 impl Content {
@@ -158,6 +158,7 @@ impl Content {
                 SceneObject::Caption(_)
                 | SceneObject::Image(_)
                 | SceneObject::Symbol(_)
+                | SceneObject::Orbital(_)
                 | SceneObject::Group { .. } => {}
             }
         }
@@ -220,6 +221,12 @@ impl Content {
                     points.push(symbol.position);
                 }
             }
+            // An orbital contributes its position only; its drawn extent is not measured.
+            for id in &scope.objects {
+                if let SceneObject::Orbital(orbital) = self.scene.get(*id)? {
+                    points.push(orbital.position);
+                }
+            }
             let bounds =
                 Bounds::from_points(points).ok_or(EditError::ArrangementEmptyGeometry(object))?;
             units.push(ArrangementUnit {
@@ -251,6 +258,11 @@ impl Content {
             for id in &unit.scope.objects {
                 if let SceneObject::Symbol(symbol) = self.scene.get(*id)? {
                     unit.translated(symbol.position)?;
+                }
+            }
+            for id in &unit.scope.objects {
+                if let SceneObject::Orbital(orbital) = self.scene.get(*id)? {
+                    unit.translated(orbital.position)?;
                 }
             }
             for graphic in &unit.scope.graphics {
@@ -372,6 +384,18 @@ impl Content {
                 });
             }
         }
+        // Orbitals follow every transform, as symbols do: no quarter-turn rule applies to them.
+        let mut orbitals = Vec::new();
+        for object in &scope.objects {
+            if let SceneObject::Orbital(before) = self.scene.get(*object)? {
+                let after = before.transformed(transform, prepared, pivot)?;
+                orbitals.push(TransformedOrbital {
+                    object: *object,
+                    before: before.clone(),
+                    after,
+                });
+            }
+        }
         let drawing_stereo_may_change = positions
             .iter()
             .any(|position| position.before != position.after);
@@ -381,6 +405,7 @@ impl Content {
             graphics,
             images,
             symbols,
+            orbitals,
             drawing_stereo_may_change,
         })
     }
