@@ -73,11 +73,11 @@ for (const [name, graphic] of REFUSED) {
 function renderReply(marks) {
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: 3, model_id: 'chemifree-scene-6', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: 3, model_id: 'chemifree-scene-7', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-6', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-7', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: 'drawing', revision: 3 },
-      layout: { table: 'atoms', instances: [], objects: [{ kind: 'graphic', id: 's5', width: 1.2, marks }] },
+      layout: { table: 'atoms', instances: [], objects: [{ kind: 'graphic', id: 's5', width: 1.2, marks, style: null }] },
       not_laid_out: [], pages: null,
     },
   }
@@ -85,11 +85,11 @@ function renderReply(marks) {
 
 const openHeadPoints = () => [{ x: -3, y: 14 }, { x: 0, y: 20 }, { x: 3, y: 14 }]
 
-test('readRenderScene names the chemifree-scene-6 model and keeps an open head as its three points in order', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-6')
+test('readRenderScene names the chemifree-scene-7 model and keeps an open head as its three points in order', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-7')
   const scene = readRenderScene(renderReply([{ shape: 'open_head', points: openHeadPoints() }]), 'drawing')
   assert.notEqual(scene, null)
-  assert.deepEqual(scene.objects, [{ kind: 'graphic', id: 's5', width: 1.2, marks: [{ shape: 'open_head', points: openHeadPoints() }] }])
+  assert.deepEqual(scene.objects, [{ kind: 'graphic', id: 's5', width: 1.2, marks: [{ shape: 'open_head', points: openHeadPoints() }], style: null }])
 })
 
 const MALFORMED_OPEN_HEADS = [

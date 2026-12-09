@@ -48,12 +48,12 @@ pub use scene::{GraphicMark, ObjectLayout};
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-7";
+pub const SVG_MODEL: &str = "chemifree-svg-8";
 
 /// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-6";
+pub const SCENE_MODEL: &str = "chemifree-scene-7";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -310,12 +310,14 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                 shape,
                 points,
                 arrow,
+                style,
                 ..
             } => {
                 objects.push(ObjectLayout::Graphic {
                     id: id.clone(),
                     width: scene::effective_width(*line_width_pt, view.settings.line_width_pt),
                     marks: scene::graphic_marks(*shape, points, *arrow),
+                    style: style.clone(),
                 });
             }
             SceneObjectView::Image {
@@ -605,6 +607,7 @@ mod tests {
                 PositionView { x: 1.006, y: 1.006 },
             ],
             arrow: None,
+            style: None,
         };
         let drawing = render_drawing(&view_with(vec![line]));
         let document = roxmltree::Document::parse(&drawing.content).expect("the drawing is XML");

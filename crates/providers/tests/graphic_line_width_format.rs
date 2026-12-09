@@ -29,6 +29,7 @@ fn drawing() -> Document {
         graphic: Graphic {
             line_width_pt: None,
             arrow: None,
+            style: None,
             shape,
             points: vec![
                 Point::new(-0.0000000123456789, 2.0).unwrap(),
@@ -64,6 +65,7 @@ fn v25(mut raw: Value) -> Value {
     strip(&mut raw);
     strip_page_setup(&mut raw);
     strip_arrow(&mut raw);
+    strip_style(&mut raw);
     raw["format_version"] = json!(25);
     raw
 }
@@ -105,6 +107,26 @@ fn strip_arrow(value: &mut Value) {
     }
 }
 
+/// Removes every `style` key from a graphic at any depth. Versions below 34 forbid the key.
+fn strip_style(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("style");
+            }
+            for child in object.values_mut() {
+                strip_style(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_style(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn save_template(root: &tempfile::TempDir, repo: &FileDocumentRepository, doc: &Document) -> Value {
     repo.save(doc, None).unwrap();
     serde_json::from_slice(&fs::read(root.path().join("documents/width-native.json")).unwrap())
@@ -120,7 +142,7 @@ fn widths_round_trip_both_history_sides_drafts_and_null_reset() {
     doc.apply(&[set(None)]).unwrap();
     doc.undo().unwrap();
     let raw = save_template(&root, &repo, &doc);
-    assert_eq!(raw["format_version"], 33);
+    assert_eq!(raw["format_version"], 34);
     assert_eq!(raw["document"]["objects"][1]["state"]["line_width_pt"], 0.1);
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     let mut reopened = repo.load(doc.id()).unwrap().unwrap();
@@ -198,7 +220,7 @@ fn current_and_history_fields_are_required_and_invalid_values_refuse_without_rew
         }
     }
     let mut future = template;
-    future["format_version"] = json!(34);
+    future["format_version"] = json!(35);
     let path = root.path().join("documents/width-native.json");
     let bytes = serde_json::to_vec(&future).unwrap();
     fs::write(&path, &bytes).unwrap();
@@ -354,6 +376,7 @@ fn maximum_graphic_history_with_long_float_lexemes_stays_within_existing_storage
             SceneObject::Graphic(Graphic {
                 line_width_pt: Some(0.10000000000000002),
                 arrow: None,
+                style: None,
                 shape: GraphicShape::Rectangle,
                 points: vec![
                     Point::new(tiny, tiny).unwrap(),

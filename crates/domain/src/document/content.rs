@@ -309,6 +309,7 @@ impl Content {
                         .map(|point| prepared.point(*point, pivot))
                         .collect::<Result<_, _>>()?,
                     arrow: before.arrow,
+                    style: before.style.clone(),
                 };
                 graphics.push(TransformedGraphic {
                     object: *object,

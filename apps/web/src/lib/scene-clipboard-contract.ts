@@ -1,13 +1,13 @@
 import { graphicPointCountValid, isDocumentSettings, MAX_NATIVE_CLIPBOARD_BYTES, SETTING_FIELDS, SETTING_RANGES, type DocumentSettings, type DocumentView, type SceneGraphicShape, type NativeClipboardIdMapping, type Position, type SceneObject, type SceneReference, type SelectionView } from '@/lib/document-contract'
-import type { ArrowStyle } from '@/lib/document-contract/model'
-import { isArrowStyleFor } from '@/lib/document-contract/readers'
+import type { ArrowStyle, GraphicStyle } from '@/lib/document-contract/model'
+import { isArrowStyleFor, isGraphicStyleFor } from '@/lib/document-contract/readers'
 import { parseStrictJson } from '@/lib/strict-json'
 
 type GraphicObject = Extract<SceneObject, { kind: 'graphic' | 'group' }>
-type PayloadObject = (Omit<Extract<GraphicObject, { kind: 'graphic' }>, 'parent' | 'line_width_pt' | 'arrow'> & { line_width_pt: number | null; arrow: ArrowStyle | null }) | Omit<Extract<GraphicObject, { kind: 'group' }>, 'parent'>
+type PayloadObject = (Omit<Extract<GraphicObject, { kind: 'graphic' }>, 'parent' | 'line_width_pt' | 'arrow' | 'style'> & { line_width_pt: number | null; arrow: ArrowStyle | null; style: GraphicStyle | null }) | Omit<Extract<GraphicObject, { kind: 'group' }>, 'parent'>
 
 interface GraphicPayload {
-  version: 2 | 3 | 4 | 5 | 6 | 7
+  version: 2 | 3 | 4 | 5 | 6 | 7 | 8
   settings: DocumentSettings
   roots: string[]
   objects: PayloadObject[]
@@ -35,21 +35,29 @@ function point(value: unknown): value is Position {
     Number.isFinite(value.x) && Number.isFinite(value.y) && Math.abs(value.x) <= 100_000 && Math.abs(value.y) <= 100_000
 }
 
-/** Exact graphic keys per profile: v2 omits the width, v3-v6 require it, and v7 also requires the arrow key. */
+/** Exact graphic keys per profile: v2 omits the width, v3-v6 require it, v7 also requires the arrow key, and v8 also requires the style key. */
 function graphicKeys(version: number): string[] {
   if (version === 2) return ['kind', 'id', 'shape', 'points']
+  if (version === 8) return ['kind', 'id', 'shape', 'points', 'line_width_pt', 'arrow', 'style']
   return version === 7 ? ['kind', 'id', 'shape', 'points', 'line_width_pt', 'arrow'] : ['kind', 'id', 'shape', 'points', 'line_width_pt']
 }
 
 /**
- * The arrow of one graphic under its clipboard profile: v2-v6 carry none; v7 carries null or a style the domain accepts
+ * The arrow of one graphic under its clipboard profile: v2-v6 carry none; v7 and v8 carry null or a style the domain accepts
  * (only arrows and splines hold one, a spline's variant is single, and a non-single variant has no start or end head).
  * Undefined refuses the payload.
  */
 function clipboardArrow(version: number, value: unknown, shape: unknown): ArrowStyle | null | undefined {
-  if (version !== 7 || value === null) return null
+  if ((version !== 7 && version !== 8) || value === null) return null
   if (!isArrowStyleFor(value, shape)) return undefined
   return { start: value.start, end: value.end, variant: value.variant }
+}
+
+/** The style of one graphic under its clipboard profile: v2-v7 carry none; v8 carries null or a style `isGraphicStyleFor` accepts. Undefined refuses the payload. */
+function clipboardStyle(version: number, value: unknown, shape: unknown): GraphicStyle | null | undefined {
+  if (version !== 8 || value === null) return null
+  if (!isGraphicStyleFor(value, shape)) return undefined
+  return { color: value.color, dash: value.dash, fill: value.fill }
 }
 
 /** A reply's settings reduced to the fields a closed payload carries; replies may add others. */
@@ -58,19 +66,19 @@ function expectedSettings(settings: unknown): unknown {
   return Object.fromEntries(SETTING_FIELDS.map((field): [string, unknown] => [field, settings[field]]))
 }
 
-/** A reply object reduced to the fields the closed payload states, with null for an absent parent, line width or arrow; replies may add others. */
+/** A reply object reduced to the fields the closed payload states, with null for an absent parent, line width, arrow or style; replies may add others. */
 function closedObject(object: SceneObject | undefined): unknown {
   if (object?.kind === 'group') return { kind: object.kind, id: object.id, children: object.children, parent: object.parent ?? null }
   if (object?.kind === 'graphic') {
     return { kind: object.kind, id: object.id, shape: object.shape, points: object.points.map((point) => ({ x: point.x, y: point.y })),
-      line_width_pt: object.line_width_pt ?? null, arrow: object.arrow ?? null, parent: object.parent ?? null }
+      line_width_pt: object.line_width_pt ?? null, arrow: object.arrow ?? null, style: object.style ?? null, parent: object.parent ?? null }
   }
   return object
 }
 
 function equal(first: unknown, second: unknown, exactNumbers = false): boolean {
-  const left = record(first) && first.kind === 'graphic' ? { ...first, line_width_pt: first.line_width_pt ?? null, arrow: first.arrow ?? null } : first
-  const right = record(second) && second.kind === 'graphic' ? { ...second, line_width_pt: second.line_width_pt ?? null, arrow: second.arrow ?? null } : second
+  const left = record(first) && first.kind === 'graphic' ? { ...first, line_width_pt: first.line_width_pt ?? null, arrow: first.arrow ?? null, style: first.style ?? null } : first
+  const right = record(second) && second.kind === 'graphic' ? { ...second, line_width_pt: second.line_width_pt ?? null, arrow: second.arrow ?? null, style: second.style ?? null } : second
   if (exactNumbers && typeof left === 'number' && typeof right === 'number') return Object.is(left, right)
   if (left === right) return true
   if (Array.isArray(left) || Array.isArray(right)) {
@@ -101,7 +109,7 @@ function payloadOf(text: string): GraphicPayload | null {
     return null
   }
   if (!record(value) || !exactKeys(value, ['format', 'version', 'kind', 'settings', 'roots', 'objects', 'references']) ||
-      value.format !== 'chemifree.clipboard' || (value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7) || value.kind !== 'graphics' || !record(value.settings) ||
+      value.format !== 'chemifree.clipboard' || (value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7 && value.version !== 8) || value.kind !== 'graphics' || !record(value.settings) ||
       !ids(value.roots) || value.roots.length === 0 || !Array.isArray(value.objects) || value.objects.length > 1000 ||
       !Array.isArray(value.references) || value.references.length > 4096 || value.objects.length + value.references.length > 500) return null
   // SettingsDto defaults only these newer label fields in legacy graphics payloads.
@@ -118,7 +126,9 @@ function payloadOf(text: string): GraphicPayload | null {
         Array.isArray(item.points) && graphicPointCountValid(item.shape, item.points.length) && item.points.every((item) => point(item))) {
       const arrow = clipboardArrow(value.version, item.arrow, item.shape)
       if (arrow === undefined) return null
-      objects.push({ kind: 'graphic', id: item.id, shape: item.shape, points: item.points.map((point) => ({ ...point })), line_width_pt: typeof item.line_width_pt === 'number' ? item.line_width_pt : null, arrow })
+      const style = clipboardStyle(value.version, item.style, item.shape)
+      if (style === undefined) return null
+      objects.push({ kind: 'graphic', id: item.id, shape: item.shape, points: item.points.map((point) => ({ ...point })), line_width_pt: typeof item.line_width_pt === 'number' ? item.line_width_pt : null, arrow, style })
     } else return null
   }
   const byId = new Map(objects.map((object) => [object.id, object]))
@@ -174,14 +184,15 @@ export function sceneClipboardCopyMatches(
     if (selected) {
       if (object.kind === 'instance' || object.kind === 'caption' || object.kind === 'image') return false
       if (object.kind === 'group') objects.push({ kind: object.kind, id, children: object.children })
-      else objects.push({ kind: object.kind, id, shape: object.shape, points: object.points.map((point) => ({ x: point.x, y: point.y })), line_width_pt: object.line_width_pt ?? null, arrow: object.arrow ?? null })
+      else objects.push({ kind: object.kind, id, shape: object.shape, points: object.points.map((point) => ({ x: point.x, y: point.y })), line_width_pt: object.line_width_pt ?? null, arrow: object.arrow ?? null, style: object.style ?? null })
     }
     return object.kind !== 'group' || object.children.every((child) => visit(child, selected))
   }
   if (!scene.roots.every((root) => visit(root, false))) return false
   const included = new Set(objects.map((object) => object.id))
   const references = (scene.references ?? []).filter((reference) => included.has(reference.source))
-  const version = objects.some((object) => object.kind === 'graphic' && object.arrow !== null) ? 7
+  const version = objects.some((object) => object.kind === 'graphic' && object.style !== null) ? 8
+    : objects.some((object) => object.kind === 'graphic' && object.arrow !== null) ? 7
     : objects.some((object) => object.kind === 'graphic' && object.shape === 'spline') ? 6
     : objects.some((object) => object.kind === 'graphic' && object.shape === 'polygon') ? 5
     : objects.some((object) => object.kind === 'graphic' && object.shape === 'ellipse') ? 4

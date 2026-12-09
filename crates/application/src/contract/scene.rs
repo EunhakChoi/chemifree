@@ -3,7 +3,8 @@
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
-    CaptionWeight, DistributionAxis, ObjectArrangement, SelectionTransform,
+    CaptionWeight, DistributionAxis, GraphicDash, GraphicStyle, ObjectArrangement,
+    SelectionTransform,
 };
 use serde::{Deserialize, Serialize};
 
@@ -99,6 +100,66 @@ fn head_from_dto(head: ArrowHeadDto) -> Head {
         ArrowHeadDto::HalfLeft => Head::HalfLeft,
         ArrowHeadDto::HalfRight => Head::HalfRight,
         ArrowHeadDto::Open => Head::Open,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum GraphicDashDto {
+    Solid,
+    Dashed,
+    Dotted,
+}
+
+/// A graphic's stroke colour, dash and fill (P36 S2a). Appearance only. Every key is required;
+/// `color` and `fill` are null or canonical opaque `#RRGGBB` with uppercase hex digits, which the
+/// domain checks (reason `graphic_style_invalid`). Only a rectangle, ellipse or polygon may hold a
+/// fill.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct GraphicStyleDto {
+    #[serde(deserialize_with = "super::command::nullable")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(schema_with = "super::schema::nullable::<String>")
+    )]
+    pub color: Option<String>,
+    pub dash: GraphicDashDto,
+    #[serde(deserialize_with = "super::command::nullable")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(schema_with = "super::schema::nullable::<String>")
+    )]
+    pub fill: Option<String>,
+}
+
+impl From<GraphicStyle> for GraphicStyleDto {
+    fn from(style: GraphicStyle) -> Self {
+        Self {
+            color: style.color,
+            dash: match style.dash {
+                GraphicDash::Solid => GraphicDashDto::Solid,
+                GraphicDash::Dashed => GraphicDashDto::Dashed,
+                GraphicDash::Dotted => GraphicDashDto::Dotted,
+            },
+            fill: style.fill,
+        }
+    }
+}
+
+impl From<GraphicStyleDto> for GraphicStyle {
+    fn from(style: GraphicStyleDto) -> Self {
+        Self {
+            color: style.color,
+            dash: match style.dash {
+                GraphicDashDto::Solid => GraphicDash::Solid,
+                GraphicDashDto::Dashed => GraphicDash::Dashed,
+                GraphicDashDto::Dotted => GraphicDash::Dotted,
+            },
+            fill: style.fill,
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 //! T3 R4b image transforms through the operation boundary. The plan reports each image's box and
 //! orientation without editing, the transaction applies that plan with its history, an off-quarter
-//! turn refuses the whole transaction, a zero turn changes nothing, and a saved version 33 file
-//! reopens with the same orientation while `render.scene` keeps the `chemifree-scene-6` model.
+//! turn refuses the whole transaction, a zero turn changes nothing, and a saved version 34 file
+//! reopens with the same orientation while `render.scene` keeps the `chemifree-scene-7` model.
 
 use std::error::Error;
 use std::fs;
@@ -372,7 +372,7 @@ fn saved_orientation_reopens_and_render_scene_keeps_its_model() -> TestResult {
 
     let path = root.path().join("documents").join(format!("{id}.json"));
     let stored: Value = serde_json::from_slice(&fs::read(&path)?)?;
-    assert_eq!(stored["format_version"], 33, "{}", path.display());
+    assert_eq!(stored["format_version"], 34, "{}", path.display());
     let stored_objects = stored["document"]["objects"]
         .as_array()
         .ok_or("the saved document has no objects array")?;
@@ -397,8 +397,8 @@ fn saved_orientation_reopens_and_render_scene_keeps_its_model() -> TestResult {
     );
 
     let scene = call(&app, "render.scene", json!({"document_id": id}))?;
-    assert_eq!(scene["model_id"], "chemifree-scene-6", "{scene}");
-    assert_eq!(scene["result"]["model"], "chemifree-scene-6", "{scene}");
+    assert_eq!(scene["model_id"], "chemifree-scene-7", "{scene}");
+    assert_eq!(scene["result"]["model"], "chemifree-scene-7", "{scene}");
     let layout = scene["result"]["layout"]["objects"]
         .as_array()
         .ok_or("render.scene has no layout objects")?;

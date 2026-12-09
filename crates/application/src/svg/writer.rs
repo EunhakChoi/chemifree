@@ -10,11 +10,22 @@ use super::font;
 use super::geometry::{self, PathStep, Pattern, Point, Stroke};
 use super::label::{AtomLabel, ChunkAnchor, LabelDot, LabelRun};
 use super::{DrawingLayout, GraphicMark, InstanceLayout, ObjectLayout, ViewBox};
+use crate::contract::{GraphicDashDto, GraphicStyleDto};
 use crate::{DocumentView, ImageOrientationView, SceneObjectView};
 
 /// The dash lengths of a dashed and a dotted line, in pt, as the canvas draws them (`DASHES`).
 const DASHED: &str = "2.5 2";
 const DOTTED: &str = "0.1 2.2";
+/// A dashed graphic's dash and gap, in multiples of its line width (P36 S2a; Chemifree policy, not
+/// a canvas rule).
+const GRAPHIC_DASH_ON: f64 = 3.0;
+const GRAPHIC_DASH_OFF: f64 = 2.0;
+/// A dotted graphic's gap, in multiples of its line width. Its dash has zero length, so the round
+/// cap draws a dot.
+const GRAPHIC_DOT_GAP: f64 = 2.0;
+/// The shortest non-zero dash or gap, in pt. A dotted graphic's zero-length dash is not raised
+/// to it.
+const GRAPHIC_DASH_FLOOR_PT: f64 = 0.5;
 
 /// A number as the drawing writes it: rounded to the hundredth, in its shortest form, and `0` for
 /// zero whatever its sign.
@@ -316,34 +327,89 @@ fn instance_block(view: &DocumentView, instance: &InstanceLayout, family: &str) 
     lines
 }
 
-/// One graphic as a group with the canvas's stroke style (`SceneGraphic`,
-/// `scene-graphic.tsx`, which paints this layout): one element per mark, in paint order. The group's fill is
-/// none, so a mark is an outline unless it sets its own fill.
-fn graphic_block(width: f64, marks: &[GraphicMark]) -> Vec<String> {
+/// The dash attributes of a graphic's strokes, with a leading space, or empty for solid. `width` is
+/// the layout's effective width, before rounding. The dash offset is 0 from each element's own
+/// start, so no offset is written.
+fn graphic_dash(dash: GraphicDashDto, width: f64) -> String {
+    let length = |multiple: f64| number((multiple * width).max(GRAPHIC_DASH_FLOOR_PT));
+    match dash {
+        GraphicDashDto::Solid => String::new(),
+        GraphicDashDto::Dashed => format!(
+            r#" stroke-dasharray="{} {}" stroke-linecap="butt""#,
+            length(GRAPHIC_DASH_ON),
+            length(GRAPHIC_DASH_OFF)
+        ),
+        GraphicDashDto::Dotted => format!(r#" stroke-dasharray="0 {}""#, length(GRAPHIC_DOT_GAP)),
+    }
+}
+
+/// How one graphic paints its marks: the colour of its stroke, the fill of its closed marks and the
+/// dash of its strokes.
+struct MarkPaint<'a> {
+    /// The group's stroke and a head's fill: the stored colour, or the caption `DEFAULT_COLOR`.
+    color: &'a str,
+    /// A rectangle, ellipse or polygon mark's ` fill="…"` attribute, or empty to keep the group's
+    /// `fill="none"`.
+    fill: String,
+    /// The dash of every mark except a head and an open head, as `graphic_dash` writes it.
+    dash: String,
+}
+
+impl<'a> MarkPaint<'a> {
+    /// The paint of a graphic with stroke width `width` and its stored `style`, if it has one.
+    fn new(width: f64, style: Option<&'a GraphicStyleDto>) -> Self {
+        Self {
+            color: style
+                .and_then(|style| style.color.as_deref())
+                .unwrap_or(caption::DEFAULT_COLOR),
+            fill: style
+                .and_then(|style| style.fill.as_deref())
+                .map_or_else(String::new, |fill| format!(r#" fill="{}""#, escape(fill))),
+            dash: style.map_or_else(String::new, |style| graphic_dash(style.dash, width)),
+        }
+    }
+}
+
+/// One graphic as a group with the canvas's stroke style (`SceneGraphic`, `scene-graphic.tsx`,
+/// which paints this layout): one element per mark, in paint order. The group's fill is none, so a
+/// mark is an outline unless it sets its own fill. A stored colour replaces the group's stroke and
+/// a head's fill, a stored dash applies to each stroke, and a stored fill paints a rectangle,
+/// ellipse or polygon. A null style draws black and solid.
+fn graphic_block(
+    width: f64,
+    style: Option<&GraphicStyleDto>,
+    marks: &[GraphicMark],
+) -> Vec<String> {
+    let paint = MarkPaint::new(width, style);
     let mut lines = vec![format!(
-        r##"<g fill="none" stroke="#000000" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round">"##,
+        r##"<g fill="none" stroke="{}" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round">"##,
+        escape(paint.color),
         number(width)
     )];
-    lines.extend(marks.iter().map(mark_element));
+    lines.extend(marks.iter().map(|mark| mark_element(mark, &paint)));
     lines.push("</g>".to_owned());
     lines
 }
 
-/// One mark of a graphic as one element. A head sets its own black fill, as the canvas fills it
-/// (`structure-canvas.tsx:1204`); an open head and every other mark take their stroke from the
-/// group.
-fn mark_element(mark: &GraphicMark) -> String {
+/// One mark of a graphic as one element. A head is filled with the graphic's colour, as the canvas
+/// fills it (`structure-canvas.tsx:1204`), and an open head takes its stroke from the group. A line
+/// and a cubic take the dash, and so does a rectangle, ellipse or polygon, which also takes the
+/// fill. A head, open or closed, is never dashed.
+fn mark_element(mark: &GraphicMark, paint: &MarkPaint<'_>) -> String {
+    let fill = &paint.fill;
+    let dash = &paint.dash;
     match mark {
         GraphicMark::Line { x1, y1, x2, y2 } => format!(
-            r#"<line x1="{}" y1="{}" x2="{}" y2="{}"/>"#,
+            r#"<line x1="{}" y1="{}" x2="{}" y2="{}"{dash}/>"#,
             number(*x1),
             number(*y1),
             number(*x2),
             number(*y2)
         ),
         GraphicMark::Head { points } => format!(
-            r##"<polygon points="{}" fill="#000000"/>"##,
-            point_list(points)
+            r#"<polygon points="{}" fill="{}"/>"#,
+            point_list(points),
+            escape(paint.color)
         ),
         GraphicMark::OpenHead { points } => {
             format!(r#"<polyline points="{}"/>"#, point_list(points))
@@ -354,23 +420,23 @@ fn mark_element(mark: &GraphicMark) -> String {
             width,
             height,
         } => format!(
-            r#"<rect x="{}" y="{}" width="{}" height="{}"/>"#,
+            r#"<rect x="{}" y="{}" width="{}" height="{}"{fill}{dash}/>"#,
             number(*x),
             number(*y),
             number(*width),
             number(*height)
         ),
         GraphicMark::Ellipse { cx, cy, rx, ry } => format!(
-            r#"<ellipse cx="{}" cy="{}" rx="{}" ry="{}"/>"#,
+            r#"<ellipse cx="{}" cy="{}" rx="{}" ry="{}"{fill}{dash}/>"#,
             number(*cx),
             number(*cy),
             number(*rx),
             number(*ry)
         ),
         GraphicMark::Polygon { points } => {
-            format!(r#"<polygon points="{}"/>"#, point_list(points))
+            format!(r#"<polygon points="{}"{fill}{dash}/>"#, point_list(points))
         }
-        GraphicMark::Cubic { points } => format!(r#"<path d="{}"/>"#, cubic_data(points)),
+        GraphicMark::Cubic { points } => format!(r#"<path d="{}"{dash}/>"#, cubic_data(points)),
     }
 }
 
@@ -527,8 +593,9 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
             ObjectLayout::Graphic {
                 width: stroke_width,
                 marks,
+                style,
                 ..
-            } => lines.extend(graphic_block(*stroke_width, marks)),
+            } => lines.extend(graphic_block(*stroke_width, style.as_ref(), marks)),
             ObjectLayout::Image {
                 id,
                 x: image_x,
@@ -817,15 +884,18 @@ mod tests {
         ];
         for (mark, element) in shapes {
             assert_eq!(
-                graphic_block(1.5, std::slice::from_ref(&mark)),
+                graphic_block(1.5, None, std::slice::from_ref(&mark)),
                 [GROUP, element, "</g>"],
                 "{mark:?} is one element in a group with the stroke style"
             );
         }
 
-        let polygon = mark_element(&GraphicMark::Polygon {
-            points: vec![at(0.0, 0.0), at(10.0, 0.0), at(5.0, 8.0)],
-        });
+        let polygon = mark_element(
+            &GraphicMark::Polygon {
+                points: vec![at(0.0, 0.0), at(10.0, 0.0), at(5.0, 8.0)],
+            },
+            &MarkPaint::new(1.0, None),
+        );
         assert!(
             !polygon.contains(" fill="),
             "a polygon sets no fill of its own, so the group's fill none applies: {polygon}"
@@ -838,7 +908,7 @@ mod tests {
             },
         ];
         assert_eq!(
-            graphic_block(1.5, &arrow),
+            graphic_block(1.5, None, &arrow),
             [
                 GROUP,
                 r#"<line x1="0" y1="0" x2="10" y2="0"/>"#,
@@ -921,6 +991,7 @@ mod tests {
             id: "g1".to_owned(),
             width: 1.0,
             marks: vec![straight_line()],
+            style: None,
         };
         let without_image = drawing(Vec::new(), vec![graphic]);
         assert_eq!(
@@ -957,6 +1028,7 @@ mod tests {
                 id: "g1".to_owned(),
                 width,
                 marks: vec![straight_line()],
+                style: None,
             };
             let content = drawing(Vec::new(), vec![graphic]);
             let group = content

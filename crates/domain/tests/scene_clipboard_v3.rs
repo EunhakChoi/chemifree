@@ -30,6 +30,7 @@ fn source() -> Document {
             graphic: Graphic {
                 line_width_pt: Some(1.2),
                 arrow: None,
+                style: None,
                 shape: GraphicShape::Line,
                 points: vec![
                     Point::new(0.0, 0.0).unwrap(),
@@ -43,6 +44,7 @@ fn source() -> Document {
             graphic: Graphic {
                 line_width_pt: None,
                 arrow: None,
+                style: None,
                 shape: GraphicShape::Arrow,
                 points: vec![
                     Point::new(20.0, 0.0).unwrap(),
@@ -96,6 +98,7 @@ fn styled_copy_paste_keeps_nullable_width_offsets_refs_and_source_graph_unchange
                 graphic: Graphic {
                     line_width_pt: Some(10.0),
                     arrow: None,
+                    style: None,
                     shape: GraphicShape::Rectangle,
                     points: vec![Point::new(100.0, 100.0).unwrap(); 2],
                 },

@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S2a: 그래픽 스타일(색·점선·채움)
+
+조언자 둘이 일치했고 점선 길이만 사용자가 골랐다(선 굵기 비례). `set_graphic_style`은 graphic 하나의 `style`(`{color, dash, fill}` 또는 null)을 통째로 바꾼다. color·fill은 null이거나 대문자 `#RRGGBB`(캡션 색 규칙), dash는 solid·dashed·dotted, 채움은 사각형·타원·다각형만이고 어기면 `graphic_style_invalid`, 키 누락·모르는 dash는 `invalid_request`다. 모두 기본값인 style은 null로 저장한다(저장 파일·붙여넣기에는 기본값 객체가 올 수 없다). null은 예전 그림과 같고(웹 전경색, 내보내기 검정), 명시 색은 선과 화살표 머리에 칠하며 머리는 항상 실선이다. dashed는 3w 2w(butt 끝), dotted는 0 2w(둥근 끝), w는 실제 선 굵기, 길이는 최소 0.5 pt. 선택·hit는 바뀌지 않는다. 배치는 Rust `svg/scene.rs`·`svg/writer.rs`(`chemifree-svg-8`·`chemifree-scene-7`), 웹은 render.scene에서 색·점선·채움을 그리고 null 색은 테마 토큰을 쓴다. 네이티브 v34(v1–33 키 금지, v35 거절, style 하나 64바이트), scene clipboard v8(style이 있을 때만, arrow 키도 필수). CDXML·CDX는 계속 `scene_object` 손실. 시험: `crates/application/tests/graphic_style.rs`, `crates/providers/tests/graphic_style_format.rs`, `scripts/web-graphic-style-client-check.mjs`, 기존 고정값(버전·모델 id·카탈로그 수·parity fixture의 null style 키) 갱신. 다음: S2b(웹 스타일 조절).
+
 ## P36 S1b: 웹 화살표 조절
 
 graphic 패널에 화살표·spline 하나가 선택되면 Arrow appearance 폼이 나온다(`apps/web/src/components/graphic-arrow-form.tsx`, 명령 작성은 `apps/web/src/editor/graphic-arrow.ts`). Start head·End head select와 화살표에만 Variant select가 있고, 그래픽이 실제로 그리는 모양(null이면 화살표는 끝에 full 머리, spline은 머리 없음)에서 시작한다. single이 아닌 variant를 고르면 양 끝이 none이 되고 머리 select가 꺼진다. Apply arrow는 명시 화살표 하나를 `set_graphic_arrow`로 보내고(기본 모양과 같아도 보냄), Use default appearance는 null을 보낸다. 누를 때의 문서·revision·그래픽을 지켜서 앞선 revision 뒤 대기 편집은 취소되고, 재시작된 서비스에는 재생하지 않는다. 계약·모델 변화 없음. 시험: `scripts/web-graphic-arrow-client-check.mjs`에 명령 작성 시험을 더했고, 새 브라우저 시험 `npm run test:browser:graphic-arrow`(CI 단계 추가)가 폼 표시 조건, 머리·variant 적용과 그림, undo/redo, 기본 모양, spline, 대기 편집 취소, v33 저장·재열기를 본다. 다음: S2(색·점선·채움, v34, clipboard v8).

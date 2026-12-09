@@ -18,6 +18,7 @@ fn drawing(shape: GraphicShape) -> Document {
             shape,
             line_width_pt: Some(2.75),
             arrow: None,
+            style: None,
             points: vec![
                 Point::new(-4.0, -2.0).unwrap(),
                 Point::new(6.0, 8.0).unwrap(),
@@ -90,6 +91,26 @@ fn strip_arrow(value: &mut Value) {
     }
 }
 
+/// Removes every `style` key from a graphic at any depth. Versions below 34 forbid the key.
+fn strip_style(value: &mut Value) {
+    match value {
+        Value::Object(object) => {
+            if object.get("kind").and_then(Value::as_str) == Some("graphic") {
+                object.remove("style");
+            }
+            for child in object.values_mut() {
+                strip_style(child);
+            }
+        }
+        Value::Array(values) => {
+            for child in values {
+                strip_style(child);
+            }
+        }
+        _ => {}
+    }
+}
+
 #[test]
 fn ellipse_current_undo_redo_and_draft_states_round_trip_with_unmodified_storage_reservations() {
     let root = tempfile::tempdir().unwrap();
@@ -108,7 +129,7 @@ fn ellipse_current_undo_redo_and_draft_states_round_trip_with_unmodified_storage
     doc.undo().unwrap();
     repo.save(&doc, None).unwrap();
     let value = raw(&root);
-    assert_eq!(value["format_version"], 33);
+    assert_eq!(value["format_version"], 34);
     assert_eq!(value["document"]["objects"][1]["state"]["shape"], "ellipse");
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     let mut loaded = repo.load(doc.id()).unwrap().unwrap();
@@ -175,6 +196,7 @@ fn old_headers_refuse_current_and_history_only_ellipses_even_before_retention_wi
                 let mut value = template.clone();
                 strip_page_setup(&mut value);
                 strip_arrow(&mut value);
+                strip_style(&mut value);
                 value["format_version"] = json!(version);
                 if version < 26 {
                     remove_width(&mut value);
@@ -229,6 +251,7 @@ fn v26_legacy_shapes_migrate_without_graphic_changes_and_archive_exact_document_
     let mut value = raw(&root);
     strip_page_setup(&mut value);
     strip_arrow(&mut value);
+    strip_style(&mut value);
     value["format_version"] = json!(26);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     let path = root.path().join("documents/shape-native.json");
@@ -241,7 +264,7 @@ fn v26_legacy_shapes_migrate_without_graphic_changes_and_archive_exact_document_
         fs::read(repo.migrated_path(doc.id(), 26)).unwrap(),
         original
     );
-    assert_eq!(raw(&root)["format_version"], 33);
+    assert_eq!(raw(&root)["format_version"], 34);
     let draft = Draft {
         document: doc.clone(),
         base_revision: doc.revision(),
@@ -253,6 +276,7 @@ fn v26_legacy_shapes_migrate_without_graphic_changes_and_archive_exact_document_
     let mut value: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     strip_page_setup(&mut value);
     strip_arrow(&mut value);
+    strip_style(&mut value);
     value["format_version"] = json!(26);
     let original = serde_json::to_vec_pretty(&value).unwrap();
     fs::write(&path, &original).unwrap();
@@ -284,7 +308,7 @@ fn future_native_and_shape_changing_history_are_refused_without_rewriting() {
     repo.save(&doc, None).unwrap();
     let template = raw(&root);
     let mut future = template.clone();
-    future["format_version"] = json!(34);
+    future["format_version"] = json!(35);
     let mut changed = template;
     changed["history"]["undo"][1]["objects"][0]["before"]["shape"] = json!("rectangle");
     for value in [future, changed] {

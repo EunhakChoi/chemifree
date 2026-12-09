@@ -1,8 +1,8 @@
 //! Native version 33 graphic arrows. Every graphic state of a document or draft, the current
 //! objects and both sides of each undo and redo entry, holds the `arrow` key as `null` or an
 //! object. Versions 1 to 32 forbid the key, even as `null` and even in history. A version 32 file
-//! loads with no arrows, and its original bytes are archived before the first version 33 write.
-//! Version 34 is refused untouched, and so is every stored arrow that the file format or the
+//! loads with no arrows, and its original bytes are archived before the first current write.
+//! Version 35 is refused untouched, and so is every stored arrow that the file format or the
 //! domain refuses.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, ObjectId, Point};
@@ -115,6 +115,7 @@ fn add_arrow() -> Result<Command, Box<dyn Error>> {
         graphic: Graphic {
             line_width_pt: None,
             arrow: Some(FULL_END),
+            style: None,
             shape: GraphicShape::Arrow,
             points: vec![point(0., 0.)?, point(40., 0.)?],
         },
@@ -134,6 +135,7 @@ fn add_spline(arrow: Option<ArrowStyle>) -> Result<Command, Box<dyn Error>> {
         ],
         line_width_pt: None,
         arrow,
+        style: None,
         parent: None,
         index: None,
     })
@@ -145,6 +147,7 @@ fn add_line() -> Result<Command, Box<dyn Error>> {
         graphic: Graphic {
             line_width_pt: None,
             arrow: None,
+            style: None,
             shape: GraphicShape::Line,
             points: vec![point(0., 100.)?, point(40., 100.)?],
         },
@@ -414,23 +417,33 @@ fn strip_arrow(value: &mut Value) {
     });
 }
 
-/// Rewrites a version 33 file as `version`, which forbids every arrow key. Version 31 also loses
-/// the page setup key, which version 32 introduced.
+/// Removes the `style` key from every graphic state, at any depth. Versions below 34 forbid it.
+fn strip_style(value: &mut Value) {
+    for_each_object(value, &mut |map| {
+        if map.get("kind").and_then(Value::as_str) == Some("graphic") {
+            map.remove("style");
+        }
+    });
+}
+
+/// Rewrites a current (version 34) file as `version`, which forbids every arrow and style key.
+/// Version 31 also loses the page setup key, which version 32 introduced.
 fn downgraded(mut value: Value, version: u64) -> Value {
     if version < 32 {
         strip_key(&mut value, PAGE_SETUP);
     }
+    strip_style(&mut value);
     strip_arrow(&mut value);
     value["format_version"] = json!(version);
     value
 }
 
-/// A version 33 file, with an `arrow` key on every one of its `expected` graphic states, current
+/// A version 34 file, with an `arrow` key on every one of its `expected` graphic states, current
 /// and history.
 fn assert_arrow_keys(label: &str, value: &Value, expected: usize) -> TestResult {
     assert_eq!(
-        value["format_version"], 33,
-        "{label}: the file must be version 33"
+        value["format_version"], 34,
+        "{label}: the file must be version 34"
     );
     let pointers = graphic_pointers(value);
     assert_eq!(
@@ -754,7 +767,7 @@ fn v32_reads_with_null_arrows_and_is_archived() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 32);
     assert!(
         archived.is_file(),
-        "the version 32 bytes must be archived before the first version 33 write, at {}",
+        "the version 32 bytes must be archived before the first current (version 34) write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -791,17 +804,17 @@ fn v32_reads_with_null_arrows_and_is_archived() -> TestResult {
 }
 
 #[test]
-fn v34_is_refused_untouched() -> TestResult {
+fn v35_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&arrow_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(34);
+        value["format_version"] = json!(35);
         store.assert_refused(
-            &format!("{kind:?} as version 34"),
+            &format!("{kind:?} as version 35"),
             kind,
             &value,
-            "version 34",
+            "version 35",
         )?;
     }
     Ok(())

@@ -437,6 +437,7 @@ fn plan_lists_images_by_id_with_their_applied_state() -> TestResult {
         Graphic {
             line_width_pt: None,
             arrow: None,
+            style: None,
             shape: GraphicShape::Line,
             points: vec![Point::new(0., 0.)?, Point::new(7., 9.)?],
         },
@@ -496,6 +497,7 @@ fn off_quarter_rotation_refuses_whole_transaction_before_rectangles() -> TestRes
         Graphic {
             line_width_pt: None,
             arrow: None,
+            style: None,
             shape: GraphicShape::Rectangle,
             points: vec![Point::new(0., 0.)?, Point::new(4., 3.)?],
         },

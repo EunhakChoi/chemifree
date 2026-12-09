@@ -83,7 +83,7 @@ impl Entry {
 }
 
 /// The parts of a document transaction: each command, and what a document cannot hold yet.
-const TRANSACTION_PARTS: [Entry; 67] = [
+const TRANSACTION_PARTS: [Entry; 68] = [
     runs("attach_ring", "Connects a fresh regular carbon ring to an existing atom along an explicit direction in the only placement (size 5 or 6, default 6; pattern single by default, or explicit kekule for size 6). Connector stays single. Ordinary bond-addition stereo clearing and group notes apply. No fusion, aromaticity inference or layout."),
 
     runs(
@@ -166,6 +166,7 @@ const TRANSACTION_PARTS: [Entry; 67] = [
     runs("update_polygon_vertices", "Replaces every vertex of an existing polygon, retaining its identity, width, parent and references."),
     runs("set_graphic_line_width", "Sets a graphic's explicit finite 0.1–10 pt line width, or restores dynamic document inheritance with null. Shape, geometry, identity, hierarchy, references and chemical graph are retained."),
     runs("set_graphic_arrow", "Sets an arrow or spline graphic's arrow appearance (start and end heads none, full, half_left, half_right or open; straight-arrow variant single, equilibrium, retrosynthetic or resonance), or restores the shape's default with null. Appearance only: no reaction or electron role. Geometry, identity, hierarchy, references and chemical graph are retained."),
+    runs("set_graphic_style", "Replaces a graphic's whole style: stroke color (canonical opaque #RRGGBB with uppercase hex, or null for the theme foreground), dash (solid, dashed or dotted) and fill (#RRGGBB or null; rectangles, ellipses and polygons only), or restores the default with null; an all-default style is stored as null. Appearance only. Geometry, identity, hierarchy, references and chemical graph are retained."),
     runs("group", "Groups sibling scene objects in drawing order."),
     runs("ungroup", "Removes a group and keeps its children."),
     runs("reorder", "Moves an object among its siblings."),
@@ -304,6 +305,7 @@ const TRANSACTION_PARTS: [Entry; 67] = [
         "update_polygon_vertices",
         "set_graphic_line_width",
         "set_graphic_arrow",
+        "set_graphic_style",
         "add_caption",
         "update_caption",
         "contract_fragment",

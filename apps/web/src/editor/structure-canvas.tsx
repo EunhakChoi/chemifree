@@ -11,6 +11,7 @@ import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-c
 import { translatedGraphicPoints, graphicPointValid, graphicEndpointCurrent, graphicEndpointPoints, selectedGraphic, type GraphicEndpointGesture, type GraphicPointsEdit } from '@/editor/graphic-points'
 import { compactDisplaysIn, abbreviationTargets, compactView, ethylLabel } from '@/editor/abbreviation'
 import type { SceneGraphicShape, RingPattern, RingSize } from '@/lib/document-contract'
+import type { GraphicStyle } from '@/lib/document-contract/model'
 import { Fragment, memo, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 
 import { SceneCaption } from '@/editor/scene-caption'
@@ -978,15 +979,15 @@ export function StructureCanvas({
   /**
    * A document graphic's ink: the endpoint preview (graphic-marks.ts) while an endpoint drag is in
    * progress or held after its release, else its layout, moved by a move preview or a held move;
-   * no marks until the layout has it.
+   * no marks until the layout has it. Its style comes from the same source as its marks.
    */
-  const graphicInk = (object: Extract<SceneObject, { kind: 'graphic' }>): { width: number; marks: readonly GraphicMark[] } => {
+  const graphicInk = (object: Extract<SceneObject, { kind: 'graphic' }>): { width: number; marks: readonly GraphicMark[]; style: GraphicStyle | null } => {
     if (endpointPreview?.gesture.edit.graphic.id === object.id) {
-      return graphicMarks({ ...endpointPreview.gesture.edit.graphic, points: endpointPreview.points }, settingsOf(document).line_width_pt)
+      return { ...graphicMarks({ ...endpointPreview.gesture.edit.graphic, points: endpointPreview.points }, settingsOf(document).line_width_pt), style: object.style ?? null }
     }
-    if (holding?.kind === 'endpoint' && holding.graphic.id === object.id) return graphicMarks({ ...holding.graphic, points: holding.points }, settingsOf(document).line_width_pt)
+    if (holding?.kind === 'endpoint' && holding.graphic.id === object.id) return { ...graphicMarks({ ...holding.graphic, points: holding.points }, settingsOf(document).line_width_pt), style: object.style ?? null }
     const laid = laidOut?.graphics.get(object.id)
-    if (!laid) return { width: settingsOf(document).line_width_pt, marks: [] }
+    if (!laid) return { width: settingsOf(document).line_width_pt, marks: [], style: null }
     const delta = moveDelta(object.id, true)
     return delta ? translatedGraphicLayout(laid, delta) : laid
   }
@@ -1149,7 +1150,7 @@ export function StructureCanvas({
         if (object.kind === 'graphic') {
           const ink = graphicInk(object)
           return (
-            <SceneGraphic key={object.id} id={object.id} width={ink.width} marks={ink.marks} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={(event) => {
+            <SceneGraphic key={object.id} id={object.id} width={ink.width} marks={ink.marks} style={ink.style} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={(event) => {
               if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
               event.stopPropagation()
               const point = toDocument(event)

@@ -112,15 +112,20 @@ export type ArrowVariant = 'single' | 'equilibrium' | 'retrosynthetic' | 'resona
 export interface ArrowStyle { start: ArrowHead; end: ArrowHead; variant: ArrowVariant }
 export const ARROW_HEADS: readonly ArrowHead[] = ['none', 'full', 'half_left', 'half_right', 'open']
 export const ARROW_VARIANTS: readonly ArrowVariant[] = ['single', 'equilibrium', 'retrosynthetic', 'resonance']
+/** A graphic's stroke dash (CONTRACT.md set_graphic_style). Appearance only. */
+export type GraphicDash = 'solid' | 'dashed' | 'dotted'
+/** A graphic's whole style: null colour follows the theme foreground; fill only on a rectangle, ellipse or polygon. */
+export interface GraphicStyle { color: string | null; dash: GraphicDash; fill: string | null }
+export const GRAPHIC_DASHES: readonly GraphicDash[] = ['solid', 'dashed', 'dotted']
 
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
   | { kind: 'image'; id: string; parent: string | null; mime_type: 'image/png'; data_base64: string; origin: Position; size_pt: Position; orientation: ImageOrientation; pixel_width: number; pixel_height: number }
   | { kind: 'caption'; id: string; parent: string | null; anchor: Position; alignment: CaptionAlignment; runs: CaptionRun[] }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null }
-  | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: GraphicShape; points: [Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: 'spline'; points: [Position, Position, Position, Position]; line_width_pt?: number | null; arrow?: ArrowStyle | null; style?: GraphicStyle | null }
+  | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null; style?: GraphicStyle | null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

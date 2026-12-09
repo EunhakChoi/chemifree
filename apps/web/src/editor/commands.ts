@@ -52,6 +52,7 @@ function referencedIds(command: Command): string[] {
       return [command.instance]
     case 'set_graphic_line_width':
     case 'set_graphic_arrow':
+    case 'set_graphic_style':
     case 'update_spline_points':
     case 'update_polygon_vertices':
     case 'update_graphic_points':

@@ -123,6 +123,7 @@ fn command(random: &mut Random, scene: &Scene) -> Command {
                 graphic: Graphic {
                     line_width_pt: None,
                     arrow: None,
+                    style: None,
                     shape: random.pick(&shapes).unwrap(),
                     points: vec![point(random), point(random)],
                 },

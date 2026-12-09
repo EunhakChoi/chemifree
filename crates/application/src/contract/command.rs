@@ -12,7 +12,8 @@ use super::page_setup::PageSetupDto;
 use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
-    FragmentDisplayRunDto, GraphicShapeDto, ReferenceTargetDto, SelectionTransformDto,
+    FragmentDisplayRunDto, GraphicShapeDto, GraphicStyleDto, ReferenceTargetDto,
+    SelectionTransformDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -34,6 +35,9 @@ pub struct TransactionRequest {
 /// One command in a transaction, tagged by `op`. Identifiers use the `a1`/`b1`/`s1` form.
 /// Where a new bond names an atom (`bond_to.atom`, `begin`, `end`), `"$N"` also refers to
 /// the atom added by the `add_atom` command at index `N` earlier in the same transaction.
+/// Graphic style colours and fills are canonical opaque `#RRGGBB` with uppercase hex digits, the
+/// dash is solid, dashed or dotted, and a fill is allowed only on a rectangle, ellipse or polygon
+/// (`set_graphic_style`).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -311,6 +315,20 @@ pub enum CommandDto {
         )]
         arrow: Option<ArrowStyleDto>,
     },
+    /// Replaces a graphic's whole style (stroke `color`, `dash`, `fill`), or with `"style": null`
+    /// restores the default; an all-default style is stored as null. `style` and each of its keys
+    /// are required; `color` and `fill` are null or canonical opaque `#RRGGBB` with uppercase hex
+    /// digits, `dash` is solid, dashed or dotted, and `fill` is allowed only on a rectangle,
+    /// ellipse or polygon. Appearance only. Added within v1.
+    SetGraphicStyle {
+        object: String,
+        #[serde(deserialize_with = "nullable")]
+        #[cfg_attr(
+            feature = "schema",
+            schemars(schema_with = "super::schema::nullable::<GraphicStyleDto>")
+        )]
+        style: Option<GraphicStyleDto>,
+    },
     Group {
         objects: Vec<String>,
     },
@@ -521,7 +539,7 @@ fn distinct_keys<'de, D: Deserializer<'de>>(
 
 /// A required field whose value may be `null`: unlike a plain `Option` field, an absent key is
 /// an error, so a command cannot clear something by leaving a key out.
-fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+pub(super) fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Option<T>, D::Error> {
     Option::<T>::deserialize(deserializer)

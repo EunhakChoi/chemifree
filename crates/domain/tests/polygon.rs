@@ -19,6 +19,7 @@ fn add(vertices: Vec<Point>) -> Command {
     Command::AddPolygon {
         vertices,
         line_width_pt: Some(2.5),
+        style: None,
         parent: None,
         index: None,
     }
@@ -91,6 +92,7 @@ fn cardinality_boundaries_preserve_order_duplicates_crossings_and_atomic_failure
                 points: vec![point(0., 0.); 3],
                 line_width_pt: None,
                 arrow: None,
+                style: None,
             },
             parent: None,
             index: None
@@ -105,6 +107,7 @@ fn cardinality_boundaries_preserve_order_duplicates_crossings_and_atomic_failure
             points: vec![point(0., 0.); 2],
             line_width_pt: None,
             arrow: None,
+            style: None,
         },
         parent: None,
         index: None,
@@ -221,6 +224,7 @@ fn polygon_history_activates_byte_budget_after_deletion_and_polygon_refusal_is_d
                         points: vec![point(0., 0.); 2],
                         line_width_pt: None,
                         arrow: None,
+                        style: None,
                     },
                     parent: None,
                     index: None,
