@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ImageCropForm } from '@/components/image-crop-form'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -18,6 +19,7 @@ export function EmbeddedImagePanel({ document, editor }: { document: DocumentVie
     <h4 className="text-sm font-medium">Embedded PNG image</h4>
     <AddImageForm key={`${document.id}:${editor.serviceGeneration}`} document={document} editor={editor} />
     {image && <EditImageForm key={`${document.id}:${image.id}:${image.origin.x}:${image.origin.y}:${image.size_pt.x}:${image.size_pt.y}:${editor.serviceGeneration}`} document={document} image={image} editor={editor} />}
+    {image && <ImageCropForm key={`${document.id}:${image.id}:${JSON.stringify(image.crop)}:${image.pixel_width}:${image.pixel_height}:${editor.serviceGeneration}`} document={document} image={image} editor={editor} />}
     <p className="text-xs text-muted-foreground">Images have no chemical interpretation. Their complete rectangle, including transparent pixels, can be selected, moved, grouped, aligned, turned by quarter turns and reflected. Other rotation angles and image clipboard copying are not supported.</p>
   </section>
 }
