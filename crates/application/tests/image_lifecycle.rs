@@ -328,6 +328,67 @@ fn orient_and_crop(
     )
 }
 
+/// A drawing whose image is oriented, cropped and sent to the back, saved nowhere, with the store
+/// directory that holds it and the snapshot taken after the last edit.
+struct OrientedCroppedImage {
+    directory: tempfile::TempDir,
+    application: App,
+    id: String,
+    instance: String,
+    image: String,
+    line: String,
+    before: Value,
+    revision: u64,
+}
+
+/// Builds the `drawing`, runs `orient_and_crop` on its image, reorders the image to root index 0 and
+/// takes the snapshot.
+fn oriented_cropped_image_sent_to_back() -> TestResult<OrientedCroppedImage> {
+    let directory = tempfile::tempdir()?;
+    let application = app(directory.path());
+    let mut states = Vec::new();
+    let (id, instance, image, line) = drawing(&application, &mut states)?;
+    orient_and_crop(&application, &id, &image, &mut states)?;
+    reorder(&application, &id, &image, 0, &mut states)?;
+    let before = snapshot(&application, &id)?;
+    let revision = revision_of(&before)?;
+    Ok(OrientedCroppedImage {
+        directory,
+        application,
+        id,
+        instance,
+        image,
+        line,
+        before,
+        revision,
+    })
+}
+
+/// Asserts the final state of the oriented, cropped image sent to the back: `assert_image` with its
+/// orientation, crop, box, and the roots in the order image, instance, line.
+fn assert_oriented_cropped(
+    document: &Value,
+    image: &str,
+    instance: &str,
+    line: &str,
+    label: &str,
+) -> TestResult {
+    assert_image(
+        &object_in(document, image)?,
+        label,
+        json!({"quarter_turns": 1, "reflected": true}),
+        json!({"x": 1, "y": 0, "width": 2, "height": 2}),
+        (-20.0, -90.0),
+        (20.0, 20.0),
+    )?;
+    assert_eq!(
+        roots_of(document)?,
+        [image, instance, line],
+        "{label}: the image keeps its root index"
+    );
+    Ok(())
+}
+
 /// Checks the SVG of the cropped image: its one nested `svg` shows the crop as its view box, and its
 /// only element is the stored PNG, unchanged.
 fn assert_cropped_svg(markup: &str) -> TestResult {
@@ -592,15 +653,16 @@ fn an_image_keeps_its_bytes_crop_orientation_box_and_order_through_the_whole_lif
 /// place, and the recovered history undoes the last reorder.
 #[test]
 fn a_recovered_draft_restores_the_oriented_cropped_image_in_its_place() -> TestResult {
-    let directory = tempfile::tempdir()?;
-    let application = app(directory.path());
-    let mut states = Vec::new();
-    let (id, instance, image, line) = drawing(&application, &mut states)?;
-    orient_and_crop(&application, &id, &image, &mut states)?;
-    reorder(&application, &id, &image, 0, &mut states)?;
-
-    let before = snapshot(&application, &id)?;
-    let revision = revision_of(&before)?;
+    let OrientedCroppedImage {
+        directory,
+        application,
+        id,
+        instance,
+        image,
+        line,
+        before,
+        revision,
+    } = oriented_cropped_image_sent_to_back()?;
     let drafted = application.autosave(&id, Some("image-lifecycle-autosave"))?;
     assert_eq!(
         drafted.session.draft_revision,
@@ -620,19 +682,13 @@ fn a_recovered_draft_restores_the_oriented_cropped_image_in_its_place() -> TestR
         recovered.document.revision, revision,
         "the recovered revision is the pre-crash revision"
     );
-    assert_image(
-        &object_in(&recovered_document, &image)?,
+    assert_oriented_cropped(
+        &recovered_document,
+        &image,
+        &instance,
+        &line,
         "the recovered image",
-        json!({"quarter_turns": 1, "reflected": true}),
-        json!({"x": 1, "y": 0, "width": 2, "height": 2}),
-        (-20.0, -90.0),
-        (20.0, 20.0),
     )?;
-    assert_eq!(
-        roots_of(&recovered_document)?,
-        [image.as_str(), instance.as_str(), line.as_str()],
-        "the recovered image is at its pre-crash root index"
-    );
 
     let undone = recovered_app.undo(
         &id,
@@ -695,5 +751,36 @@ fn undoing_a_delete_after_a_reorder_restores_the_image_at_its_index() -> TestRes
         deleted,
         "redo deletes the image again"
     );
+    Ok(())
+}
+
+/// Save as copy: the copy is a new document that holds the image with the same bytes, crop, orientation,
+/// box and scene order, in its own session and again after it is reopened from the store.
+#[test]
+fn a_save_as_copy_holds_the_oriented_cropped_image_in_its_place() -> TestResult {
+    let OrientedCroppedImage {
+        directory,
+        application,
+        id,
+        instance,
+        image,
+        line,
+        before,
+        revision,
+    } = oriented_cropped_image_sent_to_back()?;
+    let core = image_core(&object_in(&before["document"], &image)?);
+
+    let copied = application.save_as(&id, Some("image-lifecycle-copy"), revision, None)?;
+    let copy_id = copied.copy.document.id.clone();
+    assert_ne!(copy_id, id, "the copy is a new document");
+
+    let in_session = serde_json::to_value(&copied.copy.document)?;
+    drop(application);
+    let reopened = app(directory.path());
+    let stored = snapshot(&reopened, &copy_id)?["document"].clone();
+    for (label, document) in [("the copy", &in_session), ("the reopened copy", &stored)] {
+        assert_oriented_cropped(document, &image, &instance, &line, label)?;
+        assert_image_unchanged(document, &image, &core, label)?;
+    }
     Ok(())
 }
