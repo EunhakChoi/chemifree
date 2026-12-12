@@ -146,7 +146,7 @@ fn current_history_and_draft_preserve_exact_source_and_only_geometry_changes() {
     repo.save(&document, None).unwrap();
     let bytes = fs::read(path(&root)).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 37);
+    assert_eq!(raw["format_version"], 38);
     assert_eq!(raw["document"]["objects"][1]["state"]["data_base64"], PNG);
     assert_eq!(repo.load(document.id()).unwrap(), Some(document.clone()));
     assert!(bytes.len() <= document.persistence_weight());
@@ -196,14 +196,14 @@ fn old_headers_current_and_history_only_images_and_future_are_refused_without_re
         }
     }
     let mut future = current;
-    future["format_version"] = json!(38);
+    future["format_version"] = json!(39);
     let bytes = serde_json::to_vec(&future).unwrap();
     fs::write(path(&root), &bytes).unwrap();
     assert!(
         repo.load(document.id())
             .unwrap_err()
             .to_string()
-            .contains("version 38")
+            .contains("version 39")
     );
     assert_eq!(fs::read(path(&root)).unwrap(), bytes);
 }

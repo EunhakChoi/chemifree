@@ -485,7 +485,7 @@ fn the_hydrogen_uncertainty_names_the_dialect_it_is_about() {
 }
 
 #[test]
-fn a_nonzero_z_is_reported_on_a_v3000_import() {
+fn a_nonzero_z_is_kept_as_3d_coordinates_on_a_v3000_import() {
     let (app, _directory, id) = setup();
     let source = WEDGE.replace("3 Cl 1.3000 -0.7500 0.0000", "3 Cl 1.3000 -0.7500 0.5000");
     let imported = import(&app, &id, 0, &source);
@@ -495,8 +495,24 @@ fn a_nonzero_z_is_reported_on_a_v3000_import() {
         .iter()
         .filter(|loss| loss["feature"] == "z_coordinate")
         .collect();
-    assert_eq!(z.len(), 1, "{imported}");
-    assert_eq!(z[0]["source_path"], "records[1].atoms[3].z");
+    assert!(z.is_empty(), "{imported}");
+    let committed = snapshot(&app, &id);
+    let xyz: Vec<Value> = committed["scene"]["instances"][0]["positions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|position| position["xyz"].clone())
+        .collect();
+    assert_eq!(
+        xyz,
+        vec![
+            json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+            json!({"x": 0.0, "y": 1.5, "z": 0.0}),
+            json!({"x": 1.3, "y": -0.75, "z": 0.5}),
+            json!({"x": -1.3, "y": -0.75, "z": 0.0}),
+        ],
+        "{committed}"
+    );
 }
 
 #[test]

@@ -2,7 +2,7 @@
 //! objects and both sides of each undo and redo entry, holds the `style` key as `null` or as an
 //! object with exactly `color`, `dash` and `fill`. Versions 1 to 33 forbid the key, even as `null`
 //! and even in history. A version 33 file loads with no styles, and its original bytes are
-//! archived before the first version 37 write. Version 38 is refused untouched, and so is every
+//! archived before the first version 38 write. Version 39 is refused untouched, and so is every
 //! stored style that the file format or the domain refuses. The persistence reservation of a
 //! non-null style covers its longest encoding, and a worst-case file fits its reservation.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
@@ -520,7 +520,7 @@ fn assert_no_symbols(value: &Value) {
     }
 }
 
-/// Rewrites a version 37 file as `version`, which forbids the style key, and which forbids the
+/// Rewrites a version 38 file as `version`, which forbids the style key, and which forbids the
 /// arrow key too below version 33.
 fn downgraded(mut value: Value, version: u64) -> Value {
     assert_no_symbols(&value);
@@ -547,12 +547,12 @@ fn style_is_stored_form(style: &Value) -> bool {
     }
 }
 
-/// Every graphic state of a stored version 37 file holds the `style` key in the stored form. The
+/// Every graphic state of a stored version 38 file holds the `style` key in the stored form. The
 /// file must hold `expected` graphic states, current and history.
 fn assert_style_keys(label: &str, value: &Value, expected: usize) -> TestResult {
     assert_eq!(
-        value["format_version"], 37,
-        "{label}: the file must be version 37"
+        value["format_version"], 38,
+        "{label}: the file must be version 38"
     );
     let pointers = graphic_pointers(value);
     assert_eq!(
@@ -903,7 +903,7 @@ fn v33_reads_with_null_styles_and_is_archived() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 33);
     assert!(
         archived.is_file(),
-        "the version 33 bytes must be archived before the first version 37 write, at {}",
+        "the version 33 bytes must be archived before the first version 38 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -940,17 +940,17 @@ fn v33_reads_with_null_styles_and_is_archived() -> TestResult {
 }
 
 #[test]
-fn version_38_is_refused_untouched() -> TestResult {
+fn version_39_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&styles_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(38);
+        value["format_version"] = json!(39);
         store.assert_refused(
-            &format!("{kind:?} as version 38"),
+            &format!("{kind:?} as version 39"),
             kind,
             &value,
-            "version 38",
+            "version 39",
         )?;
     }
     Ok(())

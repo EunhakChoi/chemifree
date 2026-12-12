@@ -2,7 +2,7 @@
 //! objects and both sides of each undo and redo entry, holds the `arrow` key as `null` or an
 //! object. Versions 1 to 32 forbid the key, even as `null` and even in history. A version 32 file
 //! loads with no arrows, and its original bytes are archived before the first current write.
-//! Version 38 is refused untouched, and so is every stored arrow that the file format or the
+//! Version 39 is refused untouched, and so is every stored arrow that the file format or the
 //! domain refuses.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, ObjectId, Point};
@@ -452,7 +452,7 @@ fn assert_no_symbols(value: &Value) {
     }
 }
 
-/// Rewrites a current (version 37) file as `version`, which forbids every arrow and style key.
+/// Rewrites a current (version 38) file as `version`, which forbids every arrow and style key.
 /// Version 31 also loses the page setup key, which version 32 introduced.
 fn downgraded(mut value: Value, version: u64) -> Value {
     assert_no_symbols(&value);
@@ -465,12 +465,12 @@ fn downgraded(mut value: Value, version: u64) -> Value {
     value
 }
 
-/// A version 37 file, with an `arrow` key on every one of its `expected` graphic states, current
+/// A version 38 file, with an `arrow` key on every one of its `expected` graphic states, current
 /// and history.
 fn assert_arrow_keys(label: &str, value: &Value, expected: usize) -> TestResult {
     assert_eq!(
-        value["format_version"], 37,
-        "{label}: the file must be version 37"
+        value["format_version"], 38,
+        "{label}: the file must be version 38"
     );
     let pointers = graphic_pointers(value);
     assert_eq!(
@@ -794,7 +794,7 @@ fn v32_reads_with_null_arrows_and_is_archived() -> TestResult {
     let archived = store.repo.migrated_path(&store.id, 32);
     assert!(
         archived.is_file(),
-        "the version 32 bytes must be archived before the first current (version 37) write, at {}",
+        "the version 32 bytes must be archived before the first current (version 38) write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -831,17 +831,17 @@ fn v32_reads_with_null_arrows_and_is_archived() -> TestResult {
 }
 
 #[test]
-fn v38_is_refused_untouched() -> TestResult {
+fn v39_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&arrow_document()?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(38);
+        value["format_version"] = json!(39);
         store.assert_refused(
-            &format!("{kind:?} as version 38"),
+            &format!("{kind:?} as version 39"),
             kind,
             &value,
-            "version 38",
+            "version 39",
         )?;
     }
     Ok(())

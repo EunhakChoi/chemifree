@@ -508,6 +508,14 @@ impl Content {
                 }
             }
         }
+        // A stored 3D coordinate belongs to an existing placement of an existing atom.
+        if self
+            .coordinates_3d
+            .keys()
+            .any(|key| !self.positions.contains_key(key))
+        {
+            return Err(EditError::Coordinates3dInvalid);
+        }
         Ok(())
     }
 }

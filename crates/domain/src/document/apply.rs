@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Bond, BondOrder, Command, Created, Draft, EditError, FragmentDisplay, FragmentDisplayRun,
-    MAX_INSTANCES, ObjectId, Point, PositionKey, RingPattern, RingSize, abbreviation,
-    fragment_display, unique, validated_title,
+    AtomId, Bond, BondOrder, Command, Coordinate3d, Created, Draft, EditError, FragmentDisplay,
+    FragmentDisplayRun, MAX_INSTANCES, ObjectId, Point, PositionKey, RingPattern, RingSize,
+    abbreviation, fragment_display, unique, validated_title,
 };
 use crate::scene;
 use crate::scene::{
@@ -364,6 +364,9 @@ impl Draft {
                 self.content
                     .positions
                     .retain(|key, _| !targets.contains(&key.atom));
+                self.content
+                    .coordinates_3d
+                    .retain(|key, _| !targets.contains(&key.atom));
                 self.discard_stereo(&touched);
                 self.content.refuse_dangling_references()?;
             }
@@ -397,6 +400,13 @@ impl Draft {
                 if self.content.instance_count() >= MAX_INSTANCES {
                     return Err(EditError::InstanceLimit);
                 }
+                let copied_3d: Vec<(AtomId, Coordinate3d)> = self
+                    .content
+                    .coordinates_3d
+                    .iter()
+                    .filter(|(key, _)| key.instance == source)
+                    .map(|(key, xyz)| (key.atom, *xyz))
+                    .collect();
                 let id = self.allocate_object()?;
                 self.content
                     .scene
@@ -405,6 +415,11 @@ impl Draft {
                     self.content
                         .positions
                         .insert(PositionKey { instance: id, atom }, point);
+                }
+                for (atom, xyz) in copied_3d {
+                    self.content
+                        .coordinates_3d
+                        .insert(PositionKey { instance: id, atom }, xyz);
                 }
                 created = Created::Object(id);
             }
@@ -873,6 +888,29 @@ impl Draft {
                 };
                 self.content.stereo.set(StereoKey::Center(atom), state);
             }
+            Command::SetAtomCoordinates3d { instance, atoms } => {
+                let instance = self.content.require_instance(*instance)?;
+                if atoms.is_empty() {
+                    return Err(EditError::EmptyTargetList);
+                }
+                let mut named = BTreeSet::new();
+                for (atom, xyz) in atoms {
+                    let atom = self.resolve(*atom)?;
+                    self.content.require_atom(atom)?;
+                    if !named.insert(atom) {
+                        return Err(EditError::Coordinates3dInvalid);
+                    }
+                    let key = PositionKey { instance, atom };
+                    match xyz {
+                        Some(xyz) => {
+                            self.content.coordinates_3d.insert(key, *xyz);
+                        }
+                        None => {
+                            self.content.coordinates_3d.remove(&key);
+                        }
+                    }
+                }
+            }
             Command::SetBondConfiguration {
                 bond,
                 configuration,
@@ -938,6 +976,9 @@ impl Draft {
             .retain(|reference| !removed.contains(&reference.source));
         self.content
             .positions
+            .retain(|key, _| !removed.contains(&key.instance));
+        self.content
+            .coordinates_3d
             .retain(|key, _| !removed.contains(&key.instance));
         self.content.refuse_dangling_references()?;
         Ok(())

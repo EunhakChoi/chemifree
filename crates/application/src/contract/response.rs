@@ -1,6 +1,6 @@
 //! Document replies: the document response, session and recovery state, and list/trash replies.
 
-use chemifree_domain::document::{BondOrder, Document, MOLECULE_ID, PAGE_ID};
+use chemifree_domain::document::{BondOrder, Coordinate3d, Document, MOLECULE_ID, PAGE_ID};
 use chemifree_domain::scene::{
     CaptionScript, GraphicShape, ReferenceTarget, SceneObject, SceneReference,
 };
@@ -20,9 +20,9 @@ use super::scene::{
 use super::settings::settings_view;
 use super::stereo::{MarkDto, StereoView};
 use super::view::{
-    AbbreviationView, AtomKindView, AtomPositionView, AtomView, BondView, DocumentView,
-    FragmentDisplayView, InstanceView, MoleculeView, PageView, PositionView, SceneObjectView,
-    SceneView,
+    AbbreviationView, AtomKindView, AtomPositionView, AtomView, BondView, Coordinates3dView,
+    DocumentView, FragmentDisplayView, InstanceView, MoleculeView, PageView, PositionView,
+    SceneObjectView, SceneView,
 };
 
 fn reference_view(reference: SceneReference) -> ReferenceDto {
@@ -34,6 +34,14 @@ fn reference_view(reference: SceneReference) -> ReferenceDto {
     ReferenceDto {
         source: reference.source.to_string(),
         target,
+    }
+}
+
+fn coordinates_3d_view(value: Coordinate3d) -> Coordinates3dView {
+    Coordinates3dView {
+        x: value.x(),
+        y: value.y(),
+        z: value.z(),
     }
 }
 
@@ -183,6 +191,7 @@ impl DocumentResponse {
                             hydrogens: atom.hydrogens.into(),
                             radical: atom.radical.into(),
                             attachment_points: atom.attachment_points.values().collect(),
+                            xyz: document.coordinate_3d(first, id).map(coordinates_3d_view),
                         }
                     })
                     .collect(),
@@ -215,6 +224,9 @@ impl DocumentResponse {
                                     atom: atom.to_string(),
                                     x: point.x(),
                                     y: point.y(),
+                                    xyz: document
+                                        .coordinate_3d(instance, atom)
+                                        .map(coordinates_3d_view),
                                 })
                                 .collect(),
                         })

@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Atom, AtomId, Bond, BondId, Document, DocumentId, EditError, FragmentDisplay, MAX_REVISION,
-    ObjectId, Point, PositionKey, RevisionsExhausted,
+    Atom, AtomId, Bond, BondId, Coordinate3d, Document, DocumentId, EditError, FragmentDisplay,
+    MAX_REVISION, ObjectId, Point, PositionKey, RevisionsExhausted,
 };
 use crate::page_setup::PageSetup;
 use crate::scene::{
@@ -219,6 +219,14 @@ impl Document {
     pub fn position(&self, instance: ObjectId, atom: AtomId) -> Option<Point> {
         self.content
             .positions
+            .get(&PositionKey { instance, atom })
+            .copied()
+    }
+
+    /// The stored 3D coordinate (angstrom) of `atom` in `instance`, if it has one.
+    pub fn coordinate_3d(&self, instance: ObjectId, atom: AtomId) -> Option<Coordinate3d> {
+        self.content
+            .coordinates_3d
             .get(&PositionKey { instance, atom })
             .copied()
     }

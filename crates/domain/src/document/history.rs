@@ -270,6 +270,7 @@ fn step(content: &mut Content, set: &ChangeSet, direction: Direction) -> Result<
         }
     }
     replay(&mut next.positions, &set.positions, direction)?;
+    replay(&mut next.coordinates_3d, &set.coordinates_3d, direction)?;
     replay(next.stereo.records_mut(), &set.stereo, direction)?;
     replay(
         next.stereo_groups.groups_mut(),

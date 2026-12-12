@@ -463,6 +463,12 @@ pub enum CommandDto {
         )]
         page_setup: Option<PageSetupDto>,
     },
+    /// Sets, or with `"xyz": null` clears, stored 3D coordinates (angstrom) of atoms in one placement.
+    #[serde(rename = "set_atom_coordinates_3d")]
+    SetAtomCoordinates3d {
+        instance: String,
+        atoms: Vec<AtomCoordinates3dDto>,
+    },
     /// Sets how a bond is drawn, or with `"mark": null` clears it. `mark` is required. `bond`
     /// is a bond ID, or `"$N"` for the bond created by command N: an `add_bond`'s bond, or the
     /// `bond_to` bond of an `add_atom`. Added within v1.
@@ -652,4 +658,28 @@ fn ring_pattern<'de, D: Deserializer<'de>>(deserializer: D) -> Result<RingPatter
 pub struct RingDirectionDto {
     pub dx: f64,
     pub dy: f64,
+}
+
+/// One atom of `set_atom_coordinates_3d`: an ID or `$N`, and its coordinate or null.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct AtomCoordinates3dDto {
+    pub atom: String,
+    #[serde(deserialize_with = "nullable")]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(schema_with = "super::schema::nullable::<Coordinates3dDto>")
+    )]
+    pub xyz: Option<Coordinates3dDto>,
+}
+
+/// A 3D coordinate in angstrom.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct Coordinates3dDto {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
 }

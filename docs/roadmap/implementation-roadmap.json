@@ -1584,7 +1584,7 @@
    "acceptance": "파생 객체의 원자/점 참조·degenerate 입력·단위·변환·bounds를 검사한다. 3D 좌표 입력/보존과 3D 구조 생성 엔진의 구현 여부를 별도로 표시한다.",
    "kind": "core",
    "id": "P37",
-   "status": "planned",
+   "status": "in_progress",
    "layers": [
     "presentation",
     "logic",
@@ -1594,7 +1594,8 @@
     "P36",
     "P11",
     "P15"
-   ]
+   ],
+   "note": "P37 계획(2026-12-12, 조언자 Opus·Sonnet, 다른 점은 사용자 결정): 3D 좌표 저장을 먼저(사용자), 2D 변환은 저장된 xyz를 바꾸지 않음(사용자), 3D 좌표 없는 원자로 만든 평면·법선은 geometry_needs_3d로 거절(사용자), 오비탈은 원자·기하 객체에 한 번 배치하는 명령(사용자), 측정값은 실시간 계산, degenerate는 저장하고 상태로 보고, 참조 삭제는 기존 reference_in_use 규칙, 3D 구조 생성·conformer·constraint 풀이·CDXML geometry 가져오기 없음. 순서 S1 3D 좌표(S1a 모델·명령·v38·MOL/SDF, S1b CDXML·웹), S2 기하 객체, S3 측정 주석, S4 오비탈 배치, S5 마감. S1a(2026-12-13): 원자별 선택적 xyz(Å, ±10000), set_atom_coordinates_3d, 네이티브 v38, 그래프 클립보드 v2, MOL/SDF V2000·V3000의 3D 보존(전부 xyz일 때 3D 기록과 coordinates_2d_not_written, 일부만이면 2D와 coordinates_3d_partial), SMILES·CDXML·CDX의 coordinates_3d_not_written. 다음 S1b."
   },
   {
    "phase": "editor",

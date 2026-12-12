@@ -223,6 +223,20 @@ fn drawing_losses(view: &DocumentView) -> Vec<Loss> {
             "The editor selection is not written.",
         );
     }
+    if view
+        .scene
+        .instances
+        .iter()
+        .flat_map(|instance| &instance.positions)
+        .any(|position| position.xyz.is_some())
+    {
+        push(
+            "document.scene.instances".into(),
+            "coordinates_3d_not_written",
+            SemanticImpact::Geometry,
+            "Stored 3D atom coordinates are not written by this bounded export profile.",
+        );
+    }
     push(
         "document.settings".into(),
         "drawing_settings",

@@ -88,6 +88,10 @@ pub struct AtomView {
     pub radical: RadicalDto,
     /// Ascending, 1-4; empty when there are none.
     pub attachment_points: Vec<u8>,
+    /// The atom's stored 3D coordinate in the first scene instance (angstrom); absent when it has
+    /// none. Added within v1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xyz: Option<Coordinates3dView>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -199,12 +203,23 @@ pub struct AtomPositionView {
     pub atom: String,
     pub x: f64,
     pub y: f64,
+    /// This placement's stored 3D coordinate (angstrom); absent when it has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xyz: Option<Coordinates3dView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PositionView {
     pub x: f64,
     pub y: f64,
+}
+
+/// A stored 3D atom coordinate in angstrom, independent of the 2D drawing.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct Coordinates3dView {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
 }
 
 /// How an image's stored PNG is drawn in its displayed box (`origin`, `size_pt`): first mirrored

@@ -15,8 +15,8 @@ use super::objects::{
 };
 use super::page_setup::{StoredPageSetupChange, read_page_setup, stored_page_setup};
 use super::records::{
-    AtomRecord, BondRecord, InstanceState, Keyed, PositionChange, StoredChange, StoredChangeSet,
-    StoredPoint,
+    AtomRecord, BondRecord, Coordinate3dChange, InstanceState, Keyed, PositionChange, StoredChange,
+    StoredChangeSet, StoredPoint, stored_xyz, to_coordinate_3d,
 };
 use super::scene::{
     SceneChangeSet, StoredAbbreviationChange, StoredDisplayLabelChange,
@@ -35,6 +35,22 @@ pub(super) fn read_scene_change_set(
         instances: Vec::new(),
         positions: stored.positions,
     })?;
+    set.coordinates_3d = stored
+        .coordinates_3d
+        .into_iter()
+        .map(|change| {
+            Ok((
+                PositionKey {
+                    instance: instance_id(&change.instance)?,
+                    atom: atom_id(&change.atom)?,
+                },
+                Change {
+                    before: change.before.map(to_coordinate_3d).transpose()?,
+                    after: change.after.map(to_coordinate_3d).transpose()?,
+                },
+            ))
+        })
+        .collect::<Result<_, String>>()?;
     set.fragment_displays = stored
         .fragment_displays
         .into_iter()
@@ -294,6 +310,16 @@ pub(super) fn stored_scene_change_set(set: &ChangeSet) -> SceneChangeSet {
                 after: change.after.as_ref().map(stored_point),
             })
             .collect(),
+        coordinates_3d: set
+            .coordinates_3d
+            .iter()
+            .map(|(key, change)| Coordinate3dChange {
+                instance: key.instance.to_string(),
+                atom: key.atom.to_string(),
+                before: change.before.map(stored_xyz),
+                after: change.after.map(stored_xyz),
+            })
+            .collect(),
     }
 }
 
@@ -375,5 +401,6 @@ pub(super) fn to_change_set<A: AtomRecord, B: BondRecord>(
                 ))
             })
             .collect::<Result<_, String>>()?,
+        coordinates_3d: Vec::new(),
     })
 }

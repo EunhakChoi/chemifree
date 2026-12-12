@@ -1,7 +1,7 @@
 //! Native version 32 page setup. The key is required, as `null` or an object, in the document and
 //! in every undo and redo entry of documents and drafts, and the object holds exactly the stored
 //! fields with no orientation. Versions 1 to 31 forbid the key. A version 31 file loads with no
-//! setup and its original bytes are archived before the first version 37 write. Version 38 is
+//! setup and its original bytes are archived before the first version 38 write. Version 39 is
 //! refused untouched.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, Point};
@@ -428,12 +428,12 @@ fn page_setup_entries(sets: &Value) -> Result<Vec<Value>, String> {
         .collect()
 }
 
-/// Checks a stored document or draft at version 37: the current setup, and the setup of every undo
+/// Checks a stored document or draft at version 38: the current setup, and the setup of every undo
 /// and redo entry.
 fn assert_page_setup_states(label: &str, raw: &Value) -> TestResult {
     assert_eq!(
-        raw["format_version"], 37,
-        "{label}: the file must be version 37"
+        raw["format_version"], 38,
+        "{label}: the file must be version 38"
     );
     let current = &raw["document"]["page_setup"];
     assert_eq!(
@@ -534,7 +534,7 @@ impl Store {
 }
 
 #[test]
-fn v37_writes_page_setup_on_the_document_and_every_history_state() -> TestResult {
+fn v38_writes_page_setup_on_the_document_and_every_history_state() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&setup_document(Unrelated::Image)?)?;
     assert_page_setup_states("document", &store.read(Kind::Document)?)?;
@@ -707,7 +707,7 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
     let archived = store.repo.migrated_path(&store.id, 31);
     assert!(
         archived.is_file(),
-        "the version 31 bytes must be archived before the first version 37 write, at {}",
+        "the version 31 bytes must be archived before the first version 38 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -716,11 +716,11 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
         "the archived copy must equal the original version 31 bytes"
     );
     let migrated = store.read(Kind::Document)?;
-    assert_eq!(migrated["format_version"], 37);
+    assert_eq!(migrated["format_version"], 38);
     assert_eq!(
         migrated["document"]["page_setup"],
         Value::Null,
-        "the version 37 write must hold a null page setup"
+        "the version 38 write must hold a null page setup"
     );
     assert!(
         page_setup_entries(&migrated["history"]["undo"])?
@@ -756,17 +756,17 @@ fn v31_document_loads_without_page_setup_and_archives_its_original_bytes() -> Te
 }
 
 #[test]
-fn version_38_is_refused_untouched() -> TestResult {
+fn version_39_is_refused_untouched() -> TestResult {
     let store = Store::new()?;
     store.save_with_draft(&setup_document(Unrelated::Image)?)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(38);
+        value["format_version"] = json!(39);
         store.assert_refused(
-            &format!("{kind:?} as version 38"),
+            &format!("{kind:?} as version 39"),
             kind,
             &value,
-            "version 38",
+            "version 39",
         )?;
     }
     Ok(())

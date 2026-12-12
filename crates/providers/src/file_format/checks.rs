@@ -84,81 +84,12 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
     }
     visit(
         &parse(bytes, "document or draft")?,
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-        ),
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-        ),
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-        ),
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-        ),
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-        ),
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-        ),
+        format.number() >= 26,
+        format.number() >= 27,
+        format.number() >= 28,
+        format.number() >= 29,
+        format.number() >= 30,
+        format.number() >= 31,
     )
 }
 
@@ -166,38 +97,7 @@ pub(super) fn check_graphic_fields(bytes: &[u8], format: Version) -> Result<(), 
 /// current/history state; earlier headers cannot smuggle even empty v9 fields.
 pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     let raw: serde_json::Value = parse(bytes, "document or draft")?;
-    let current = matches!(
-        format,
-        Version::Current
-            | Version::ThirtyFive
-            | Version::ThirtySix
-            | Version::ThirtyFour
-            | Version::ThirtyThree
-            | Version::ThirtyTwo
-            | Version::ThirtyOne
-            | Version::Thirty
-            | Version::TwentyNine
-            | Version::TwentyEight
-            | Version::TwentySeven
-            | Version::TwentySix
-            | Version::TwentyFive
-            | Version::TwentyFour
-            | Version::TwentyThree
-            | Version::TwentyTwo
-            | Version::TwentyOne
-            | Version::Twenty
-            | Version::Nineteen
-            | Version::Eighteen
-            | Version::Seventeen
-            | Version::Sixteen
-            | Version::Fifteen
-            | Version::Fourteen
-            | Version::Thirteen
-            | Version::Twelve
-            | Version::Eleven
-            | Version::Ten
-            | Version::Nine
-    );
+    let current = format.number() >= 9;
     let document = raw.get("document").ok_or("missing document")?;
     let history = raw.get("history").ok_or("missing history")?;
     let mut states = vec![document];
@@ -208,26 +108,10 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             .ok_or("missing history stack")?;
         states.extend(entries);
     }
-    if states.iter().any(|state| {
-        state.get("fragment_displays").is_some()
-            != matches!(
-                format,
-                Version::Current
-                    | Version::ThirtyFive
-                    | Version::ThirtySix
-                    | Version::ThirtyFour
-                    | Version::ThirtyThree
-                    | Version::ThirtyTwo
-                    | Version::ThirtyOne
-                    | Version::Thirty
-                    | Version::TwentyNine
-                    | Version::TwentyEight
-                    | Version::TwentySeven
-                    | Version::TwentySix
-                    | Version::TwentyFive
-                    | Version::TwentyFour
-            )
-    }) {
+    if states
+        .iter()
+        .any(|state| state.get("fragment_displays").is_some() != (format.number() >= 24))
+    {
         return Err(
             "fragment_displays are required in v24+ and forbidden in v1–23, including history."
                 .into(),
@@ -237,22 +121,7 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
         if display.is_null() {
             return Ok(());
         }
-        let rich = matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-                | Version::TwentyFive
-        );
+        let rich = format.number() >= 25;
         if display.get("runs").is_some() != rich
             || display.get("text").is_some() == rich
             || (rich && !display["runs"].is_array())
@@ -281,27 +150,10 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
             }
         }
     }
-    if states.iter().any(|state| {
-        state.get("display_labels").is_some()
-            != matches!(
-                format,
-                Version::Current
-                    | Version::ThirtyFive
-                    | Version::ThirtySix
-                    | Version::ThirtyFour
-                    | Version::ThirtyThree
-                    | Version::ThirtyTwo
-                    | Version::ThirtyOne
-                    | Version::Thirty
-                    | Version::TwentyNine
-                    | Version::TwentyEight
-                    | Version::TwentySeven
-                    | Version::TwentySix
-                    | Version::TwentyFive
-                    | Version::TwentyFour
-                    | Version::TwentyThree
-            )
-    }) {
+    if states
+        .iter()
+        .any(|state| state.get("display_labels").is_some() != (format.number() >= 23))
+    {
         return Err(
             "display_labels are required in v23+ and forbidden in v1–22, including history.".into(),
         );
@@ -323,132 +175,32 @@ pub(super) fn check_abbreviation_fields(bytes: &[u8], format: Version) -> Result
 /// in every stored settings state.
 pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     let raw: serde_json::Value = parse(bytes, "document or draft")?;
-    let current = matches!(
-        format,
-        Version::Current
-            | Version::ThirtyFive
-            | Version::ThirtySix
-            | Version::ThirtyFour
-            | Version::ThirtyThree
-            | Version::ThirtyTwo
-            | Version::ThirtyOne
-            | Version::Thirty
-            | Version::TwentyNine
-            | Version::TwentyEight
-            | Version::TwentySeven
-            | Version::TwentySix
-            | Version::TwentyFive
-            | Version::TwentyFour
-            | Version::TwentyThree
-            | Version::TwentyTwo
-            | Version::TwentyOne
-            | Version::Twenty
-            | Version::Nineteen
-            | Version::Eighteen
-    );
+    let current = format.number() >= 18;
     let check = |settings: &serde_json::Value| -> Result<(), String> {
         if settings.get("label_weight").is_some() != current
             || (current && !matches!(settings["label_weight"].as_str(), Some("normal" | "bold")))
         {
             return Err("label_weight is required as normal or bold in v18–33 and forbidden in v1–17, including history.".into());
         }
-        let styled = matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-                | Version::TwentyFive
-                | Version::TwentyFour
-                | Version::TwentyThree
-                | Version::TwentyTwo
-                | Version::TwentyOne
-                | Version::Twenty
-                | Version::Nineteen
-        );
+        let styled = format.number() >= 19;
         if settings.get("label_style").is_some() != styled
             || (styled && !matches!(settings["label_style"].as_str(), Some("normal" | "italic")))
         {
             return Err("label_style is required as normal or italic in v19–33 and forbidden in v1–18, including history.".into());
         }
-        let underlined = matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-                | Version::TwentyFive
-                | Version::TwentyFour
-                | Version::TwentyThree
-                | Version::TwentyTwo
-                | Version::TwentyOne
-                | Version::Twenty
-        );
+        let underlined = format.number() >= 20;
         if settings.get("label_underline").is_some() != underlined
             || (underlined && !settings["label_underline"].is_boolean())
         {
             return Err("label_underline is required as a boolean in v20–33 and forbidden in v1–19, including history.".into());
         }
-        let outlined = matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-                | Version::TwentyFive
-                | Version::TwentyFour
-                | Version::TwentyThree
-                | Version::TwentyTwo
-                | Version::TwentyOne
-        );
+        let outlined = format.number() >= 21;
         if settings.get("label_outline").is_some() != outlined
             || (outlined && !settings["label_outline"].is_boolean())
         {
             return Err("label_outline is required as a boolean in v21–33 and forbidden in v1–20, including history.".into());
         }
-        let shadowed = matches!(
-            format,
-            Version::Current
-                | Version::ThirtyFive
-                | Version::ThirtySix
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-                | Version::ThirtyTwo
-                | Version::ThirtyOne
-                | Version::Thirty
-                | Version::TwentyNine
-                | Version::TwentyEight
-                | Version::TwentySeven
-                | Version::TwentySix
-                | Version::TwentyFive
-                | Version::TwentyFour
-                | Version::TwentyThree
-                | Version::TwentyTwo
-        );
+        let shadowed = format.number() >= 22;
         if settings.get("label_shadow").is_some() != shadowed
             || (shadowed && !settings["label_shadow"].is_boolean())
         {
@@ -476,15 +228,7 @@ pub(super) fn check_settings_fields(bytes: &[u8], format: Version) -> Result<(),
 /// entry; v1–31 forbid the key there. The shared shape's default serves migration only.
 pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     let raw: serde_json::Value = parse(bytes, "document or draft")?;
-    let current = matches!(
-        format,
-        Version::Current
-            | Version::ThirtyFive
-            | Version::ThirtySix
-            | Version::ThirtyFour
-            | Version::ThirtyThree
-            | Version::ThirtyTwo
-    );
+    let current = format.number() >= 32;
     let check = |holder: &serde_json::Value| -> Result<(), String> {
         match holder.get("page_setup") {
             Some(value) if current && (value.is_null() || value.is_object()) => Ok(()),
@@ -503,36 +247,26 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
     Ok(())
 }
 
-/// v33–37 require a nullable `arrow` on every graphic state, current and history; v1–32
+/// v33–38 require a nullable `arrow` on every graphic state, current and history; v1–32
 /// forbid the key, even as null and even in a history-only state.
 pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
         bytes,
         "arrow",
-        matches!(
-            format,
-            Version::Current
-                | Version::ThirtySix
-                | Version::ThirtyFive
-                | Version::ThirtyFour
-                | Version::ThirtyThree
-        ),
+        format.number() >= 33,
         serde_json::Value::is_object,
-        "Graphic arrow is required as null or an object in v33–37 and forbidden in v1–32, including history.",
+        "Graphic arrow is required as null or an object in v33–38 and forbidden in v1–32, including history.",
     )
 }
 
-/// v34–37 require a nullable `style` on every graphic state, current and history, as null or an
+/// v34–38 require a nullable `style` on every graphic state, current and history, as null or an
 /// object with the keys color, dash and fill; v1–33 forbid the key, even as null and even in a
 /// history-only state.
 pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
         bytes,
         "style",
-        matches!(
-            format,
-            Version::Current | Version::ThirtySix | Version::ThirtyFive | Version::ThirtyFour
-        ),
+        format.number() >= 34,
         |style| {
             style.as_object().is_some_and(|fields| {
                 ["color", "dash", "fill"]
@@ -540,7 +274,7 @@ pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), St
                     .all(|key| fields.contains_key(*key))
             })
         },
-        "Graphic style is required as null or an object with color, dash and fill in v34–37 and forbidden in v1–33, including history.",
+        "Graphic style is required as null or an object with color, dash and fill in v34–38 and forbidden in v1–33, including history.",
     )
 }
 
@@ -625,51 +359,40 @@ fn check_colored_kind(bytes: &[u8], kind: &ColoredKind, allowed: bool) -> Result
     })
 }
 
-/// v35–37 require `color` (null or a string) on every symbol state, current and history; v1–34
+/// v35–38 require `color` (null or a string) on every symbol state, current and history; v1–34
 /// forbid symbol objects, even in a history-only state.
 pub(super) fn check_symbol_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const SYMBOL: ColoredKind = ColoredKind {
         tag: "symbol",
         name: "Symbol",
         forbidden: "v1–34",
-        required: "v35–37",
+        required: "v35–38",
     };
-    check_colored_kind(
-        bytes,
-        &SYMBOL,
-        matches!(
-            format,
-            Version::Current | Version::ThirtySix | Version::ThirtyFive
-        ),
-    )
+    check_colored_kind(bytes, &SYMBOL, format.number() >= 35)
 }
 
-/// v36–37 require `color` (null or a string) on every orbital state, current and history; v1–35
+/// v36–38 require `color` (null or a string) on every orbital state, current and history; v1–35
 /// forbid orbital objects, even in a history-only state.
 pub(super) fn check_orbital_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const ORBITAL: ColoredKind = ColoredKind {
         tag: "orbital",
         name: "Orbital",
         forbidden: "v1–35",
-        required: "v36–37",
+        required: "v36–38",
     };
-    check_colored_kind(
-        bytes,
-        &ORBITAL,
-        matches!(format, Version::Current | Version::ThirtySix),
-    )
+    check_colored_kind(bytes, &ORBITAL, format.number() >= 36)
 }
 
-/// v37 requires `crop` on every image state, current and history: null or an object with exactly
-/// `x`, `y`, `width` and `height` (their values are checked by the stored shape and the domain).
-/// v1–36 forbid the key, even as null, including history.
+/// v37–38 require `crop` on every image state, current and history: null or an object with
+/// exactly `x`, `y`, `width` and `height` (their values are checked by the stored shape and the
+/// domain). v1–36 forbid the key, even as null, including history.
 pub(super) fn check_image_crop_fields(bytes: &[u8], format: Version) -> Result<(), String> {
-    let required = format == Version::Current;
+    let required = format.number() >= 37;
     check_object_kind(bytes, "image", &|object| {
         match (required, object.get("crop")) {
             (true, Some(serde_json::Value::Null)) | (false, None) => Ok(()),
             (true, Some(serde_json::Value::Object(crop))) if has_crop_keys(crop) => Ok(()),
-            (true, _) => Err("Image crop is required as null or an object with exactly x, y, width and height in v37, including history.".into()),
+            (true, _) => Err("Image crop is required as null or an object with exactly x, y, width and height in v37–38, including history.".into()),
             (false, Some(_)) => Err("Image crop is forbidden in v1–36, including history.".into()),
         }
     })
@@ -679,6 +402,43 @@ pub(super) fn check_image_crop_fields(bytes: &[u8], format: Version) -> Result<(
 fn has_crop_keys(crop: &serde_json::Map<String, serde_json::Value>) -> bool {
     let keys = ["x", "y", "width", "height"];
     crop.len() == keys.len() && keys.iter().all(|key| crop.contains_key(*key))
+}
+
+/// v38 allows `xyz` on a document position, as an object (its keys and values are checked by the
+/// stored shape and the domain), and `coordinates_3d` in undo and redo entries; v1–37 forbid both.
+pub(super) fn check_coordinate_3d_fields(bytes: &[u8], format: Version) -> Result<(), String> {
+    let raw: serde_json::Value = parse(bytes, "document or draft")?;
+    let allowed = format == Version::Current;
+    const FORBIDDEN: &str =
+        "Stored 3D coordinates (position xyz, history coordinates_3d) are forbidden in v1–37.";
+    if let Some(positions) = raw["document"]["positions"].as_array() {
+        for position in positions {
+            match position.get("xyz") {
+                None => {}
+                Some(serde_json::Value::Object(_)) if allowed => {}
+                Some(_) if allowed => {
+                    return Err(
+                        "Position xyz is required as an object with x, y and z in v38 when present."
+                            .into(),
+                    );
+                }
+                Some(_) => return Err(FORBIDDEN.into()),
+            }
+        }
+    }
+    for stack in ["undo", "redo"] {
+        let Some(entries) = raw["history"][stack].as_array() else {
+            continue;
+        };
+        if !allowed
+            && entries
+                .iter()
+                .any(|entry| entry.get("coordinates_3d").is_some())
+        {
+            return Err(FORBIDDEN.into());
+        }
+    }
+    Ok(())
 }
 
 /// Required caption fields are versioned for every current and historical state.
@@ -759,39 +519,7 @@ pub(super) fn refuse_earlier_captions(
     format: Version,
     parts: &DocumentParts,
 ) -> Result<(), String> {
-    if matches!(
-        format,
-        Version::Current
-            | Version::ThirtyFive
-            | Version::ThirtySix
-            | Version::ThirtyFour
-            | Version::ThirtyThree
-            | Version::ThirtyTwo
-            | Version::ThirtyOne
-            | Version::Thirty
-            | Version::TwentyNine
-            | Version::TwentyEight
-            | Version::TwentySeven
-            | Version::TwentySix
-            | Version::TwentyFive
-            | Version::TwentyFour
-            | Version::TwentyThree
-            | Version::TwentyTwo
-            | Version::TwentyOne
-            | Version::Twenty
-            | Version::Nineteen
-            | Version::Eighteen
-            | Version::Seventeen
-            | Version::Sixteen
-            | Version::Fifteen
-            | Version::Fourteen
-            | Version::Thirteen
-            | Version::Twelve
-            | Version::Eleven
-            | Version::Ten
-            | Version::Nine
-            | Version::Eight
-    ) {
+    if format.number() >= 8 {
         return Ok(());
     }
     let caption = |object: &SceneObject| matches!(object, SceneObject::Caption(_));

@@ -17,8 +17,8 @@ use super::command::CommandDto;
 use super::page_setup::to_page_setup;
 use super::parse::{
     Refusal, atom_configuration, atom_id, atom_kind, atom_ref, atom_refs, attachment_points,
-    bond_configuration, bond_id, bond_order, bond_ref, caption, exact_selection, group_number,
-    group_ref, instance_id, point, reference, to_hydrogens, vector,
+    bond_configuration, bond_id, bond_order, bond_ref, caption, coordinates_3d, exact_selection,
+    group_number, group_ref, instance_id, point, reference, to_hydrogens, vector,
 };
 use super::scene::{CaptionScriptDto, DeleteModeDto, GraphicShapeDto, ImageCropDto};
 use super::settings::{SettingsEditDto, to_settings_edit};
@@ -616,6 +616,18 @@ fn to_command(
         } => Command::SetAtomConfiguration {
             atom: atom_ref(atom)?,
             configuration: configuration.as_ref().map(atom_configuration).transpose()?,
+        },
+        CommandDto::SetAtomCoordinates3d { instance, atoms } => Command::SetAtomCoordinates3d {
+            instance: instance_id(instance)?,
+            atoms: atoms
+                .iter()
+                .map(|entry| {
+                    Ok((
+                        atom_ref(&entry.atom)?,
+                        entry.xyz.map(coordinates_3d).transpose()?,
+                    ))
+                })
+                .collect::<Result<_, Refusal>>()?,
         },
         CommandDto::SetBondConfiguration {
             bond,

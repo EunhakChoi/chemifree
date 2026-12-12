@@ -3,8 +3,9 @@
 use std::fmt;
 
 use super::{
-    AtomId, BondId, MAX_ATOMS, MAX_BONDS, MAX_CHARGE, MAX_COMMANDS, MAX_COORDINATE, MAX_INSTANCES,
-    MAX_ISOTOPE_MASS_NUMBER, MAX_TITLE_CHARS, MIN_CHARGE, ObjectId,
+    AtomId, BondId, MAX_ATOMS, MAX_BONDS, MAX_CHARGE, MAX_COMMANDS, MAX_COORDINATE,
+    MAX_COORDINATE_3D, MAX_INSTANCES, MAX_ISOTOPE_MASS_NUMBER, MAX_TITLE_CHARS, MIN_CHARGE,
+    ObjectId,
 };
 use crate::page_setup::PageSetupError;
 use crate::scene::{
@@ -38,6 +39,12 @@ pub enum EditError {
     ImagePersistenceLimit,
     ImageUnsupported(ObjectId),
     ImageCropInvalid,
+    /// A 3D coordinate value that is not finite or lies outside ±[`MAX_COORDINATE_3D`], or a
+    /// command that names one atom twice; reason `coordinates_3d_invalid`. A command that names
+    /// an unknown instance or atom is refused with that reference's own error. Content validation
+    /// also returns this error for a stored coordinate whose placement or atom is missing, which
+    /// restore reports as invalid document content.
+    Coordinates3dInvalid,
     CaptionUnsupported(ObjectId),
     EmptyTransaction,
     TooManyCommands,
@@ -200,6 +207,7 @@ impl EditError {
             Self::Stereo(error) => Some(error.code()),
             Self::StereoGroup(error) => Some(error.code()),
             Self::FromDrawing { cause, .. } => cause.code(),
+            Self::Coordinates3dInvalid => Some("coordinates_3d_invalid"),
             _ => self.scene_error().map(SceneError::code),
         }
     }
@@ -354,6 +362,10 @@ impl fmt::Display for EditError {
             Self::ImagePersistenceLimit => formatter.write_str("The image-bearing edit exceeds the shared persistence budget; reduce source bytes or transaction size."),
             Self::ImageUnsupported(id) => write!(formatter, "image {id} requires an exact quarter-turn rotation; arbitrary angles cannot be represented by its axis-aligned box and quarter-turn orientation"),
             Self::ImageCropInvalid => formatter.write_str("Image crop needs whole-pixel x and y from 0 and width and height from 1 inside the stored PNG; a rectangle covering the whole PNG is stored as null."),
+            Self::Coordinates3dInvalid => write!(
+                formatter,
+                "stored 3D coordinates must be finite, within ±{MAX_COORDINATE_3D} Å, and name each atom once"
+            ),
             Self::SplinePersistenceLimit => formatter.write_str("The spline-bearing edit exceeds the shared variable-size persistence budget; reduce transaction size."),
             Self::PolygonPersistenceLimit => formatter.write_str("The polygon-bearing edit exceeds the shared variable-size persistence budget; reduce vertices or transaction size."),
             Self::CaptionPersistenceLimit => formatter.write_str("The text edit exceeds the persistence budget; reduce text or transaction size."),

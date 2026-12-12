@@ -2,7 +2,7 @@
 //! document and draft shells, and the record traits that migration and the version 2 and 3
 //! change-set reader read through.
 
-use chemifree_domain::document::{Atom, Bond};
+use chemifree_domain::document::{Atom, Bond, Coordinate3d};
 use serde::{Deserialize, Serialize};
 
 /// A document file whose atom and bond states are `A` and `B`; versions 2 and 3 differ only
@@ -135,6 +135,15 @@ pub(super) struct StoredPosition {
 pub(super) struct StoredPoint {
     pub(super) x: f64,
     pub(super) y: f64,
+}
+
+/// A stored 3D atom coordinate in angstrom (v38).
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredXyz {
+    pub(super) x: f64,
+    pub(super) y: f64,
+    pub(super) z: f64,
 }
 
 /// A bond of versions 3 to 5: `query` is present exactly when `order` is `query`. These
@@ -317,6 +326,30 @@ pub(super) struct PositionChange {
     pub(super) atom: String,
     pub(super) before: Option<StoredPoint>,
     pub(super) after: Option<StoredPoint>,
+}
+
+/// One atom's stored 3D coordinate in one instance (v38); `null` where it had none.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Coordinate3dChange {
+    pub(super) instance: String,
+    pub(super) atom: String,
+    pub(super) before: Option<StoredXyz>,
+    pub(super) after: Option<StoredXyz>,
+}
+
+/// The stored form of a domain 3D coordinate.
+pub(super) fn stored_xyz(value: Coordinate3d) -> StoredXyz {
+    StoredXyz {
+        x: value.x(),
+        y: value.y(),
+        z: value.z(),
+    }
+}
+
+/// Restores a stored 3D coordinate, refusing a value the domain rejects.
+pub(super) fn to_coordinate_3d(stored: StoredXyz) -> Result<Coordinate3d, String> {
+    Coordinate3d::new(stored.x, stored.y, stored.z).map_err(|error| error.to_string())
 }
 
 /// A stored atom state of any version, as a domain atom.

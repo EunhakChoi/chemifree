@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Atom, AtomId, Bond, BondId, Content, Direction, FragmentDisplay, GroupId, ObjectId, Point,
-    PositionKey,
+    Atom, AtomId, Bond, BondId, Content, Coordinate3d, Direction, FragmentDisplay, GroupId,
+    ObjectId, Point, PositionKey,
 };
 use crate::page_setup::PageSetup;
 use crate::scene::{SceneObject, SceneReference, Selection};
@@ -19,9 +19,9 @@ pub struct Change<T> {
 }
 
 /// The exact difference made by one transaction; applied backward to undo and forward to redo.
-/// Graph changes (atoms, bonds), scene changes (the page's root order, scene objects, and
-/// positions), the title, style settings, page setup, and selection are recorded apart, and
-/// undo or redo replays all of them as one step.
+/// Graph changes (atoms, bonds), scene changes (the page's root order, scene objects, positions,
+/// and stored 3D coordinates), the title, style settings, page setup, and selection are recorded
+/// apart, and undo or redo replays all of them as one step.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChangeSet {
     /// Independent graph-retaining fragment display changes.
@@ -42,6 +42,8 @@ pub struct ChangeSet {
     pub objects: Vec<(ObjectId, Change<Option<SceneObject>>)>,
     pub references: Vec<(SceneReference, Change<bool>)>,
     pub positions: Vec<(PositionKey, Change<Option<Point>>)>,
+    /// Stored 3D atom coordinates (angstrom) by placement; a `None` side had none.
+    pub coordinates_3d: Vec<(PositionKey, Change<Option<Coordinate3d>>)>,
     /// Stated stereo configurations. Marks are part of the bond states.
     pub stereo: Vec<(StereoKey, Change<Option<StereoState>>)>,
     /// Enhanced-stereo groups, whole before and after.
@@ -78,6 +80,7 @@ impl ChangeSet {
             objects: diff_maps(&before.scene.objects, &after.scene.objects),
             references: diff_sets(&before.references, &after.references),
             positions: diff_maps(&before.positions, &after.positions),
+            coordinates_3d: diff_maps(&before.coordinates_3d, &after.coordinates_3d),
             stereo: diff_maps(before.stereo.records(), after.stereo.records()),
             stereo_groups: diff_maps(before.stereo_groups.groups(), after.stereo_groups.groups()),
             selection,
@@ -98,6 +101,7 @@ impl ChangeSet {
             && self.objects.is_empty()
             && self.references.is_empty()
             && self.positions.is_empty()
+            && self.coordinates_3d.is_empty()
             && self.stereo.is_empty()
             && self.stereo_groups.is_empty()
     }
@@ -116,6 +120,7 @@ impl ChangeSet {
             + self.objects.len()
             + self.references.len()
             + self.positions.len()
+            + self.coordinates_3d.len()
             + self.stereo.len()
             + self.stereo_groups.len()
     }
@@ -167,6 +172,7 @@ impl ChangeSet {
             && entries_valid(&self.objects)
             && references_valid
             && entries_valid(&self.positions)
+            && entries_valid(&self.coordinates_3d)
             && entries_valid(&self.stereo)
             && entries_valid(&self.stereo_groups)
             && kinds_kept

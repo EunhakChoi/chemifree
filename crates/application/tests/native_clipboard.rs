@@ -346,10 +346,10 @@ fn malformed_native_payloads_are_refused_as_data_without_touching_destination() 
     let mut dangling = parsed.clone();
     dangling["bonds"][0]["end"] = json!("a999");
     let mut unsupported = parsed.clone();
-    unsupported["version"] = json!(2);
+    unsupported["version"] = json!(3);
     let mut future_extra = unsupported.clone();
     future_extra["future_extension"] = json!({"new_body_shape":true});
-    let future_missing = json!({"format":"chemifree.clipboard","version":2});
+    let future_missing = json!({"format":"chemifree.clipboard","version":3});
     let malformed_current = json!({"format":"chemifree.clipboard","version":1});
     let malformed_header = json!({"format":"chemifree.clipboard","version":"1"});
     let mut missing_isotope = parsed.clone();

@@ -205,6 +205,7 @@ fn replacement_budget_and_late_failure_roll_back_the_bound_atom_too() {
                 id: atom(id),
                 atom: Atom::from(Element::CARBON),
                 position: point(f64::from(id), 0.0),
+                xyz: None,
             })
             .collect(),
         bonds: (1..250)
@@ -403,6 +404,7 @@ fn connector_counts_toward_the_exact_command_budget_and_late_id_failure_is_atomi
             id: atom(id),
             atom: Atom::from(Element::CARBON),
             position: point(f64::from(id), 0.0),
+            xyz: None,
         })
         .collect();
     let bonds = (1..250)

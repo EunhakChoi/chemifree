@@ -3,7 +3,9 @@
 use chemifree_domain::clipboard::{
     Fragment, FragmentAtom, FragmentBond, FragmentError, FragmentStereo,
 };
-use chemifree_domain::document::{Atom, AtomId, Bond, BondId, Document, DocumentId, Point, Vector};
+use chemifree_domain::document::{
+    Atom, AtomId, Bond, BondId, Coordinate3d, Document, DocumentId, Point, Vector,
+};
 use chemifree_domain::element::Element;
 use chemifree_domain::settings::Settings;
 use chemifree_domain::states::{AtomKind, QueryAtom};
@@ -26,7 +28,7 @@ pub(crate) struct Paste<'a> {
     pub fragment: &'a Fragment,
 }
 
-// Read the common header before imposing the closed version-1 body schema.
+// Read the common header before imposing the closed body schema of versions 1 and 2.
 // Future versions may have different body fields; they remain unsupported.
 #[derive(Deserialize)]
 struct Header {
@@ -57,6 +59,13 @@ struct AtomData {
     radical: RadicalDto,
     attachment_points: Vec<u64>,
     position: PointData,
+    /// Version 2: the atom's stored 3D coordinate in angstrom; absent when it has none.
+    #[serde(
+        default,
+        deserialize_with = "present_xyz",
+        skip_serializing_if = "Option::is_none"
+    )]
+    xyz: Option<XyzData>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -144,12 +153,29 @@ struct PointData {
     y: f64,
 }
 
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct XyzData {
+    x: f64,
+    y: f64,
+    z: f64,
+}
+
 fn required_nullable<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,
 {
     Option::<T>::deserialize(deserializer)
+}
+
+// An explicit null is refused by XyzData's own deserializer. An absent key never reaches
+// this function: serde's `default` supplies None.
+fn present_xyz<'de, D>(deserializer: D) -> Result<Option<XyzData>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    XyzData::deserialize(deserializer).map(Some)
 }
 
 pub(crate) fn refusal(reason: &'static str, message: impl Into<String>) -> ApplicationError {
@@ -240,6 +266,11 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                 x: entry.position.x(),
                 y: entry.position.y(),
             },
+            xyz: entry.xyz.map(|xyz| XyzData {
+                x: xyz.x(),
+                y: xyz.y(),
+                z: xyz.z(),
+            }),
         })
         .collect();
     let bonds = fragment
@@ -272,9 +303,16 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
             _ => Err(invalid("A clipboard stereo record has the wrong kind")),
         })
         .collect::<Result<Vec<_>, _>>()?;
+    // Writers emit the lowest version that carries the fragment, so a copy without any xyz
+    // stays byte-identical version 1.
+    let version = if fragment.atoms.iter().any(|entry| entry.xyz.is_some()) {
+        2
+    } else {
+        1
+    };
     let payload = Payload {
         format: "chemifree.clipboard".into(),
-        version: 1,
+        version,
         settings: contract::settings_view(&fragment.settings),
         atoms,
         bonds,
@@ -303,14 +341,23 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
         return Err(invalid("Native clipboard data must be a JSON object"));
     }
     let header = Header::deserialize(&value).map_err(|error| invalid(error.to_string()))?;
-    if header.format != "chemifree.clipboard" || header.version != 1 {
+    // Version 2 is shared with the graphics clipboard, whose payloads carry a `kind` key, so a
+    // `kind` key on version 2 is an unsupported format here. Version 1 is a closed body, where
+    // the same key is a malformed field.
+    if header.format != "chemifree.clipboard"
+        || !matches!(header.version, 1 | 2)
+        || (header.version == 2 && value.get("kind").is_some())
+    {
         return Err(refusal(
             "clipboard_format_unsupported",
-            "Expected chemifree.clipboard version 1",
+            "Expected chemifree.clipboard version 1 or 2",
         ));
     }
     let payload: Payload =
         serde_json::from_value(value).map_err(|error| invalid(error.to_string()))?;
+    if payload.version == 1 && payload.atoms.iter().any(|atom| atom.xyz.is_some()) {
+        return Err(invalid("A version 1 clipboard atom has no xyz"));
+    }
     let mut atoms = Vec::with_capacity(payload.atoms.len());
     for entry in payload.atoms {
         let kind = match entry.kind {
@@ -336,6 +383,11 @@ pub(crate) fn decode(text: &str) -> Result<Fragment, ApplicationError> {
                 attachment_points: contract::attachment_points(&entry.attachment_points)
                     .map_err(|error| invalid(error.to_string()))?,
             },
+            xyz: entry
+                .xyz
+                .map(|xyz| Coordinate3d::new(xyz.x, xyz.y, xyz.z))
+                .transpose()
+                .map_err(|error| invalid(error.to_string()))?,
         });
     }
     let mut bonds = Vec::with_capacity(payload.bonds.len());

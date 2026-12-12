@@ -25,8 +25,8 @@ pub const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAFElEQVR42
 pub const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
 /// The slack allowed when a computed point is compared with a stored or drawn one.
 pub const EPSILON: f64 = 1e-9;
-/// The format version of a file that this build writes (v37).
-pub const FORMAT_VERSION: u64 = 37;
+/// The format version of a file that this build writes (v38).
+pub const FORMAT_VERSION: u64 = 38;
 /// The feature of the notice that an SVG or PDF export lists for a cropped image.
 pub const NOTICE: &str = "image_crop_hidden_pixels";
 

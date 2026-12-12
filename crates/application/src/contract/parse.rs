@@ -1,7 +1,8 @@
 //! Readers from wire fields to domain values, and the refusal they report.
 
 use chemifree_domain::document::{
-    AtomId, AtomRef, BondId, BondOrder, BondRef, GroupId, GroupRef, ObjectId, Point, Vector,
+    AtomId, AtomRef, BondId, BondOrder, BondRef, Coordinate3d, GroupId, GroupRef, ObjectId, Point,
+    Vector,
 };
 use chemifree_domain::element::Element;
 use chemifree_domain::scene::{
@@ -17,6 +18,7 @@ use chemifree_domain::stereo::{AtomConfiguration, BondConfiguration, SlotRef};
 use crate::error::{ApplicationError, ErrorCode};
 
 use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto};
+use super::command::Coordinates3dDto;
 use super::request::{PointDto, SelectionDto, TransactionSelections};
 use super::scene::{
     CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto,
@@ -31,7 +33,8 @@ pub(super) struct Refusal {
     pub(super) message: String,
     pub(super) state: Option<StateError>,
     pub(super) scene: Option<SceneError>,
-    /// The code of a stereo group value the wire refuses (`stereo_group_number_range`).
+    /// The public reason code of a value the wire refuses: a stereo group number
+    /// (`stereo_group_number_range`) or a 3D coordinate (`coordinates_3d_invalid`).
     pub(super) group: Option<&'static str>,
 }
 
@@ -79,6 +82,17 @@ pub(super) fn group_number(number: Option<i64>) -> Result<Option<i32>, Refusal> 
 /// The `reason` of a stereo group number outside the 32-bit signed range. The domain never
 /// sees such a number, so this is the wire's own code, listed beside the domain's.
 const GROUP_NUMBER_RANGE: &str = "stereo_group_number_range";
+
+/// A stored 3D coordinate, refused with `coordinates_3d_invalid` unless each value is finite with
+/// magnitude at most 10000.
+pub(super) fn coordinates_3d(value: Coordinates3dDto) -> Result<Coordinate3d, Refusal> {
+    Coordinate3d::new(value.x, value.y, value.z).map_err(|error| Refusal {
+        message: error.to_string(),
+        state: None,
+        scene: None,
+        group: error.reason(),
+    })
+}
 
 pub(super) fn atom_refs(values: &[String]) -> Result<Vec<AtomRef>, String> {
     values.iter().map(|id| atom_ref(id)).collect()

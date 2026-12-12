@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    AtomId, BondId, EditError, GroupId, MAX_CHARGE, MAX_COORDINATE, MAX_ISOTOPE_MASS_NUMBER,
-    MIN_CHARGE, ObjectId,
+    AtomId, BondId, EditError, GroupId, MAX_CHARGE, MAX_COORDINATE, MAX_COORDINATE_3D,
+    MAX_ISOTOPE_MASS_NUMBER, MIN_CHARGE, ObjectId,
 };
 use crate::element::Element;
 use crate::scene;
@@ -40,6 +40,39 @@ impl Point {
 
     pub(crate) fn translated(self, delta: Vector) -> Result<Self, EditError> {
         Self::new(self.x + delta.dx, self.y + delta.dy)
+    }
+}
+
+/// An optional stored 3D atom coordinate of one placement, in angstrom. It is independent of the
+/// 2D drawing: no 2D edit reads or changes it. Each value is finite with magnitude at most
+/// [`MAX_COORDINATE_3D`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Coordinate3d {
+    x: f64,
+    y: f64,
+    z: f64,
+}
+
+impl Coordinate3d {
+    pub fn new(x: f64, y: f64, z: f64) -> Result<Self, EditError> {
+        let in_range = |value: f64| value.is_finite() && value.abs() <= MAX_COORDINATE_3D;
+        if in_range(x) && in_range(y) && in_range(z) {
+            Ok(Self { x, y, z })
+        } else {
+            Err(EditError::Coordinates3dInvalid)
+        }
+    }
+
+    pub const fn x(self) -> f64 {
+        self.x
+    }
+
+    pub const fn y(self) -> f64 {
+        self.y
+    }
+
+    pub const fn z(self) -> f64 {
+        self.z
     }
 }
 

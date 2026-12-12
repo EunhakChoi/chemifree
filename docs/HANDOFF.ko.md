@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S1a: 저장된 3D 원자 좌표
+
+P37 계획(2026-12-12): 조언자 둘이 일치한 부분은 그대로, 다른 부분은 사용자 결정으로 정했다(3D 좌표 먼저, 2D 변환은 xyz를 바꾸지 않음, 2D만 있는 원자의 평면·법선 거절, 오비탈은 한 번 배치). S1a는 웹 없이 Rust만: 배치된 원자마다 선택적 `xyz`(Å, 유한, ±10000), 명령 `set_atom_coordinates_3d`(null은 지움, 잘못된 값·중복은 `invalid_command`/`coordinates_3d_invalid`), 네이티브 v38(위치의 `xyz`, history의 `coordinates_3d`), 그래프 클립보드 v2(xyz가 있을 때만), 문서 보기의 `xyz`(있을 때만). MOL/SDF V2000·V3000은 `3D` 코드나 0이 아닌 z면 xyz를 보존하고, 모든 원자에 xyz가 있으면 3D 기록과 `coordinates_2d_not_written`, 일부만이면 2D와 `coordinates_3d_partial`을 낸다. SMILES·CDXML·CDX는 `coordinates_3d_not_written`. 자기 3D 내보내기를 다시 읽을 때 `source_header` 손실이 나지 않게 했다. 시험: `crates/application/tests/coordinates_3d*.rs`와 provider 형식 시험. 다음: S1b(CDXML 3D 읽기·쓰기, 웹 표시·입력).
+
 ## P36 마감
 
 P36(그래픽·이미지·레이어)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-12). 납품은 앞선 P36a–k(#204, #206–#208, #210–#216; 후속 #209·#217·#219)와 T3 마감 슬라이스 #322(S1a 화살표 머리·variant), #323(S1b), #324(S2a 스타일), #325(S2b), #326(S3a 기호), #327(S3b), #328(S4a 오비탈), #329(S4b), #331(S5a 이미지 crop), #332(S5b), #333(S6 순서 이름·이미지 수명)이다. #330(CI timeout)은 P36 슬라이스가 아니다. 마지막 코드 납품은 #333(병합 `bf13de03`)이고 main CI run 48968436951이 성공했다. 근거와 한계는 `docs/verification/p36-completion.md`에 있다: 회전은 이미지 90° 단위 회전·뒤집기와 장면 변환, clip은 이미지 crop만, 그룹·레이어는 기존 그룹과 같은 부모 안 z-order이고, 이미지 수명(저장·다시 열기·draft 복구·Undo/Redo·내보내기·삭제 Undo)은 `crates/application/tests/image_lifecycle.rs`가 검사한다. 이 마감 기록이 "다른 이름으로 저장이 이미지를 보존한다는 시험이 없다"는 빈틈을 `a_save_as_copy_holds_the_oriented_cropped_image_in_its_place` 하나로 메웠다. 화살표는 반응 역할이 없고 위치로 추론하지 않는다. 하지 않은 것: 개체·그룹 clip, 이름 있는/잠금/숨김 레이어, 순서 단축키, 다중·부모 간 순서, 쌍극자·no-go 화살표, query 기호, 생체 도형, 호·다중 구간 도형·그라디언트, 이미지 클립보드, PNG 외 이미지(이미지 교체는 삭제 뒤 추가). 추적: MODEL-04.scene-graphics, RENDER-01.scene-graphics를 implemented로 더하고(MODEL-04는 partial이 됨) MODEL-01·MODEL-04·RENDER-01·STYLE-01의 rest에서 P36을 뺐다. 아래 "P36 현재 기준" 이하의 P36 `in_progress` 서술은 당시 기록이다. 다음: P37(T3 순서).

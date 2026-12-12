@@ -4,8 +4,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::document::{
-    Atom, AtomEdit, AtomId, AtomRef, Bond, BondId, BondRef, Command, Document, EditError,
-    MAX_ATOMS, MAX_BONDS, MAX_COMMANDS, NewAtomPositions, ObjectId, Point, Vector,
+    Atom, AtomEdit, AtomId, AtomRef, Bond, BondId, BondRef, Command, Coordinate3d, Document,
+    EditError, MAX_ATOMS, MAX_BONDS, MAX_COMMANDS, NewAtomPositions, ObjectId, Point, Vector,
 };
 use crate::scene::{Selection, SelectionRequest};
 use crate::settings::Settings;
@@ -14,12 +14,14 @@ use crate::stereo::{
     StereoState, StereoTable,
 };
 
-/// An atom and its one copied source-placement coordinate. IDs are local to the fragment.
+/// An atom and its copied source-placement coordinates. IDs are local to the fragment.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FragmentAtom {
     pub id: AtomId,
     pub atom: Atom,
     pub position: Point,
+    /// The atom's stored 3D coordinate (angstrom) in the source placement, if it has one.
+    pub xyz: Option<Coordinate3d>,
 }
 
 /// An induced bond, including its recorded kind and drawing mark.
@@ -190,6 +192,7 @@ pub fn copy_fragment(
             id: *id,
             atom: (**atom).clone(),
             position,
+            xyz: document.coordinate_3d(instance, *id),
         });
     }
     let mut boundary_bonds = Vec::new();
@@ -232,6 +235,7 @@ impl Fragment {
         if self.atoms.is_empty() {
             return Err(FragmentError::EmptySelection);
         }
+        // A paste with any stored coordinate adds one SetAtomCoordinates3d command for its atoms.
         let count = self.atoms.len()
             + self.bonds.len()
             + self
@@ -239,7 +243,8 @@ impl Fragment {
                 .iter()
                 .filter(|item| item.bond.mark.is_some())
                 .count()
-            + self.stereo.len();
+            + self.stereo.len()
+            + usize::from(self.atoms.iter().any(|item| item.xyz.is_some()));
         if count > MAX_COMMANDS {
             return Err(FragmentError::CommandLimit);
         }
@@ -448,6 +453,27 @@ impl Fragment {
                 }
                 _ => return Err(FragmentError::StereoBoundary),
             }
+        }
+        // Pasted atoms keep their stored 3D coordinates in the one destination placement. A bound
+        // anchor keeps the destination atom's own coordinate.
+        let instance = destination
+            .instances()
+            .next()
+            .ok_or(FragmentError::DestinationInstances)?;
+        let mut coordinates = Vec::new();
+        for item in &self.atoms {
+            if binding.is_some_and(|(source, _)| source == item.id) {
+                continue;
+            }
+            if let Some(xyz) = item.xyz {
+                coordinates.push((mapped_atom(&atom_commands, item.id)?, Some(xyz)));
+            }
+        }
+        if !coordinates.is_empty() {
+            commands.push(Command::SetAtomCoordinates3d {
+                instance,
+                atoms: coordinates,
+            });
         }
         let selection = SelectionRequest {
             objects: Vec::new(),

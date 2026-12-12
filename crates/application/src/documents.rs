@@ -3544,6 +3544,7 @@ fn rejected_edit(error: TransactionError) -> ApplicationError {
         invalid_reason: match error.error {
             EditError::PageSetup(page_setup) => Some(page_setup.code()),
             EditError::StereoGroup(group) => Some(group.code()),
+            EditError::Coordinates3dInvalid => error.error.reason(),
             _ => None,
         },
         invalid_scene: error.error.scene_error(),
