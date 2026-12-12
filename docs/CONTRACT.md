@@ -1244,9 +1244,9 @@ progress is not a pass. Historical: that was the status when this slice was writ
 
 ### Same-parent scene order boundaries (P36g candidate)
 
-Scene **First**/**Last** buttons move one selected scene object directly to the
+Scene **First**/**Last** buttons (labelled **Send to Back**/**Bring to Front** since P36 S6) move one selected scene object directly to the
 beginning/end of its current parent's sibling list, avoiding repeated
-Earlier/Later presses. Index 0 is earlier in ordinary scene painting order and
+Earlier/Later presses (labelled **Send Backward**/**Bring Forward** since P36 S6). Index 0 is earlier in ordinary scene painting order and
 the final index later, within that parent. This introduces no separate layer,
 global z-index, reparenting or overlay-order system.
 
@@ -1413,6 +1413,12 @@ Decisions (2026-12-10). The advisors agreed. The reference analysis has no behav
 - A non-null crop reserves 64 more bytes of storage weight.
 
 **Web.** Readers validate `crop` in snapshots and in `render.scene`, and `set_image_crop` is restart-refused. P36 S5b (client policy) adds a Crop form to the image panel, shown with the geometry form for exactly one selected image: `Crop of {id}`, with integer fields Left, Top, Right and Bottom (pixels removed from each edge of the original PNG, before rotation and mirroring; prefilled from the stored crop; whitespace trimmed, digits only, so blank, signs, decimals and exponents are invalid), a line `Original size W × H px; kept size w × h px.`, Apply crop and Remove crop (disabled when uncropped). Invalid fields or a kept size below 1 px disable Apply with "Enter whole pixels; at least 1 px must remain in each direction." All-zero insets mean `null`. Commands are built from the snapshot at press time; an unchanged crop, a deleted object or a non-image sends nothing.
+
+### Scene order labels and image lifecycle (P36 S6)
+
+P36 S6 renames the four scene order buttons to the ChemDraw names (user decision, 2026-12-10): **Send Backward** (one step toward index 0, was Earlier), **Bring Forward** (one step toward the end, was Later), **Send to Back** (index 0, was First) and **Bring to Front** (last index, was Last). Index 0 paints first, so it sits behind. Behaviour, disabled rules, queue semantics and the `reorder` command are unchanged. Layers remain the existing same-parent z-order; there are no keyboard shortcuts (user decision), multi-object or cross-parent moves. S6 changes no command, schema, catalog, native format (v37) or model id.
+
+Image lifecycle checks: `crates/application/tests/image_lifecycle.rs` runs one chain over an image beside a molecule and a line (orient, crop, group, reorder both ways inside the group and at the root, ungroup), checking bytes, crop, orientation, rectangle and order after each step, then undo all and redo all against the recorded snapshots, save and reopen, and SVG, PDF and PNG export (one nested svg with the crop viewBox, `image_crop_hidden_pixels` from SVG and PDF only). Separate tests cover draft recovery of an oriented, cropped image after a simulated crash and Undo of a deleted image after a reorder. The `web-image-check` browser check adds a workspace stage: crop through the Crop form, Bring Forward and Send Backward on the image, Undo and Redo, then save, reload and check the crop and order.
 
 ## Effective selection scope and movement (P32a)
 
@@ -2778,7 +2784,7 @@ Transaction body: `{ "request_id": string, "expected_revision": number, "command
 | `update_graphic_points` | `object`, exactly two `points` | Replaces an existing graphic's two stored points while retaining shape, containment and references; [P36a bounds and atomicity](#existing-graphic-point-editing-p36a-candidate) |
 | `group` | `objects` | Groups at least two distinct siblings, preserving their order; the group occupies the first selected sibling's position |
 | `ungroup` | `group` | Removes the group, promoting its children in order |
-| `reorder` | `object`, `index` | Moves an object within its existing parent's siblings; [P36g First/Last queue semantics](#same-parent-scene-order-boundaries-p36g-candidate) |
+| `reorder` | `object`, `index` | Moves an object within its existing parent's siblings; [P36g boundary (Send to Back/Bring to Front) queue semantics](#same-parent-scene-order-boundaries-p36g-candidate) |
 | `delete_objects` | `objects`, `mode: subtree | object_only` | Deletes subtrees or only the named objects, promoting surviving children; at least one instance remains |
 | `transform_selection` | `selection`, `pivot: { x, y }`, `transform`, optional `instance` | Geometry-only checked rotation/reflection of the effective union; [axes, angles and rectangle limits](#selection-rotation-and-reflection-p32c) |
 | `arrange_objects` | `objects`, `mode` | Rigid alignment/distribution of outermost selected scene units; [modes and bounds](#scene-object-alignment-and-distribution-p32b) |

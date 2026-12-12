@@ -5,43 +5,30 @@
 //! export of a cropped image names the hidden pixels (`image_crop_hidden_pixels`). A PNG keeps only
 //! the visible pixels, so it names nothing. The golden drawings are written with `CHEMIFREE_BLESS_SVG`.
 
-use std::error::Error;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use chemifree_application::svg::{ObjectLayout, layout_and_view_box, render_drawing};
-use chemifree_application::{Application, transport_base64};
-use chemifree_providers::interchange_codec::LocalInterchangeCodec;
-use chemifree_providers::pdf::KrillaPdfWriter;
-use chemifree_providers::png_image::EmbeddedPngDecoder;
-use chemifree_providers::raster::ResvgRasterizer;
-use chemifree_providers::{FileDocumentRepository, LocalCapabilities, OpenSmilesCodec, V2000Codec};
 use serde_json::{Value, json};
 
-type App = Application<LocalCapabilities, FileDocumentRepository>;
-type TestResult<T = ()> = Result<T, Box<dyn Error>>;
+#[path = "support/image_wire.rs"]
+mod image_wire;
 
-/// A 4 x 2 opaque RGBA PNG: columns 0 and 1 are red, columns 2 and 3 are blue. The decoder reports it
-/// as 4 by 2 pixels, which the snapshots check.
-const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAYAAAB/qH1jAAAAFElEQVR42mP4z8DwH4Sh1H8GdAEABykP8SfadKYAAAAASUVORK5CYII=";
-/// The first eight bytes of every PNG file.
-const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+use image_wire::{
+    App, FORMAT_VERSION, NOTICE, PNG, PNG_SIGNATURE, TestResult, add_image_command, app,
+    assert_point, call, content_bytes, content_of, create, crop_command, export, history, id_of,
+    line_command, point_of, revision_of, snapshot, transact,
+};
+
 const PIXEL_WIDTH: u32 = 4;
 const PIXEL_HEIGHT: u32 = 2;
 /// The scale of every box in these tests, in pt per displayed pixel.
 const POINTS_PER_PIXEL: f64 = 10.0;
-/// The slack allowed when a computed point is compared with a stored or drawn one.
-const EPSILON: f64 = 1e-9;
 /// The environment variable that rewrites the two golden drawings; that run then fails by design.
 const BLESS: &str = "CHEMIFREE_BLESS_SVG";
 /// The model of an SVG drawing and of a scene layout, as the replies name them.
 const SVG_MODEL: &str = "chemifree-svg-11";
 const SCENE_MODEL: &str = "chemifree-scene-10";
-/// The format version of a file that this build writes (v37).
-const FORMAT_VERSION: u64 = 37;
-/// The feature of the notice that an SVG or PDF export lists for a cropped image.
-const NOTICE: &str = "image_crop_hidden_pixels";
 
 /// A rectangle of the stored PNG in its pixel coordinates before orientation.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -193,66 +180,6 @@ fn displayed_bounds(orientation: Orientation, crop: Crop) -> ((f64, f64), (f64, 
     ((low_x, low_y), (high_x, high_y))
 }
 
-/// One request through `Application::execute`, as its JSON reply. Each request gets its own id, so no
-/// two requests of a test repeat each other.
-fn call(application: &App, operation: &str, parameters: Value) -> TestResult<Value> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let request_id = format!("image-crop-{}", NEXT.fetch_add(1, Ordering::Relaxed));
-    let request = json!({
-        "contract": 1,
-        "request_id": request_id,
-        "profile": "preserve-semantics",
-        "operation": operation,
-        "parameters": parameters,
-    });
-    Ok(serde_json::to_value(
-        application.execute(request.to_string().as_bytes()),
-    )?)
-}
-
-/// An application with every codec, decoder, rasterizer and PDF writer that these tests use.
-fn app(root: &Path) -> App {
-    Application::new(LocalCapabilities, FileDocumentRepository::new(root))
-        .with_ctfile_codec(V2000Codec)
-        .with_interchange_codec(LocalInterchangeCodec)
-        .with_smiles_codec(OpenSmilesCodec)
-        .with_image_decoder(EmbeddedPngDecoder)
-        .with_rasterizer(ResvgRasterizer::new())
-        .with_pdf_writer(KrillaPdfWriter::new())
-}
-
-/// A new document, and its id.
-fn create(application: &App) -> TestResult<String> {
-    let created = call(application, "document.create", json!({}))?;
-    Ok(created["result"]["document"]["id"]
-        .as_str()
-        .ok_or_else(|| format!("document.create replied without an id: {created}"))?
-        .to_owned())
-}
-
-/// The `result` of `document.snapshot` for document `id`.
-fn snapshot(application: &App, id: &str) -> TestResult<Value> {
-    let reply = call(application, "document.snapshot", json!({"document_id": id}))?;
-    Ok(reply["result"].clone())
-}
-
-/// The revision that a snapshot reports.
-fn revision_of(snapshot: &Value) -> TestResult<u64> {
-    snapshot["document"]["revision"]
-        .as_u64()
-        .ok_or_else(|| format!("the snapshot has no revision: {snapshot}").into())
-}
-
-/// One transaction of `commands` at document `id`'s current revision, and its reply.
-fn transact(application: &App, id: &str, commands: Value) -> TestResult<Value> {
-    let revision = revision_of(&snapshot(application, id)?)?;
-    call(
-        application,
-        "document.transaction",
-        json!({"document_id": id, "expected_revision": revision, "commands": commands}),
-    )
-}
-
 /// `transact`, which must be applied.
 fn apply_ok(application: &App, id: &str, commands: Value) -> TestResult<Value> {
     let reply = transact(application, id, commands)?;
@@ -260,43 +187,6 @@ fn apply_ok(application: &App, id: &str, commands: Value) -> TestResult<Value> {
         return Err(format!("the transaction was refused: {reply}").into());
     }
     Ok(reply)
-}
-
-/// `history.undo` or `history.redo` at document `id`'s current revision, which must be applied.
-fn history(application: &App, id: &str, operation: &str) -> TestResult<Value> {
-    let revision = revision_of(&snapshot(application, id)?)?;
-    let reply = call(
-        application,
-        operation,
-        json!({"document_id": id, "expected_revision": revision}),
-    )?;
-    if reply["outcome"] != "ok" {
-        return Err(format!("{operation} was refused: {reply}").into());
-    }
-    Ok(reply)
-}
-
-/// `document.export` of `format` for document `id`, drawing `region` when one is given.
-fn export(application: &App, id: &str, format: &str, region: Option<Value>) -> TestResult<Value> {
-    let mut parameters = json!({"format": format, "document_id": id});
-    if let Some(region) = region {
-        parameters["region"] = region;
-    }
-    call(application, "document.export", parameters)
-}
-
-/// The text content of an export reply.
-fn content_of(reply: &Value) -> TestResult<&str> {
-    reply["result"]["content"]
-        .as_str()
-        .ok_or_else(|| format!("the reply has no content: {reply}").into())
-}
-
-/// The bytes of a PNG or PDF export, which its reply carries as canonical base64 text.
-fn content_bytes(reply: &Value) -> TestResult<Vec<u8>> {
-    let text = content_of(reply)?;
-    transport_base64::decode(text)
-        .map_err(|error| format!("the content is not canonical base64: {error:?}").into())
 }
 
 /// The `loss_report` of a reply, in the order that it lists the losses.
@@ -315,14 +205,6 @@ fn objects_of_kind<'a>(snapshot: &'a Value, kind: &str) -> TestResult<Vec<&'a Va
         .iter()
         .filter(|object| object["kind"] == kind)
         .collect())
-}
-
-/// The id of a scene object.
-fn id_of(object: &Value) -> TestResult<String> {
-    Ok(object["id"]
-        .as_str()
-        .ok_or_else(|| format!("a scene object has no id: {object}"))?
-        .to_owned())
 }
 
 /// The ids of the scene objects of `kind` in a snapshot, in scene order.
@@ -355,17 +237,6 @@ fn image_state(application: &App, id: &str, object: &str) -> TestResult<Value> {
     image_in(&snapshot(application, id)?, object)
 }
 
-/// The `x` and `y` of a JSON point, as numbers.
-fn point_of(value: &Value) -> TestResult<(f64, f64)> {
-    let x = value["x"]
-        .as_f64()
-        .ok_or_else(|| format!("a point has no x: {value}"))?;
-    let y = value["y"]
-        .as_f64()
-        .ok_or_else(|| format!("a point has no y: {value}"))?;
-    Ok((x, y))
-}
-
 /// The orientation that an image object reports.
 fn orientation_of(image: &Value) -> TestResult<Orientation> {
     let turns = image["orientation"]["quarter_turns"]
@@ -379,23 +250,9 @@ fn orientation_of(image: &Value) -> TestResult<Orientation> {
     })
 }
 
-/// Asserts that `actual` and `expected` agree within `EPSILON` in both coordinates.
-fn assert_point(label: &str, actual: (f64, f64), expected: (f64, f64)) {
-    assert!(
-        (actual.0 - expected.0).abs() <= EPSILON && (actual.1 - expected.1).abs() <= EPSILON,
-        "{label}: {actual:?} is not {expected:?}"
-    );
-}
-
-/// The `add_image` command for the test PNG, with its box at `origin` and of `size` pt.
-fn add_image_command(origin: (f64, f64), size: (f64, f64)) -> Value {
-    json!({
-        "op": "add_image",
-        "mime_type": "image/png",
-        "data_base64": PNG,
-        "origin": {"x": origin.0, "y": origin.1},
-        "size_pt": {"x": size.0, "y": size.1},
-    })
+/// The `set_image_crop` command for image `object`; `None` removes the crop.
+fn crop_of(object: &str, crop: Option<Crop>) -> Value {
+    crop_command(object, crop.map_or(Value::Null, Crop::json))
 }
 
 /// The `update_image_geometry` command that moves image `object` to `origin` and sizes it to `size`.
@@ -405,24 +262,6 @@ fn update_geometry_command(object: &str, origin: (f64, f64), size: (f64, f64)) -
         "object": object,
         "origin": {"x": origin.0, "y": origin.1},
         "size_pt": {"x": size.0, "y": size.1},
-    })
-}
-
-/// The `set_image_crop` command for image `object`; `None` removes the crop.
-fn crop_command(object: &str, crop: Option<Crop>) -> Value {
-    json!({
-        "op": "set_image_crop",
-        "object": object,
-        "crop": crop.map_or(Value::Null, Crop::json),
-    })
-}
-
-/// The `add_graphic` command for a line from `start` to `end`, in pt.
-fn line_command(start: (f64, f64), end: (f64, f64)) -> Value {
-    json!({
-        "op": "add_graphic",
-        "shape": "line",
-        "points": [{"x": start.0, "y": start.1}, {"x": end.0, "y": end.1}],
     })
 }
 
@@ -478,7 +317,7 @@ fn scene(application: &App, crop: Option<Crop>) -> TestResult<(String, String, S
         .next()
         .ok_or("the document has no image")?;
     if let Some(crop) = crop {
-        apply_ok(application, &id, json!([crop_command(&image, Some(crop))]))?;
+        apply_ok(application, &id, json!([crop_of(&image, Some(crop))]))?;
     }
     apply_ok(
         application,
@@ -587,11 +426,7 @@ fn set_image_crop_keeps_the_scale_and_the_kept_pixels_in_place_in_every_orientat
             );
 
             let (low, high) = displayed_bounds(orientation, crop);
-            apply_ok(
-                &application,
-                &id,
-                json!([crop_command(&object, Some(crop))]),
-            )?;
+            apply_ok(&application, &id, json!([crop_of(&object, Some(crop))]))?;
             let cropped = image_state(&application, &id, &object)?;
             assert_eq!(cropped["crop"], crop.json(), "{label}: the crop is stored");
             let cropped_origin = point_of(&cropped["origin"])?;
@@ -622,7 +457,7 @@ fn set_image_crop_keeps_the_scale_and_the_kept_pixels_in_place_in_every_orientat
                 );
             }
 
-            apply_ok(&application, &id, json!([crop_command(&object, None)]))?;
+            apply_ok(&application, &id, json!([crop_of(&object, None)]))?;
             let restored = image_state(&application, &id, &object)?;
             assert_eq!(
                 restored["crop"],
@@ -656,11 +491,7 @@ fn a_full_cover_is_stored_as_no_crop_and_a_repeated_crop_changes_nothing() -> Te
         height: PIXEL_HEIGHT,
     };
     let uncropped = snapshot(&application, &id)?;
-    let reply = transact(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(whole))]),
-    )?;
+    let reply = transact(&application, &id, json!([crop_of(&object, Some(whole))]))?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
     assert_eq!(
         snapshot(&application, &id)?,
@@ -669,17 +500,9 @@ fn a_full_cover_is_stored_as_no_crop_and_a_repeated_crop_changes_nothing() -> Te
     );
 
     let narrow = crops()[0];
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(narrow))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(&object, Some(narrow))]))?;
     let cropped = snapshot(&application, &id)?;
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(narrow))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(&object, Some(narrow))]))?;
     assert_eq!(
         snapshot(&application, &id)?,
         cropped,
@@ -699,11 +522,7 @@ fn a_full_cover_is_stored_as_no_crop_and_a_repeated_crop_changes_nothing() -> Te
         "redo restores the crop"
     );
 
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(whole))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(&object, Some(whole))]))?;
     assert_eq!(
         image_state(&application, &id, &object)?["crop"],
         Value::Null,
@@ -817,8 +636,8 @@ fn refused_crops_name_their_reason_and_leave_the_document_unchanged() -> TestRes
         &application,
         &id,
         json!([
-            crop_command(&object, Some(crops()[0])),
-            crop_command(
+            crop_of(&object, Some(crops()[0])),
+            crop_of(
                 &object,
                 Some(Crop {
                     x: 3,
@@ -861,7 +680,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     apply_ok(
         &application,
         &id,
-        json!([crop_command(
+        json!([crop_of(
             &object,
             Some(Crop {
                 x: 0,
@@ -883,7 +702,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     assert_refused(
         &application,
         &id,
-        json!([crop_command(&object, None)]),
+        json!([crop_of(&object, None)]),
         Some("image_invalid"),
         "the size of the whole PNG leaves its bound",
     )?;
@@ -895,7 +714,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     apply_ok(
         &application,
         &id,
-        json!([crop_command(
+        json!([crop_of(
             &object,
             Some(Crop {
                 x: 1,
@@ -917,7 +736,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     assert_refused(
         &application,
         &id,
-        json!([crop_command(&object, None)]),
+        json!([crop_of(&object, None)]),
         None,
         "the origin would leave -100000 pt",
     )?;
@@ -929,7 +748,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     apply_ok(
         &application,
         &id,
-        json!([crop_command(
+        json!([crop_of(
             &object,
             Some(Crop {
                 x: 0,
@@ -951,7 +770,7 @@ fn a_crop_refuses_when_the_box_leaves_the_coordinate_or_size_bounds() -> TestRes
     assert_refused(
         &application,
         &id,
-        json!([crop_command(&object, None)]),
+        json!([crop_of(&object, None)]),
         Some("image_invalid"),
         "the far corner would leave 100000 pt",
     )?;
@@ -964,11 +783,7 @@ fn geometry_edits_and_turns_keep_the_crop_and_the_transform_plan_shape() -> Test
     let application = app(directory.path());
     let (id, object) = document_with_image(&application)?;
     let crop = crops()[0];
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(crop))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(&object, Some(crop))]))?;
     apply_ok(
         &application,
         &id,
@@ -1075,11 +890,7 @@ fn undo_redo_delete_group_and_save_keep_the_crop() -> TestResult {
     let (id, object) = document_with_image(&application)?;
     let plain = image_state(&application, &id, &object)?;
     let crop = crops()[0];
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(&object, Some(crop))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(&object, Some(crop))]))?;
     let cropped = image_state(&application, &id, &object)?;
 
     history(&application, &id, "history.undo")?;
@@ -1200,11 +1011,7 @@ fn the_snapshot_and_render_scene_carry_the_crop_or_null() -> TestResult {
         return Err(format!("expected two images, found {}", images.len()).into());
     };
     let crop = crops()[0];
-    apply_ok(
-        &application,
-        &id,
-        json!([crop_command(cropped, Some(crop))]),
-    )?;
+    apply_ok(&application, &id, json!([crop_of(cropped, Some(crop))]))?;
 
     let current = snapshot(&application, &id)?;
     assert_eq!(
@@ -1401,11 +1208,7 @@ fn the_svg_clips_each_crop_without_ids_and_draws_each_pixel_where_its_box_puts_i
             let (id, object) = document_with_image(&application)?;
             orient(&application, &id, &object, orientation)?;
             let origin = point_of(&image_state(&application, &id, &object)?["origin"])?;
-            apply_ok(
-                &application,
-                &id,
-                json!([crop_command(&object, Some(crop))]),
-            )?;
+            apply_ok(&application, &id, json!([crop_of(&object, Some(crop))]))?;
 
             let reply = export(&application, &id, "svg", None)?;
             assert_eq!(reply["model_id"], SVG_MODEL, "{label}: {reply}");
@@ -1454,7 +1257,7 @@ fn an_uncropped_image_exports_the_same_markup_as_before_the_crop_was_set() -> Te
     apply_ok(
         &application,
         &id,
-        json!([crop_command(&object, Some(crops()[0]))]),
+        json!([crop_of(&object, Some(crops()[0]))]),
     )?;
     let cropped = export(&application, &id, "svg", None)?;
     assert_ne!(
@@ -1463,7 +1266,7 @@ fn an_uncropped_image_exports_the_same_markup_as_before_the_crop_was_set() -> Te
         "the crop changes the drawing"
     );
 
-    apply_ok(&application, &id, json!([crop_command(&object, None)]))?;
+    apply_ok(&application, &id, json!([crop_of(&object, None)]))?;
     let restored = export(&application, &id, "svg", None)?;
     assert_eq!(
         content_of(&restored)?,
@@ -2011,7 +1814,7 @@ fn the_eight_orientation_cropped_drawing_matches_its_goldens() -> TestResult {
     let crop_commands: Vec<Value> = images
         .iter()
         .enumerate()
-        .map(|(index, image)| crop_command(image, Some(crops()[index % 2])))
+        .map(|(index, image)| crop_of(image, Some(crops()[index % 2])))
         .collect();
     apply_ok(&application, &id, Value::Array(crop_commands))?;
     for (image, orientation) in images.iter().zip(Orientation::all()) {

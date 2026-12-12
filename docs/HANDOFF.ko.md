@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 S6: 장면 순서 이름과 이미지 수명 검사
+
+사용자 결정(2026-12-10)으로 장면 순서 버튼 네 개를 ChemDraw 이름으로 바꿨다: Earlier→Send Backward, Later→Bring Forward, First→Send to Back, Last→Bring to Front. 동작·명령은 그대로이고 단축키는 넣지 않았다. 시험: `crates/application/tests/image_lifecycle.rs`(회전·crop·그룹·순서·그룹 해제 연쇄, 전체 Undo/Redo, 저장·다시 열기, SVG·PDF·PNG 내보내기, crash 뒤 draft 복구, 순서 변경 뒤 삭제 Undo), `web-image-check.mjs` 작업공간 단계(Crop 폼, Bring Forward/Send Backward, Undo/Redo, 저장 뒤 새로 고침). 버튼을 이름으로 찾던 `web-scene-order-check`·`web-ellipse-check`도 새 이름을 쓴다. 다음: S7(P36 마감 기록).
+
 ## P36 S5b: 웹 crop 폼
 
 웹만 바뀌었다. 이미지 하나를 고르면 이미지 패널의 geometry 폼 아래에 `image-crop-form.tsx`(`Crop of {id}`: 원본 PNG 기준 Left·Top·Right·Bottom 정수 픽셀, `Original size W × H px; kept size w × h px.`, Apply crop, Remove crop)가 나온다. 순수 논리는 `editor/image-crop-edit.ts`(insetsOf, cropFromInsets, imageCropCommands; 0 네 개는 null, 바뀌지 않으면 보내지 않음). 시험: `scripts/web-image-crop-client-check.mjs`, 브라우저 `scripts/web-image-crop-check.mjs`(`test:browser:image-crop`, CI 단계, 2×2 PNG의 왼쪽 빨강 열로 그려진 영역 확인). CONTRACT의 미지원 목록과 명령 표도 crop에 맞췄다. 다음: S6(Forward/Backward와 이미지 수명 시험).
