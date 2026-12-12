@@ -552,6 +552,7 @@ mod tests {
             hydrogens: HydrogensDto::Inferred {},
             radical: RadicalDto::None,
             attachment_points: Vec::new(),
+            xyz: None,
         }
     }
 
@@ -801,6 +802,7 @@ mod tests {
                 atom: "a2".to_owned(),
                 x: 0.0,
                 y: 0.0,
+                xyz: None,
             }],
         });
         let layout = crate::svg::layout_drawing(&view);

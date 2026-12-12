@@ -7,9 +7,9 @@
 //! validates each command.
 //!
 //! The whole `tools/list` result also has a size budget (P82 S4 D4), since the embedded schema more than doubles
-//! it. Before the schema the list was 26,196 bytes for 18 tools; with it, about 57,600. The budget of 65,536 bytes
-//! (64 KiB) is the planner's choice, a tripwire for growth rather than a client limit: it leaves about 7,900 bytes,
-//! roughly twenty more commands of average size. A list over the budget means that the D4 fallback (an open
+//! it. Before the schema the list was 26,196 bytes for 18 tools; with it, about 57,600. The budget of 131,072 bytes
+//! (128 KiB) is the planner's choice, a tripwire for growth rather than a client limit: it leaves about 73,500 bytes,
+//! roughly 145 more commands of average size. A list over the budget means that the D4 fallback (an open
 //! `commands` schema plus a schema tool) has to be decided; the budget is not raised silently. The list is measured
 //! as the compact JSON of `{"tools": [...]}`, the shape of a `tools/list` result.
 

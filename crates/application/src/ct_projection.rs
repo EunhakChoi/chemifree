@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use chemifree_domain::document::{
-    Atom, AtomRef, BondOrder, BondRef, Command, Document, NewAtomPositions, Point,
+    Atom, AtomRef, BondOrder, BondRef, Command, Coordinate3d, Document, MAX_COORDINATE_3D,
+    NewAtomPositions, ObjectId, Point,
 };
 use chemifree_domain::element::Element;
 use chemifree_domain::states::{AtomKind, Radical};
@@ -94,6 +95,26 @@ pub(crate) fn ct_bond_order(order: u8) -> Option<BondOrder> {
     }
 }
 
+/// Header line 2 of a 3D record: the dimensional code `3D` in columns 21-22 and no program text.
+fn program_3d() -> String {
+    format!("{:20}3D", "")
+}
+
+/// Whether header line 2 states the 3D dimensional code in columns 21-22.
+fn is_3d_code(program: &str) -> bool {
+    program.as_bytes().get(20..22) == Some(b"3D".as_slice())
+}
+
+/// Whether header line 2 is the 3D code with only blanks around it, the form `program_3d` writes.
+/// Such a line holds no program text.
+fn is_bare_3d_code(program: &str) -> bool {
+    is_3d_code(program)
+        && program
+            .bytes()
+            .enumerate()
+            .all(|(i, byte)| (20..22).contains(&i) || byte == b' ')
+}
+
 /// Build domain edits for one record; document validation is performed by a candidate transaction.
 /// With `positions`, atom `i` is placed at `positions[i]` in document points instead of its file
 /// coordinates; `None` keeps the file coordinates.
@@ -139,7 +160,9 @@ pub(crate) fn import_commands(
             "Import appends to the current drawing and does not replace its title.",
         ));
     }
-    if !record.program.is_empty() || !record.comment.is_empty() {
+    // Header line 2 holding only the 3D code is the 3D flag read below, not program text.
+    let program_text = !record.program.is_empty() && !is_bare_3d_code(&record.program);
+    if program_text || !record.comment.is_empty() {
         losses.push(loss(
             index,
             ".header",
@@ -160,17 +183,12 @@ pub(crate) fn import_commands(
     if !record.atoms.is_empty() {
         losses.push(implicit_hydrogen_uncertainty(index, record.ctab));
     }
+    // A record that states 3D (header line 2, bytes 21-22) or has any nonzero z keeps every atom's
+    // file coordinates as its stored 3D coordinate, in angstrom. The 2D positions are derived as
+    // before.
+    let keeps_3d = is_3d_code(&record.program) || record.atoms.iter().any(|atom| atom.z != 0.0);
     let mut commands = Vec::with_capacity(record.atoms.len() + record.bonds.len());
     for (i, source) in record.atoms.iter().enumerate() {
-        if source.z != 0.0 {
-            losses.push(loss(
-                index,
-                &format!(".atoms[{}].z", i + 1),
-                "z_coordinate",
-                SemanticImpact::Geometry,
-                "The editor stores two-dimensional positions only.",
-            ));
-        }
         let atom = ct_atom(source, index)?;
         let (x, y) = match positions {
             Some(placed) => placed[i],
@@ -253,6 +271,37 @@ pub(crate) fn import_commands(
         tetrahedral.as_ref(),
         losses,
     )?);
+    // Atom commands come first, so `AtomRef::Created(i)` names atom `i`; this command is appended
+    // last and leaves every other index unchanged.
+    if keeps_3d && !record.atoms.is_empty() {
+        let instance = ObjectId::parse(&doc.scene.instances[0].id).ok_or_else(|| {
+            projection_error(
+                index,
+                "unsupported_scene",
+                "Import requires exactly one molecule placement.",
+            )
+        })?;
+        let atoms = record
+            .atoms
+            .iter()
+            .enumerate()
+            .map(|(i, source)| {
+                Coordinate3d::new(source.x, source.y, source.z)
+                    .map(|xyz| (AtomRef::Created(i), Some(xyz)))
+                    .map_err(|_| {
+                        projection_error(
+                            index,
+                            "coordinates_3d_invalid",
+                            format!(
+                                "Atom {} has a 3D coordinate beyond ±{MAX_COORDINATE_3D} Å.",
+                                i + 1
+                            ),
+                        )
+                    })
+            })
+            .collect::<Result<Vec<_>, CtError>>()?;
+        commands.push(Command::SetAtomCoordinates3d { instance, atoms });
+    }
     Ok(commands)
 }
 
@@ -402,6 +451,21 @@ pub(crate) fn drawing_losses(
             "coordinates",
             SemanticImpact::Geometry,
             "Atom positions are not written; SMILES has no coordinates.",
+        );
+    }
+    if smiles
+        && doc
+            .scene
+            .instances
+            .iter()
+            .flat_map(|instance| &instance.positions)
+            .any(|position| position.xyz.is_some())
+    {
+        push(
+            ".scene.instances",
+            "coordinates_3d_not_written",
+            SemanticImpact::Geometry,
+            "Stored 3D atom coordinates are not written; SMILES has no coordinates.",
         );
     }
     if smiles && !doc.title.is_empty() && doc.title != crate::DEFAULT_TITLE {
@@ -752,6 +816,39 @@ pub(crate) fn export_record(
     if !doc.atoms.is_empty() {
         losses.push(implicit_hydrogen_uncertainty(index, tab));
     }
+    // The first placement's atoms are written. Stored 3D coordinates are written only when every
+    // atom has one; otherwise the record keeps its 2D coordinates and reports the partial count.
+    let xyz: Option<Vec<_>> = doc
+        .atoms
+        .iter()
+        .map(|atom| atom.xyz)
+        .collect::<Option<Vec<_>>>()
+        .filter(|all| !all.is_empty());
+    if xyz.is_some() {
+        losses.push(loss(
+            index,
+            ".atoms",
+            "coordinates_2d_not_written",
+            SemanticImpact::Geometry,
+            "The file carries the stored 3D coordinates; the editor's 2D layout is not written, so a reader derives its own 2D drawing from the 3D coordinates.",
+        ));
+    } else {
+        let with_xyz = doc.atoms.iter().filter(|atom| atom.xyz.is_some()).count();
+        if with_xyz > 0 {
+            losses.push(loss(
+                index,
+                ".atoms",
+                "coordinates_3d_partial",
+                SemanticImpact::Geometry,
+                &format!(
+                    "{with_xyz} of {} atoms have stored 3D coordinates; the record is written with 2D coordinates and no 3D coordinate is written.",
+                    doc.atoms.len()
+                ),
+            ));
+        }
+    }
+    // One stored coordinate per atom when the record is 3D, none otherwise.
+    let mut stored = xyz.iter().flatten();
     let mut atoms = Vec::with_capacity(doc.atoms.len());
     let mut ids = HashMap::new();
     for (i, atom) in doc.atoms.iter().enumerate() {
@@ -794,11 +891,19 @@ pub(crate) fn export_record(
             }
         };
         ids.insert(atom.id.as_str(), i);
+        let (x, y, z) = match stored.next() {
+            Some(xyz) => (xyz.x, xyz.y, xyz.z),
+            None => (
+                atom.position.x / POINTS_PER_ANGSTROM,
+                -atom.position.y / POINTS_PER_ANGSTROM,
+                0.0,
+            ),
+        };
         atoms.push(CtAtom {
             element: atom.element.clone(),
-            x: atom.position.x / POINTS_PER_ANGSTROM,
-            y: -atom.position.y / POINTS_PER_ANGSTROM,
-            z: 0.0,
+            x,
+            y,
+            z,
             charge: atom.charge,
             isotope: atom.isotope,
             radical,
@@ -864,7 +969,12 @@ pub(crate) fn export_record(
     drawing_losses(doc, &format!("records[{index}]"), target, losses);
     Ok(CtRecord {
         title: doc.title.clone(),
-        program: String::new(),
+        // Header line 2 carries the dimension code in columns 21-22 when the coordinates are 3D.
+        program: if xyz.is_some() {
+            program_3d()
+        } else {
+            String::new()
+        },
         comment: String::new(),
         atoms,
         bonds,

@@ -189,7 +189,7 @@
         "operation": "document.clipboard_paste",
         "parameters": {
           "expected_revision": 3,
-          "payload": "{\"format\": \"chemifree.clipboard\", \"version\": 2, \"future\": true}",
+          "payload": "{\"format\": \"chemifree.clipboard\", \"version\": 3, \"future\": true}",
           "offset": {
             "x": 0,
             "y": 0

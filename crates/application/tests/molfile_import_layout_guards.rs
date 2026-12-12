@@ -331,7 +331,8 @@ fn one_nonzero_x_is_not_moved() -> TestResult {
     assert_no_layout(&reply, "a record with one nonzero x")
 }
 
-/// G-T3. A 2D record with one nonzero z is not moved, and reports the z coordinate it keeps.
+/// G-T3. A 2D record with one nonzero z is not moved, and keeps every atom's file coordinates as
+/// its stored 3D coordinate (P37 S1a).
 #[test]
 fn one_nonzero_z_is_not_moved() -> TestResult {
     let (app, _directory, id) = setup()?;
@@ -346,13 +347,20 @@ fn one_nonzero_z_is_not_moved() -> TestResult {
     );
     let reply = import(&app, &id, &source)?;
     assert_eq!(imported_positions(&reply)?, vec![(0.0, 0.0); 3], "{reply}");
-    let z_losses = losses_named(&reply, "z_coordinate")?;
-    assert_eq!(z_losses.len(), 1, "{reply}");
-    assert!(
-        z_losses
-            .iter()
-            .all(|loss| loss["source_path"] == "records[1].atoms[2].z"),
-        "{reply}"
+    assert!(losses_named(&reply, "z_coordinate")?.is_empty(), "{reply}");
+    let committed = snapshot(&app, &id)?;
+    let xyz = items(&committed["scene"]["instances"][0], "positions")?
+        .iter()
+        .map(|position| position["xyz"].clone())
+        .collect::<Vec<Value>>();
+    assert_eq!(
+        xyz,
+        vec![
+            json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+            json!({"x": 0.0, "y": 0.0, "z": 1.0}),
+            json!({"x": 0.0, "y": 0.0, "z": 0.0}),
+        ],
+        "{committed}"
     );
     assert_no_layout(&reply, "a record with one nonzero z")
 }

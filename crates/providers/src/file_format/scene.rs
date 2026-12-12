@@ -1,4 +1,4 @@
-//! The version 37 shapes: document, history, scene objects, references, selection, groups and
+//! The version 38 shapes: document, history, scene objects, references, selection, groups and
 //! the fragment-display, display-label and Et maps.
 
 use chemifree_domain::image::ImageCrop;
@@ -6,14 +6,14 @@ use serde::{Deserialize, Serialize};
 
 use super::page_setup::{StoredPageSetup, StoredPageSetupChange};
 use super::records::{
-    AtomState, BondState, Keyed, PositionChange, Stored, StoredChange, StoredMolecule, StoredPage,
-    StoredPoint, StoredStereoState,
+    AtomState, BondState, Coordinate3dChange, Keyed, PositionChange, Stored, StoredChange,
+    StoredMolecule, StoredPage, StoredPoint, StoredStereoState, StoredXyz,
 };
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v37 scene/history: groups, styled/aligned captions, Et display maps, symbols, and
-/// orbitals.
+/// Current v38 scene/history: groups, styled/aligned captions, Et display maps, symbols,
+/// orbitals, and stored 3D atom coordinates.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -120,16 +120,16 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–37: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–38: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34–37: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–38: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
     },
-    /// v35–37 (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// v35–38 (`check_symbol_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Symbol {
         symbol: StoredSymbolKind,
@@ -137,7 +137,7 @@ pub(super) enum SceneState {
         angle_deg: f64,
         color: Option<String>,
     },
-    /// v36–37 (`check_orbital_fields`): every key required, `color` as null or the colour.
+    /// v36–38 (`check_orbital_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Orbital {
         orbital: StoredOrbitalKind,
@@ -348,6 +348,10 @@ pub(super) struct ScenePosition {
     pub(super) atom: String,
     pub(super) x: f64,
     pub(super) y: f64,
+    /// v38: the stored 3D coordinate; absent when none. Version gates are in checks.rs (v4-6
+    /// share this shape).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) xyz: Option<StoredXyz>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -410,6 +414,9 @@ pub(super) struct SceneChangeSet {
     pub(super) objects: Vec<Keyed<SceneState>>,
     pub(super) references: Vec<StoredReferenceChange>,
     pub(super) positions: Vec<PositionChange>,
+    /// v38: stored 3D coordinate changes; omitted when empty, forbidden in v1-37 (checks.rs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) coordinates_3d: Vec<Coordinate3dChange>,
     pub(super) stereo: Vec<Keyed<StoredStereoState>>,
     pub(super) stereo_groups: Vec<Keyed<StoredGroup>>,
     pub(super) selection: StoredChange<StoredSelection>,

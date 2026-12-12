@@ -571,6 +571,7 @@ mod tests {
             hydrogens: HydrogensDto::Inferred {},
             radical: RadicalDto::None,
             attachment_points: Vec::new(),
+            xyz: None,
         }
     }
 

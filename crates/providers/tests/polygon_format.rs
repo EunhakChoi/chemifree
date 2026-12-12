@@ -110,7 +110,7 @@ fn native30_current_history_and_draft_preserve_every_vertex_and_fit_physical_res
     let path = root.path().join("documents/polygon-native.json");
     let bytes = fs::read(path).unwrap();
     let raw: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(raw["format_version"], 37);
+    assert_eq!(raw["format_version"], 38);
     assert_eq!(repo.load(doc.id()).unwrap(), Some(doc.clone()));
     assert!(bytes.len() <= doc.persistence_weight());
     assert!((bytes.len() as u64) < MAX_DOCUMENT_BYTES);

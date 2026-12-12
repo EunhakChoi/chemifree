@@ -57,6 +57,13 @@ const ORBITAL: usize = 256;
 // `,"crop":null` of an uncropped image fits the image's 512-byte reservation, so the weights of
 // uncropped images stay unchanged.
 const IMAGE_CROP: usize = 64;
+// v38: one stored 3D atom coordinate reserves 160 bytes. Its longest current JSON,
+// `,"xyz":{"x":X,"y":Y,"z":Z}` with three 32-byte float lexemes, is 119 bytes. A history change
+// `{"instance":"s4294967295","atom":"a4294967295","before":{..},"after":{..}}` is at most 291
+// bytes (<= 64 + 2 x 160), a one-sided one 183 bytes, and the 20-byte `,"coordinates_3d":[]` list
+// key of a history entry fits the remaining slack. Positions without one write no key, so earlier
+// weights are unchanged.
+const COORDINATE_3D: usize = 160;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -197,6 +204,8 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // v37 adds a nullable `crop` key to every image state. A non-null crop reserves IMAGE_CROP more
 // bytes for admission and physical encoding. Images have equal admission and physical weights,
 // so they add no reserve over admission.
+// v38 adds stored 3D coordinates at COORDINATE_3D; their admission and physical weights are
+// equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())
@@ -266,6 +275,7 @@ impl Content {
             + self.atoms.len() * ATOM
             + self.bonds.len() * BOND
             + self.positions.len() * POSITION
+            + self.coordinates_3d.len() * COORDINATE_3D
             + self.references.len() * REFERENCE
             + self.stereo.len() * STEREO
             + self
@@ -357,6 +367,7 @@ impl ChangeSet {
             .saturating_add(changed_weight(&self.atoms, |_| ATOM))
             .saturating_add(changed_weight(&self.bonds, |_| BOND))
             .saturating_add(changed_weight(&self.positions, |_| POSITION))
+            .saturating_add(changed_weight(&self.coordinates_3d, |_| COORDINATE_3D))
             .saturating_add(changed_weight(&self.stereo, |_| STEREO))
             .saturating_add(changed_weight(&self.stereo_groups, group_weight))
             .saturating_add(changed_weight(&self.objects, object_weight))

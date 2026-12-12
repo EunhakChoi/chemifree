@@ -83,7 +83,7 @@ impl Entry {
 }
 
 /// The parts of a document transaction: each command, and what a document cannot hold yet.
-const TRANSACTION_PARTS: [Entry; 73] = [
+const TRANSACTION_PARTS: [Entry; 74] = [
     runs("attach_ring", "Connects a fresh regular carbon ring to an existing atom along an explicit direction in the only placement (size 5 or 6, default 6; pattern single by default, or explicit kekule for size 6). Connector stays single. Ordinary bond-addition stereo clearing and group notes apply. No fusion, aromaticity inference or layout."),
 
     runs(
@@ -195,6 +195,10 @@ const TRANSACTION_PARTS: [Entry; 73] = [
     runs(
         "set_page_setup",
         "Sets or, with null, removes the document's optional page setup: equal page cells over the one canvas (preset a4, letter or custom, size, margins, origin, columns and rows), as an undoable edit. Not part of the settings; nothing is laid out, paginated or printed by it.",
+    ),
+    runs(
+        "set_atom_coordinates_3d",
+        "Sets or, with null, clears stored 3D coordinates (x, y, z in angstrom, each finite within ±10000) of atoms in one molecule placement, as one undoable edit. Independent of the 2D drawing: no 2D edit changes them. MOL/SDF import and export keep them; no 3D structure generation.",
     ),
     runs(
         "set_bond_mark",

@@ -85,6 +85,8 @@ function referencedIds(command: Command): string[] {
     case 'add_reference':
     case 'remove_reference':
       return [command.source, command.target.id]
+    case 'set_atom_coordinates_3d':
+      return [command.instance, ...command.atoms.map((entry) => entry.atom)]
     case 'set_bond_mark':
       return [command.bond]
     case 'set_atom_configuration':

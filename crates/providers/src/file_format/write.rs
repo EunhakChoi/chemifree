@@ -1,7 +1,9 @@
 //! Writing documents and recovery drafts in the current version as compact JSON.
 
+use std::collections::BTreeMap;
+
 use chemifree_application::Draft;
-use chemifree_domain::document::{Document, MOLECULE_ID, PAGE_ID};
+use chemifree_domain::document::{Coordinate3d, Document, MOLECULE_ID, PAGE_ID, PositionKey};
 use serde::Serialize;
 
 use super::changes::stored_scene_change_set;
@@ -10,7 +12,7 @@ use super::objects::{
     stored_fragment_display, stored_reference, stored_scene_state, stored_selection,
 };
 use super::page_setup::stored_page_setup;
-use super::records::{Stored, StoredMolecule, StoredPage};
+use super::records::{Stored, StoredMolecule, StoredPage, stored_xyz};
 use super::scene::{
     SceneDocument, SceneDraftFile, SceneFile, SceneHistory, ScenePosition, StoredAbbreviation,
     StoredDisplayLabel, StoredFragmentDisplay,
@@ -52,6 +54,8 @@ type Current = (SceneDocument, SceneHistory);
 
 fn stored(document: &Document) -> Current {
     let parts = document.to_parts();
+    let coordinates_3d: BTreeMap<PositionKey, Coordinate3d> =
+        parts.coordinates_3d.iter().copied().collect();
     let stored = SceneDocument {
         fragment_displays: parts
             .fragment_displays
@@ -127,6 +131,7 @@ fn stored(document: &Document) -> Current {
                 atom: key.atom.to_string(),
                 x: point.x(),
                 y: point.y(),
+                xyz: coordinates_3d.get(key).copied().map(stored_xyz),
             })
             .collect(),
         stereo: parts

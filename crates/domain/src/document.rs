@@ -32,8 +32,9 @@ pub use change_set::{Change, ChangeSet};
 pub use command::Command;
 pub use content::validated_title;
 pub use entities::{
-    Atom, AtomEdit, AtomRef, Bond, BondOrder, BondRef, BondTo, FragmentDisplay, FragmentDisplayRun,
-    GroupRef, NewAtomPositions, Point, PositionKey, RingPattern, RingSize, Vector,
+    Atom, AtomEdit, AtomRef, Bond, BondOrder, BondRef, BondTo, Coordinate3d, FragmentDisplay,
+    FragmentDisplayRun, GroupRef, NewAtomPositions, Point, PositionKey, RingPattern, RingSize,
+    Vector,
 };
 pub use error::{Applied, EditError, HistoryError, Outcome, RevisionsExhausted, TransactionError};
 
@@ -59,6 +60,9 @@ pub const MAX_COMMANDS: usize = 500;
 pub const MAX_TITLE_CHARS: usize = 200;
 /// Scene coordinates are points (1/72 inch); x grows right and y grows down.
 pub const MAX_COORDINATE: f64 = 100_000.0;
+/// The largest magnitude of a stored 3D coordinate component, in angstrom. Separate from the 2D
+/// bound [`MAX_COORDINATE`].
+pub const MAX_COORDINATE_3D: f64 = 10_000.0;
 pub const MIN_CHARGE: i8 = -8;
 pub const MAX_CHARGE: i8 = 8;
 pub const MAX_ISOTOPE_MASS_NUMBER: u16 = 999;
@@ -179,6 +183,8 @@ struct Content {
     scene: SceneTree,
     references: BTreeSet<SceneReference>,
     positions: BTreeMap<PositionKey, Point>,
+    /// Optional stored 3D atom coordinates (angstrom) by placement; independent of `positions`.
+    coordinates_3d: BTreeMap<PositionKey, Coordinate3d>,
     stereo: StereoTable,
     stereo_groups: StereoGroupTable,
 }
@@ -243,6 +249,8 @@ pub struct DocumentParts {
     pub objects: Vec<(ObjectId, SceneObject)>,
     pub references: Vec<SceneReference>,
     pub positions: Vec<(PositionKey, Point)>,
+    /// Stored 3D atom coordinates (angstrom) by placement (native v38); empty when none.
+    pub coordinates_3d: Vec<(PositionKey, Coordinate3d)>,
     /// Stated stereo configurations; marks are part of `bonds`.
     pub stereo: Vec<(StereoKey, StereoState)>,
     /// Enhanced-stereo groups.

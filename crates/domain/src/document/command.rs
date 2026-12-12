@@ -1,8 +1,8 @@
 //! The edit commands that a transaction applies to a document's graph, scene and settings.
 
 use super::{
-    Atom, AtomEdit, AtomId, AtomRef, BondId, BondOrder, BondRef, BondTo, FragmentDisplayRun,
-    GroupRef, NewAtomPositions, ObjectId, Point, RingPattern, RingSize, Vector,
+    Atom, AtomEdit, AtomId, AtomRef, BondId, BondOrder, BondRef, BondTo, Coordinate3d,
+    FragmentDisplayRun, GroupRef, NewAtomPositions, ObjectId, Point, RingPattern, RingSize, Vector,
 };
 use crate::image::{Image, ImageCrop, ImageSize};
 use crate::page_setup::PageSetup;
@@ -317,6 +317,13 @@ pub enum Command {
     SetAtomConfiguration {
         atom: AtomRef,
         configuration: Option<AtomConfiguration>,
+    },
+    /// Sets, or with `None` clears, the stored 3D coordinate (angstrom) of each named atom in one
+    /// placement. Atoms are IDs or `$N`, each at most once, and the list is not empty. The 2D
+    /// positions are neither read nor changed.
+    SetAtomCoordinates3d {
+        instance: ObjectId,
+        atoms: Vec<(AtomRef, Option<Coordinate3d>)>,
     },
     /// Sets or, with `None`, clears the stated configuration of a double bond.
     SetBondConfiguration {

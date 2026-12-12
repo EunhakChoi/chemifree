@@ -333,7 +333,7 @@ try {
     await button('Close').click()
   }
   await rejectFile('malformed.json', '{', 'clipboard_fragment_invalid')
-  await rejectFile('future.json', JSON.stringify({ ...payload, version: 2 }), 'clipboard_format_unsupported')
+  await rejectFile('future.json', JSON.stringify({ ...payload, version: 3 }), 'clipboard_format_unsupported')
   await rejectFile('unknown-field.json', JSON.stringify({ ...payload, surprise: true }), 'clipboard_fragment_invalid')
   await rejectFile('style.json', JSON.stringify({ ...payload, settings: { ...payload.settings, bond_length_pt: 31 } }), 'clipboard_style_mismatch')
   await open('multiple', multiple)

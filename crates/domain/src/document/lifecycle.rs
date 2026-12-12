@@ -45,6 +45,7 @@ impl Document {
                 scene: SceneTree::with_instance(ObjectId(1)),
                 references: BTreeSet::new(),
                 positions: BTreeMap::new(),
+                coordinates_3d: BTreeMap::new(),
                 stereo: StereoTable::default(),
                 stereo_groups: StereoGroupTable::default(),
             },
@@ -120,6 +121,7 @@ impl Document {
             parts.objects.len(),
             parts.references.len(),
             parts.positions.len(),
+            parts.coordinates_3d.len(),
             parts.stereo.len(),
             parts.stereo_groups.len(),
         );
@@ -138,6 +140,7 @@ impl Document {
             },
             references: parts.references.into_iter().collect(),
             positions: parts.positions.into_iter().collect(),
+            coordinates_3d: parts.coordinates_3d.into_iter().collect(),
             stereo: StereoTable::from_records(parts.stereo.into_iter().collect()),
             stereo_groups: StereoGroupTable::from_groups(parts.stereo_groups.into_iter().collect()),
         };
@@ -151,12 +154,14 @@ impl Document {
                 content.scene.objects.len(),
                 content.references.len(),
                 content.positions.len(),
+                content.coordinates_3d.len(),
                 content.stereo.len(),
                 content.stereo_groups.len(),
             )
         {
             return Err(invalid(
-                "duplicate atom, bond, scene object, reference, position, stereo record, or stereo group",
+                "duplicate atom, bond, scene object, reference, position, 3D coordinate, stereo \
+                 record, or stereo group",
             ));
         }
         if content.current_image_pixels() > MAX_CURRENT_IMAGE_PIXELS {
@@ -312,7 +317,8 @@ impl Document {
             .keys()
             .copied()
             .chain(history().flat_map(|set| set.bonds.iter().map(|(id, _)| *id)));
-        // Positions in history name instances too, and must not name a future one.
+        // Positions and 3D coordinates in history name instances too, and must not name a
+        // future one.
         let object_ids = self
             .content
             .scene
@@ -324,6 +330,7 @@ impl Document {
                     .iter()
                     .map(|(id, _)| *id)
                     .chain(set.positions.iter().map(|(key, _)| key.instance))
+                    .chain(set.coordinates_3d.iter().map(|(key, _)| key.instance))
             }));
         let group_ids = self
             .content
@@ -389,6 +396,12 @@ impl Document {
                 .positions
                 .iter()
                 .map(|(key, point)| (*key, *point))
+                .collect(),
+            coordinates_3d: self
+                .content
+                .coordinates_3d
+                .iter()
+                .map(|(key, xyz)| (*key, *xyz))
                 .collect(),
             stereo: self
                 .content

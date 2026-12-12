@@ -1580,7 +1580,7 @@
       "outcome": "passed",
       "pending": null,
       "failure": null,
-      "case_sha256": "88eb5fbfe32b779bd6bf5645728d38e6cd28c41ea35af51a861bbd3a45a28f07"
+      "case_sha256": "b2c7099c5aa577d7b108b667e587df63edd77e7951ea567dac09084a02e1114b"
     },
     {
       "id": "scene-clipboard-forest-history",

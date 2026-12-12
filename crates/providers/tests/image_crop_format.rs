@@ -1,7 +1,7 @@
 //! Native version 37 image crop. Every image state, in the current, undo and redo lists of
 //! documents and drafts, carries a nullable `crop` rectangle. Versions 30 to 36 forbid the key,
-//! even as null and even in history, and read with no crop; the first version 37 write archives
-//! their bytes first. Malformed crops and a version 38 file are refused, and each refused file
+//! even as null and even in history, and read with no crop; the first version 38 write archives
+//! their bytes first. Malformed crops and a version 39 file are refused, and each refused file
 //! keeps its bytes.
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -35,8 +35,8 @@ const LARGE_CROP: [u32; 4] = [1000, 100, 1000, 300];
 const CROP_REQUIRED: &str = "Image crop is required";
 const CROP_FORBIDDEN: &str = "Image crop is forbidden in v1–36";
 const CROP_INVALID: &str = "Image crop needs whole-pixel";
-const VERSION_38: &str = "version 38";
-const VERSION_LIST_END: &str = "35, 36, and 37";
+const VERSION_39: &str = "version 39";
+const VERSION_LIST_END: &str = "36, 37, and 38";
 
 fn document_id() -> Result<DocumentId, Box<dyn Error>> {
     DocumentId::parse("image-native")
@@ -57,7 +57,7 @@ fn image_crop([x, y, width, height]: [u32; 4]) -> ImageCrop {
     }
 }
 
-/// The JSON object a version 37 file stores for the crop (x, y, width, height).
+/// The JSON object a version 38 file stores for the crop (x, y, width, height).
 fn crop_json([x, y, width, height]: [u32; 4]) -> Value {
     json!({"x": x, "y": y, "width": width, "height": height})
 }
@@ -245,7 +245,7 @@ fn replace_crop(value: &mut Value, section: &str, crop: Option<Value>) -> TestRe
     Ok(())
 }
 
-/// Rewrites a version 37 file as `version` (30 to 36): drops the keys that version forbids, then
+/// Rewrites a version 38 file as `version` (30 to 36): drops the keys that version forbids, then
 /// sets the version. The fixtures hold no graphic, so the arrow and style keys never occur.
 fn downgrade(value: &mut Value, version: u32) {
     alter_images(value, &|state| {
@@ -466,13 +466,13 @@ fn v37_writes_the_crop_on_every_current_and_history_image_state() -> TestResult 
     let document = cropped_document()?;
     repo.save(&document, None)?;
     let raw = read_json(&document_path(root.path()))?;
-    assert_eq!(raw["format_version"], 37);
+    assert_eq!(raw["format_version"], 38);
     assert_crops("document", &raw)?;
     assert_eq!(repo.load(document.id())?, Some(document.clone()));
 
     write_draft_of(&repo, &document)?;
     let raw_draft = read_json(&draft_path(root.path()))?;
-    assert_eq!(raw_draft["format_version"], 37);
+    assert_eq!(raw_draft["format_version"], 38);
     assert_crops("draft", &raw_draft)?;
     assert_eq!(
         repo.claim_draft(document.id())?,
@@ -676,7 +676,7 @@ fn v36_to_v30_files_read_with_null_crop_and_archive_before_the_first_v37_write()
         let archive = repo.migrated_path(document.id(), version);
         assert!(
             archive.exists(),
-            "version {version}: the original was not archived before the first version 37 write"
+            "version {version}: the original was not archived before the first version 38 write"
         );
         assert_eq!(
             fs::read(archive)?,
@@ -684,7 +684,7 @@ fn v36_to_v30_files_read_with_null_crop_and_archive_before_the_first_v37_write()
             "version {version}: the archived bytes must be the original file"
         );
         let migrated = read_json(&document_path(root.path()))?;
-        assert_eq!(migrated["format_version"], 37);
+        assert_eq!(migrated["format_version"], 38);
         assert_crops_null(&format!("version {version} after migration"), &migrated)?;
 
         write_draft_of(&repo, &loaded)?;
@@ -719,7 +719,7 @@ fn v36_to_v30_files_read_with_null_crop_and_archive_before_the_first_v37_write()
 }
 
 #[test]
-fn version_38_is_refused_untouched_with_the_version_list_ending_35_36_and_37() -> TestResult {
+fn version_39_is_refused_untouched_with_the_version_list_ending_36_37_and_38() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let document = cropped_document()?;
@@ -727,35 +727,35 @@ fn version_38_is_refused_untouched_with_the_version_list_ending_35_36_and_37() -
     write_draft_of(&repo, &document)?;
 
     let mut value = read_json(&document_path(root.path()))?;
-    value["format_version"] = json!(38);
+    value["format_version"] = json!(39);
     assert_document_refused(
-        "document as version 38",
+        "document as version 39",
         &repo,
         root.path(),
         document.id(),
         &value,
-        &[VERSION_38, VERSION_LIST_END],
+        &[VERSION_39, VERSION_LIST_END],
     )?;
     let future = fs::read(document_path(root.path()))?;
     assert!(
         repo.save(&document, Some(document.revision())).is_err(),
-        "a version 38 document must not be saved over"
+        "a version 39 document must not be saved over"
     );
     assert_eq!(
         fs::read(document_path(root.path()))?,
         future,
-        "a refused save must not rewrite the version 38 file"
+        "a refused save must not rewrite the version 39 file"
     );
 
     let mut draft_value = read_json(&draft_path(root.path()))?;
-    draft_value["format_version"] = json!(38);
+    draft_value["format_version"] = json!(39);
     assert_draft_refused(
-        "draft as version 38",
+        "draft as version 39",
         &repo,
         root.path(),
         document.id(),
         &draft_value,
-        &[VERSION_38, VERSION_LIST_END],
+        &[VERSION_39, VERSION_LIST_END],
     )?;
     Ok(())
 }

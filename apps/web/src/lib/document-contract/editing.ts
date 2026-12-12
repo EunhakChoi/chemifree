@@ -229,6 +229,8 @@ export type Command =
   | ({ op: 'update_settings' } & SettingsEdit)
   /** Sets the document's page setup, or with `null` removes it. `page_setup` is required. */
   | { op: 'set_page_setup'; page_setup: PageSetupInput | null }
+  /** Sets, or with `null` clears, stored 3D coordinates (angstrom) of atoms in one placement. Atoms are ids or `$N`. */
+  | { op: 'set_atom_coordinates_3d'; instance: string; atoms: { atom: string; xyz: { x: number; y: number; z: number } | null }[] }
   /** `bond` is an id or `$N`, the bond created by command N (an `add_bond`, or an `add_atom` with `bond_to`). `null` clears. */
   | { op: 'set_bond_mark'; bond: string; mark: StereoMark | null }
   /** Neighbors are atom ids, `$N` for a created atom, `implicit_hydrogen` or `lone_pair`, in any order. `null` clears. */
@@ -335,7 +337,7 @@ export function clipboardPayloadIds(text: string): ClipboardPayloadIds {
   } catch {
     throw clipboardIncompatible()
   }
-  if (!isRecord(value) || value.format !== 'chemifree.clipboard' || value.version !== 1 ||
+  if (!isRecord(value) || value.format !== 'chemifree.clipboard' || (value.version !== 1 && value.version !== 2) ||
       !onlyKeys(value, ['format', 'version', 'settings', 'atoms', 'bonds', 'stereo']) || !isRecord(value.settings) ||
       !Array.isArray(value.atoms) || !Array.isArray(value.bonds) || !Array.isArray(value.stereo)) throw clipboardIncompatible()
   const atoms: string[] = []

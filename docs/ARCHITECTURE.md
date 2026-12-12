@@ -116,7 +116,7 @@ only, no new port).
   The single graph and single page are constants, not assumptions spread through the code.
 - **Decision:** multi-page documents (P40) and reaction roles (P49) each start with a
   model-widening PR that includes the file-format migration, before any feature work.
-- The native file format is version 37 (image crop, P36 S5a; orbital objects since v36, symbol objects since v35, graphic style since v34, arrow appearance since v33, page setup since v32, image orientation since v31). Older versions, including their undo history, are
+- The native file format is version 38 (stored 3D atom coordinates, P37 S1a; image crop since v37; orbital objects since v36, symbol objects since v35, graphic style since v34, arrow appearance since v33, page setup since v32, image orientation since v31). Older versions, including their undo history, are
   migrated in memory when read.
 - Page geometry has one home: `crates/application/src/svg/pages.rs` computes the S2 units, their laid-out ink and the
   cell membership that `render.scene`, the page operations and the PDF pages use, and `svg/region.rs` (P40 S5) reuses
