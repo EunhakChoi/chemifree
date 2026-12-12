@@ -697,3 +697,44 @@ fn undoing_a_delete_after_a_reorder_restores_the_image_at_its_index() -> TestRes
     );
     Ok(())
 }
+
+/// Save as copy: the copy is a new document that holds the image with the same bytes, crop, orientation,
+/// box and scene order, in its own session and again after it is reopened from the store.
+#[test]
+fn a_save_as_copy_holds_the_oriented_cropped_image_in_its_place() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    let application = app(directory.path());
+    let mut states = Vec::new();
+    let (id, instance, image, line) = drawing(&application, &mut states)?;
+    orient_and_crop(&application, &id, &image, &mut states)?;
+    reorder(&application, &id, &image, 0, &mut states)?;
+    let before = snapshot(&application, &id)?;
+    let core = image_core(&object_in(&before["document"], &image)?);
+    let revision = revision_of(&before)?;
+
+    let copied = application.save_as(&id, Some("image-lifecycle-copy"), revision, None)?;
+    let copy_id = copied.copy.document.id.clone();
+    assert_ne!(copy_id, id, "the copy is a new document");
+
+    let in_session = serde_json::to_value(&copied.copy.document)?;
+    drop(application);
+    let reopened = app(directory.path());
+    let stored = snapshot(&reopened, &copy_id)?["document"].clone();
+    for (label, document) in [("the copy", &in_session), ("the reopened copy", &stored)] {
+        assert_image(
+            &object_in(document, &image)?,
+            label,
+            json!({"quarter_turns": 1, "reflected": true}),
+            json!({"x": 1, "y": 0, "width": 2, "height": 2}),
+            (-20.0, -90.0),
+            (20.0, 20.0),
+        )?;
+        assert_image_unchanged(document, &image, &core, label)?;
+        assert_eq!(
+            roots_of(document)?,
+            [image.as_str(), instance.as_str(), line.as_str()],
+            "{label}: the image keeps its root index"
+        );
+    }
+    Ok(())
+}

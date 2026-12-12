@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P36 마감
+
+P36(그래픽·이미지·레이어)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-12). 납품은 앞선 P36a–k(#204, #206–#208, #210–#216; 후속 #209·#217·#219)와 T3 마감 슬라이스 #322(S1a 화살표 머리·variant), #323(S1b), #324(S2a 스타일), #325(S2b), #326(S3a 기호), #327(S3b), #328(S4a 오비탈), #329(S4b), #331(S5a 이미지 crop), #332(S5b), #333(S6 순서 이름·이미지 수명)이다. #330(CI timeout)은 P36 슬라이스가 아니다. 마지막 코드 납품은 #333(병합 `bf13de03`)이고 main CI run 48968436951이 성공했다. 근거와 한계는 `docs/verification/p36-completion.md`에 있다: 회전은 이미지 90° 단위 회전·뒤집기와 장면 변환, clip은 이미지 crop만, 그룹·레이어는 기존 그룹과 같은 부모 안 z-order이고, 이미지 수명(저장·다시 열기·draft 복구·Undo/Redo·내보내기·삭제 Undo)은 `crates/application/tests/image_lifecycle.rs`가 검사한다. 이 마감 기록이 "다른 이름으로 저장이 이미지를 보존한다는 시험이 없다"는 빈틈을 `a_save_as_copy_holds_the_oriented_cropped_image_in_its_place` 하나로 메웠다. 화살표는 반응 역할이 없고 위치로 추론하지 않는다. 하지 않은 것: 개체·그룹 clip, 이름 있는/잠금/숨김 레이어, 순서 단축키, 다중·부모 간 순서, 쌍극자·no-go 화살표, query 기호, 생체 도형, 호·다중 구간 도형·그라디언트, 이미지 클립보드, PNG 외 이미지(이미지 교체는 삭제 뒤 추가). 추적: MODEL-04.scene-graphics, RENDER-01.scene-graphics를 implemented로 더하고(MODEL-04는 partial이 됨) MODEL-01·MODEL-04·RENDER-01·STYLE-01의 rest에서 P36을 뺐다. 아래 "P36 현재 기준" 이하의 P36 `in_progress` 서술은 당시 기록이다. 다음: P37(T3 순서).
+
 ## P36 S6: 장면 순서 이름과 이미지 수명 검사
 
 사용자 결정(2026-12-10)으로 장면 순서 버튼 네 개를 ChemDraw 이름으로 바꿨다: Earlier→Send Backward, Later→Bring Forward, First→Send to Back, Last→Bring to Front. 동작·명령은 그대로이고 단축키는 넣지 않았다. 시험: `crates/application/tests/image_lifecycle.rs`(회전·crop·그룹·순서·그룹 해제 연쇄, 전체 Undo/Redo, 저장·다시 열기, SVG·PDF·PNG 내보내기, crash 뒤 draft 복구, 순서 변경 뒤 삭제 Undo), `web-image-check.mjs` 작업공간 단계(Crop 폼, Bring Forward/Send Backward, Undo/Redo, 저장 뒤 새로 고침). 버튼을 이름으로 찾던 `web-scene-order-check`·`web-ellipse-check`도 새 이름을 쓴다. 다음: S7(P36 마감 기록).
@@ -766,7 +770,7 @@ P38a1 renderer core (PR #225). `crates/application/src/svg.rs`는 `DocumentView`
 
 ## P36 현재 기준: P36a–k 병합 현황 (#204–#217 확인)
 
-P36(그래픽)은 `in_progress`이며 완료가 아니다. 사용자가 2026-11-07 세션에서 **P36k PNG 이미지 이후 P36을 중단시켰다. 다음 범위는 사용자의 다음 요청이 정한다(상시 제약이 아니다).** 아래는 `gh pr view`와 `gh run list --branch main`으로 확인한 병합·main CI 사실이다. 슬라이스와 PR의 대응은 PR 제목과 기존 기록을 대조한 것이다. 이 표가 아래 각 P36 항목의 "대기/pending" 문구보다 우선하며, 그 문구는 작성 당시 기록으로 남긴다.
+(당시 기록; 2026-12-12 P36은 `done`으로 닫혔다, 위 "P36 마감" 참조.) P36(그래픽)은 `in_progress`이며 완료가 아니다. 사용자가 2026-11-07 세션에서 **P36k PNG 이미지 이후 P36을 중단시켰다. 다음 범위는 사용자의 다음 요청이 정한다(상시 제약이 아니다).** 아래는 `gh pr view`와 `gh run list --branch main`으로 확인한 병합·main CI 사실이다. 슬라이스와 PR의 대응은 PR 제목과 기존 기록을 대조한 것이다. 이 표가 아래 각 P36 항목의 "대기/pending" 문구보다 우선하며, 그 문구는 작성 당시 기록으로 남긴다.
 
 | slice | PR | 병합 커밋 | main CI run | 결과 |
 | --- | --- | --- | --- | --- |
@@ -1402,9 +1406,9 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 22, not_implemented 11) · 부분 123개(implemented 78, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 23, not_implemented 10) · 부분 125개(implemented 80, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
-이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
+이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, MODEL-04, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 
 ## 다음 구현 단위 제안
 
@@ -1415,7 +1419,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 1. 저장·복구 후속(필요 시): 휴지통 영구 삭제·비우기, 초안 만료 정책(현재는 만료 없음), 읽기 전용 모드.
 2. 형식 입출력: 구현된 MOL/SDF V2000·V3000, CDXML, CDX와 SMILES 부분을 유지한다. SMILES 이중결합 방향 `/`·`\`는 읽기(#221)와 쓰기(#224)가 병합됐고 고리 닫기 숫자나 방향족 결합의 표시만 거절한다. query·반응 SMILES, InChI import 및 고급 필드는 별도 작업이다(이슈 #249). 외부 형식의 거절·수정·손실을 항목별로 정하고 보고한다. 조용한 수정은 하지 않는다.
 3. 화학 그래프 진단: 제한된 원자가·물성·방향족·그래프 동등성 검사와 부분구조 검색을 유지하고 더 넓은 모델을 검증한다. 고리·차수·수소 개수 같은 질의 조건은 먼저 기록 상태가 필요하다.
-4. 편집기 확장: 고리 템플릿과 추가 장면 객체는 후속 범위다. P36 그래픽은 PNG 이미지(#216)까지 병합된 `in_progress`이며, 사용자가 2026-11-07 세션에서 PNG 이미지 이후 P36을 중단시켰다. 다음 범위는 사용자의 다음 요청이 정한다. P31의 로컬 viewport와 bounded P32 선택·정렬·문서 변환은 완료했으며 뷰 상태와 저장되는 문서 geometry는 구분한다.
+4. 편집기 확장: 고리 템플릿과 추가 장면 객체는 후속 범위다. P36 그래픽은 PNG 이미지(#216)까지 병합된 `in_progress`였고(2026-12-12 `done`으로 닫음, 위 "P36 마감" 참조), 사용자가 2026-11-07 세션에서 PNG 이미지 이후 P36을 중단시켰다. 다음 범위는 사용자의 다음 요청이 정한다. P31의 로컬 viewport와 bounded P32 선택·정렬·문서 변환은 완료했으며 뷰 상태와 저장되는 문서 geometry는 구분한다.
 5. 사용자 인증·원격 배포는 별도 접근 제어 설계 후 진행.
 
 명명·NMR·물성·고급 형식·Windows bridge·팀 서비스를 한꺼번에 넣지 않는다. 기능을 실제로 연결하고 검증한 뒤 capability 상태를 변경한다.

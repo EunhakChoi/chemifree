@@ -455,6 +455,8 @@ full-graph export losses and clipboard/Cut/template restrictions remain binding.
 P35 remains `in_progress`; execution and both reviews are pending. Historical: the status, the unrun checks and the pending reviews described here are those at the time this slice was written; P35 has since reached `done` for its bounded scope (see the [roadmap](docs/roadmap/implementation-roadmap.json)). See
 [P35q record](docs/verification/p35q-fragment-display-runs.md).
 
+P36 is done within documented limits (2026-12-12; [completion record](docs/verification/p36-completion.md)): the P36a-k and T3 close slices below are historical records, and later `in_progress` wording in them describes the time each slice was written.
+
 P36a adds a bounded candidate for editing an existing line, arrow or rectangle's
 two stored points through `update_graphic_points` and the **Graphic endpoints**
 panel. Finite coordinates within inclusive±100000 pt may be reversed or coincident;
