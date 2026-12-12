@@ -56,6 +56,10 @@ pub enum PropertyKind {
     /// The expanded namespace of a CDXML document, absent for unnamespaced XML.
     XmlNamespace,
     Position,
+    /// A node's 3D position in points, `x y z` (CDXML `xyz`, CDX 0x0201), in the same space as
+    /// `Position`. The tag, attribute and axis orientation come from the REA analysis and are
+    /// unverified against a real node sample.
+    Position3d,
     BoundingBox,
     NodeType,
     AtomicNumber,
@@ -119,6 +123,11 @@ pub enum PropertyValue {
     Point {
         x: f64,
         y: f64,
+    },
+    Point3d {
+        x: f64,
+        y: f64,
+        z: f64,
     },
     Rectangle {
         left: f64,
@@ -601,6 +610,9 @@ fn inspect_object(
             PropertyValue::Point { x, y } if !x.is_finite() || !y.is_finite() => {
                 return Err(ValidationError::InvalidProperty);
             }
+            PropertyValue::Point3d { x, y, z } if ![x, y, z].iter().all(|v| v.is_finite()) => {
+                return Err(ValidationError::InvalidProperty);
+            }
             PropertyValue::Rectangle {
                 left,
                 top,
@@ -771,7 +783,9 @@ fn valid_property(property: &Property) -> bool {
     use PropertyKind as K;
     use PropertyValue as V;
     match (&property.kind, &property.value) {
-        (K::Position, V::Point { .. }) | (K::BoundingBox, V::Rectangle { .. }) => true,
+        (K::Position, V::Point { .. })
+        | (K::Position3d, V::Point3d { .. })
+        | (K::BoundingBox, V::Rectangle { .. }) => true,
         // The public CDX enumeration uses the same values for its XML names.
         (K::NodeType, V::Integer(value)) => (0..=13).contains(value),
         (K::GraphicType, V::Integer(value)) => (0..=7).contains(value),
@@ -810,6 +824,7 @@ fn property_allowed(object: &ObjectKind, property: &PropertyKind) -> bool {
             O::Document | O::Page | O::Group | O::Fragment | O::Text | O::Graphic
         ),
         P::Position => matches!(object, O::Node | O::Text),
+        P::Position3d => *object == O::Node,
         P::NodeType | P::AtomicNumber | P::Charge | P::Isotope | P::Radical => *object == O::Node,
         P::BondOrder | P::BondDisplay | P::BondBegin | P::BondEnd => *object == O::Bond,
         P::EnhancedStereoType | P::EnhancedStereoGroupNum | P::ShowAtomEnhancedStereo => {

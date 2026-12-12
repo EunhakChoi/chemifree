@@ -84,6 +84,7 @@ wire_kind!(
     [
         XmlNamespace,
         Position,
+        Position3d,
         BoundingBox,
         NodeType,
         AtomicNumber,
@@ -126,6 +127,11 @@ pub enum PropertyValueDto {
         x: f64,
         y: f64,
     },
+    Point3d {
+        x: f64,
+        y: f64,
+        z: f64,
+    },
     Rectangle {
         left: f64,
         top: f64,
@@ -167,6 +173,7 @@ impl From<core::PropertyValue> for PropertyValueDto {
             core::PropertyValue::Integer(value) => Self::Integer(value),
             core::PropertyValue::Float(value) => Self::Float(value),
             core::PropertyValue::Point { x, y } => Self::Point { x, y },
+            core::PropertyValue::Point3d { x, y, z } => Self::Point3d { x, y, z },
             core::PropertyValue::Rectangle {
                 left,
                 top,
@@ -190,6 +197,7 @@ impl From<PropertyValueDto> for core::PropertyValue {
             PropertyValueDto::Integer(value) => Self::Integer(value),
             PropertyValueDto::Float(value) => Self::Float(value),
             PropertyValueDto::Point { x, y } => Self::Point { x, y },
+            PropertyValueDto::Point3d { x, y, z } => Self::Point3d { x, y, z },
             PropertyValueDto::Rectangle {
                 left,
                 top,
