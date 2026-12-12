@@ -521,7 +521,7 @@ tests/reviews/CI remain pending while browser verification is in progress.
 Historical: that was the status when this slice was written; P36f has since merged as #211 (`d1920be`) with main CI run 42337029831 success (see the [P36 status table](docs/HANDOFF.ko.md)).
 See [P36f record](docs/verification/p36f-selection-rotation.md).
 
-P36g adds candidate Scene **First**/**Last** buttons for one selected scene
+P36g adds candidate Scene **First**/**Last** buttons (labelled **Send to Back**/**Bring to Front** since P36 S6, with Earlier/Later now **Send Backward**/**Bring Forward**) for one selected scene
 object, preserving accompanying atom/bond selections. A group moves with its
 subtree within the same parent; these are sibling-order controls, without new
 layers or reparenting. Captured document/object/parent remain fixed while the

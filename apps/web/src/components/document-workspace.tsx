@@ -1508,8 +1508,8 @@ function SceneControls({ document, editor, activePlacement }: { document: Docume
         <Button size="sm" variant="outline" disabled={one?.kind !== 'group'} onClick={() => {
           if (one?.kind === 'group') void editor.apply((latest) => stillApplicable([{ op: 'ungroup', group: one.id }], latest))
         }}>Ungroup</Button>
-        <Button size="sm" variant="outline" disabled={!one || index <= 0} onClick={() => one && reorder(one.id, -1)}>Earlier</Button>
-        <Button size="sm" variant="outline" disabled={!one || index < 0 || index === siblingsOfOne.length - 1} onClick={() => one && reorder(one.id, 1)}>Later</Button>
+        <Button size="sm" variant="outline" disabled={!one || index <= 0} onClick={() => one && reorder(one.id, -1)}>Send Backward</Button>
+        <Button size="sm" variant="outline" disabled={!one || index < 0 || index === siblingsOfOne.length - 1} onClick={() => one && reorder(one.id, 1)}>Bring Forward</Button>
         <SceneOrderBoundaryButtons document={document} editor={editor} />
       </div>
       <div className="flex flex-col gap-2" role="group" aria-labelledby="scene-geometry-heading" aria-describedby="scene-geometry-help">

@@ -8,7 +8,7 @@ export interface SceneOrderCapture {
 
 export type SceneOrderBoundary = 'first' | 'last'
 
-/** Like Earlier/Later, order the single selected scene object without targeting graph IDs. */
+/** Like Send Backward/Bring Forward, order the single selected scene object without targeting graph IDs. */
 export function captureSceneOrder(document: DocumentView, selected: ReadonlySet<string>): SceneOrderCapture | null {
   const objects = document.scene?.objects?.filter((object) => selected.has(object.id)) ?? []
   if (objects.length !== 1) return null

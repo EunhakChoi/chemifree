@@ -130,7 +130,7 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   function orderOnly(before,after,objectId,boundary){
     const expected=structuredClone(before);const object=expected.scene.objects.find((object)=>object.id===objectId)
     const siblings=object.parent===null?expected.scene.roots:expected.scene.objects.find((item)=>item.id===object.parent).children
-    siblings.splice(siblings.indexOf(objectId),1);siblings.splice(boundary==='First'?0:siblings.length,0,objectId)
+    siblings.splice(siblings.indexOf(objectId),1);siblings.splice(boundary==='Send to Back'?0:siblings.length,0,objectId)
     expected.scene.objects=preorder(expected.scene)
     assert.deepEqual(clean(after),clean(expected),'only this sibling list and its canonical traversal order change; metadata, geometry, graph, refs and subtrees stay exact')
     assert.equal(after.revision,before.revision+1)
@@ -143,34 +143,34 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   async function held(op){let release;let arrived;const gate=new Promise((resolve)=>{release=resolve});const started=new Promise((resolve)=>{arrived=resolve});const handler=async(route)=>{if(!route.request().postDataJSON().commands.some((command)=>command.op===op))return route.fallback();const response=await route.fetch();assert.equal(response.status(),200);arrived();await gate;await route.fulfill({response})};await page.route('**/transactions',handler);return{release,started,done:()=>page.unroute('**/transactions',handler)}}
   stage='selection and root boundaries with exact no-op/history behavior'
   await page.goto('http://127.0.0.1:5173/order-check');await page.waitForFunction(()=>!!window.orderHarness.current)
-  for(const [name,ids]of[['Select none',[]],['Select multiple',['s2','s3']],['Select graph only',['a1','b1']]]){await selected(name,ids);await noop('First');await noop('Last')}
+  for(const [name,ids]of[['Select none',[]],['Select multiple',['s2','s3']],['Select graph only',['a1','b1']]]){await selected(name,ids);await noop('Send to Back');await noop('Bring to Front')}
   await selected('Select mixed root arrow',['s3','a1','b1'])
-  const first=await move('First','s3',0);await noop('First');const last=await move('Last','s3',4);await noop('Last')
+  const first=await move('Send to Back','s3',0);await noop('Send to Back');const last=await move('Bring to Front','s3',4);await noop('Bring to Front')
   await undo();assert.deepEqual((await snapshot()).document.scene,first.after.document.scene)
   assert.deepEqual((await snapshot()).document.selection,{objects:['s3'],atoms:['a1'],bonds:['b1']},'history keeps the press-time graph selection without reordering it')
   await undo();assert.deepEqual((await snapshot()).document.scene,first.before.document.scene)
   await redo();await redo();assert.deepEqual((await snapshot()).document.scene,last.after.document.scene);await undo();await undo()
   stage='root group and nested group boundaries retain entire subtrees and paint order'
-  await selected('Select root group',['s11']);await noop('Last');await move('First','s11',0);await move('Last','s11',4)
-  await selected('Select child arrow',['s6']);const child=await move('First','s6',0);await noop('First');await move('Last','s6',2);await noop('Last');await undo();await undo();assert.deepEqual((await snapshot()).document.scene,child.before.document.scene)
-  await selected('Select nested group',['s8']);await noop('First');await move('Last','s8',2);await move('First','s8',0)
-  stage='queued Last uses the latest same-parent sibling count and keeps later live selection'
+  await selected('Select root group',['s11']);await noop('Bring to Front');await move('Send to Back','s11',0);await move('Bring to Front','s11',4)
+  await selected('Select child arrow',['s6']);const child=await move('Send to Back','s6',0);await noop('Send to Back');await move('Bring to Front','s6',2);await noop('Bring to Front');await undo();await undo();assert.deepEqual((await snapshot()).document.scene,child.before.document.scene)
+  await selected('Select nested group',['s8']);await noop('Send to Back');await move('Bring to Front','s8',2);await move('Send to Back','s8',0)
+  stage='queued Bring to Front uses the latest same-parent sibling count and keeps later live selection'
   await selected('Select root arrow',['s3']);const appendBefore=(await snapshot()).document;const append=await held('add_graphic')
-  await button('Append root').click();await append.started;await orderButton('Last').click();await page.evaluate(()=>window.orderHarness.setSelection(new Set(['s2'])));append.release();await revision(appendBefore.revision+2);await append.done()
+  await button('Append root').click();await append.started;await orderButton('Bring to Front').click();await page.evaluate(()=>window.orderHarness.setSelection(new Set(['s2'])));append.release();await revision(appendBefore.revision+2);await append.done()
   assert.deepEqual(writes.at(-1).commands,[{op:'reorder',object:'s3',index:5}]);assert.equal((await snapshot()).document.scene.roots.at(-1),'s3')
   assert.equal(await page.getByLabel('Order selection',{exact:true}).textContent(),'["s2"]')
   await paint((await snapshot()).document);await undo();await undo();assert.deepEqual((await snapshot()).document.scene,appendBefore.scene)
   stage='a preceding reorder reaching the boundary produces no second transaction'
   await selected('Select root arrow',['s3']);const boundaryBefore=(await snapshot()).document;const boundaryWrites=writes.length;const boundary=await held('reorder')
-  await button('Direct last').click();await boundary.started;await orderButton('Last').click();boundary.release();await revision(boundaryBefore.revision+1);await boundary.done();assert.equal(writes.length,boundaryWrites+1);await undo()
+  await button('Direct last').click();await boundary.started;await orderButton('Bring to Front').click();boundary.release();await revision(boundaryBefore.revision+1);await boundary.done();assert.equal(writes.length,boundaryWrites+1);await undo()
   stage='reparented roots and children lapse instead of following a new parent'
   await selected('Select root arrow',['s3']);const groupBefore=(await snapshot()).document;const groupWrites=writes.length;const group=await held('group')
-  await button('Group root pair').click();await group.started;await orderButton('Last').click();group.release();await revision(groupBefore.revision+1);await group.done();assert.equal(writes.length,groupWrites+1);assert.notEqual((await snapshot()).document.scene.objects.find((object)=>object.id==='s3').parent,null);await undo();assert.deepEqual((await snapshot()).document.scene,groupBefore.scene)
+  await button('Group root pair').click();await group.started;await orderButton('Bring to Front').click();group.release();await revision(groupBefore.revision+1);await group.done();assert.equal(writes.length,groupWrites+1);assert.notEqual((await snapshot()).document.scene.objects.find((object)=>object.id==='s3').parent,null);await undo();assert.deepEqual((await snapshot()).document.scene,groupBefore.scene)
   await selected('Select child arrow',['s6']);const parentBefore=(await snapshot()).document;const parentWrites=writes.length;const parent=await held('ungroup')
-  await button('Ungroup nested').click();await parent.started;await orderButton('Last').click();parent.release();await revision(parentBefore.revision+1);await parent.done();assert.equal(writes.length,parentWrites+1);assert.equal((await snapshot()).document.scene.objects.find((object)=>object.id==='s6').parent,'s11');await undo();assert.deepEqual((await snapshot()).document.scene,parentBefore.scene)
+  await button('Ungroup nested').click();await parent.started;await orderButton('Bring to Front').click();parent.release();await revision(parentBefore.revision+1);await parent.done();assert.equal(writes.length,parentWrites+1);assert.equal((await snapshot()).document.scene.objects.find((object)=>object.id==='s6').parent,'s11');await undo();assert.deepEqual((await snapshot()).document.scene,parentBefore.scene)
   stage='deleted targets lapse without an index or target substitution'
   await selected('Select root arrow',['s3']);const deleteBefore=(await snapshot()).document;const deleteWrites=writes.length;const deletion=await held('delete_objects')
-  await button('Delete root arrow').click();await deletion.started;await orderButton('Last').click();deletion.release();await revision(deleteBefore.revision+1);await deletion.done();assert.equal(writes.length,deleteWrites+1);assert.equal((await snapshot()).document.scene.objects.some((object)=>object.id==='s3'),false);await undo();assert.deepEqual((await snapshot()).document.scene,deleteBefore.scene)
+  await button('Delete root arrow').click();await deletion.started;await orderButton('Bring to Front').click();deletion.release();await revision(deleteBefore.revision+1);await deletion.done();assert.equal(writes.length,deleteWrites+1);assert.equal((await snapshot()).document.scene.objects.some((object)=>object.id==='s3'),false);await undo();assert.deepEqual((await snapshot()).document.scene,deleteBefore.scene)
   stage='document changes lapse even when the other document reuses object and parent IDs'
   await selected('Select root arrow',['s3']);const docBefore=(await snapshot()).document;const docWrites=writes.length;const rename=await held('rename')
   await button('Rename order').click();await rename.started
@@ -178,19 +178,19 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   rename.release();await page.waitForFunction((id)=>window.orderHarness.current?.document.id===id,otherId);await idle();await rename.done();assert.equal(writes.length,docWrites+1);assert.deepEqual(await read(otherId),otherBefore)
   await button('Open order').click();await page.waitForFunction((id)=>window.orderHarness.current?.document.id===id,id);await idle();await undo();assert.deepEqual((await snapshot()).document.scene,docBefore.scene)
   stage='nontrivial root and group order survives native save/restart and paints in that order'
-  await selected('Select root group',['s11']);await move('First','s11',0);await selected('Select child arrow',['s6']);await move('First','s6',0)
+  await selected('Select root group',['s11']);await move('Send to Back','s11',0);await selected('Select child arrow',['s6']);await move('Send to Back','s6',0)
   await button('Save order').click();await page.waitForFunction(()=>JSON.parse(document.querySelector('[aria-label="Order snapshot"]').textContent).session.unsaved_changes===false)
   const saved=(await snapshot()).document;assert.equal(JSON.parse(readFileSync(join(work,'documents',id+'.json'),'utf8')).format_version, 37)
   const exited=once(api,'exit');api.kill('SIGTERM');await exited
   api=spawn(resolve(metadata.target_directory,'debug',process.platform==='win32'?'chemifree-api.exe':'chemifree-api'),['--port',new URL(base).port],{env,stdio:['ignore','ignore','pipe']})
   await new Promise((ready,reject)=>{const timer=setTimeout(()=>reject(new Error('Replacement API did not start')),15000);api.once('error',(error)=>{clearTimeout(timer);reject(error)});api.stderr.on('data',(data)=>{const line=data.toString();log+=line;if(line.includes('listening on ')){clearTimeout(timer);ready()}})})
   await page.reload();await page.waitForFunction(()=>!!window.orderHarness.current);assert.deepEqual((await snapshot()).document.scene,saved.scene);await paint(saved)
-  stage='actual Scene panel includes First/Last alongside Earlier/Later'
+  stage='actual Scene panel includes Send to Back/Bring to Front alongside Send Backward/Bring Forward'
   await page.goto('http://127.0.0.1:5173/');await page.locator('li[data-document-id="'+id+'"]').getByRole('button',{name:'Open',exact:true}).click()
-  assert.equal(await button('Select scene object s6').getAttribute('aria-pressed'),'true');assert.equal(await button('Earlier').isDisabled(),true);assert.equal(await button('Later').isEnabled(),true);assert.equal(await orderButton('First').isDisabled(),true)
-  const actual=page.waitForResponse((response)=>response.url().endsWith('/transactions'));await orderButton('Last').click();const actualResponse=await actual;assert.equal(actualResponse.status(),200);assert.deepEqual(actualResponse.request().postDataJSON().commands,[{op:'reorder',object:'s6',index:2}]);const after=(await actualResponse.json()).document;orderOnly(saved,after,'s6','Last');await paint(after)
+  assert.equal(await button('Select scene object s6').getAttribute('aria-pressed'),'true');assert.equal(await button('Send Backward').isDisabled(),true);assert.equal(await button('Bring Forward').isEnabled(),true);assert.equal(await orderButton('Send to Back').isDisabled(),true)
+  const actual=page.waitForResponse((response)=>response.url().endsWith('/transactions'));await orderButton('Bring to Front').click();const actualResponse=await actual;assert.equal(actualResponse.status(),200);assert.deepEqual(actualResponse.request().postDataJSON().commands,[{op:'reorder',object:'s6',index:2}]);const after=(await actualResponse.json()).document;orderOnly(saved,after,'s6','Bring to Front');await paint(after)
   assert.deepEqual(errors,[]);passed=true
-  console.log('Scene First/Last root/group/subtree order, paint sequence, queued siblings/selection, parent/doc/deletion stale, no-op/history and native preservation passed.')
+  console.log('Scene Send to Back/Bring to Front root/group/subtree order, paint sequence, queued siblings/selection, parent/doc/deletion stale, no-op/history and native preservation passed.')
 } finally {
   await browser?.close();await server?.close()
   if(api?.pid&&api.exitCode===null&&api.signalCode===null){const exited=once(api,'exit');api.kill('SIGTERM');const force=setTimeout(()=>api.kill('SIGKILL'),5000);await exited;clearTimeout(force)}
