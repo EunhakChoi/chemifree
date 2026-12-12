@@ -665,6 +665,13 @@ fn parse_property(
                 value: V::Point { x, y },
             }
         }
+        (O::Node, "xyz") => {
+            let [x, y, z] = numbers(value, node, name)?;
+            Property {
+                kind: K::Position3d,
+                value: V::Point3d { x, y, z },
+            }
+        }
         (O::Node, "NodeType") => match NODE_TYPES.iter().position(|name| *name == value) {
             Some(index) => Property {
                 kind: K::NodeType,
@@ -856,6 +863,7 @@ fn property_name(object: &ObjectKind, kind: &PropertyKind) -> Option<&'static st
     Some(match kind {
         PropertyKind::XmlNamespace => return None,
         PropertyKind::Position => "p",
+        PropertyKind::Position3d => "xyz",
         PropertyKind::BoundingBox => "BoundingBox",
         PropertyKind::NodeType => "NodeType",
         PropertyKind::AtomicNumber => "Element",
@@ -987,6 +995,7 @@ fn property_text(property: &Property) -> Result<String, CdxmlError> {
         (_, V::Integer(value)) => value.to_string(),
         (_, V::Float(value)) => value.to_string(),
         (_, V::Point { x, y }) => format!("{x} {y}"),
+        (_, V::Point3d { x, y, z }) => format!("{x} {y} {z}"),
         (
             _,
             V::Rectangle {

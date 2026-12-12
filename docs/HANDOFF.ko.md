@@ -1,8 +1,12 @@
 # Chemifree 새 세션 인계
 
+## P37 S1b: CDXML·CDX 3D 좌표
+
+조언자 둘이 단위(20 pt = 1 Å)와 규칙에 일치했고, 축 방향은 사용자 규칙대로 REA 분석(ChemDraw가 모델 XYZ를 내보낼 때 Y·Z 부호를 바꿈)을 따랐다. 실제 노드 3D 샘플은 없어서 방향은 미확인으로 CONTRACT에 적었다. 노드의 `Position3D`(CDXML `xyz`, CDX 0x0201 z·y·x)를 형식화했고, 다른 객체의 `xyz`는 그대로 opaque다. 가져오기는 있는 원자만 저장하고 일부만이면 정보성 `coordinates_3d_partial`, 범위 밖은 `coordinates_3d_invalid`. 내보내기는 2D와 3D를 함께 써서 CDXML·CDX의 `coordinates_3d_not_written`이 없어졌다. CDX는 ±1638.4 Å 밖을 거절하고 반올림은 기존 precision 손실. 시험: `crates/application/tests/coordinates_3d_cdxml_cdx.rs`(돌연변이 9개 확인)와 provider 시험. 다음: S1c(웹: 3D 상태 줄과 원자 하나의 x·y·z 편집).
+
 ## P37 S1a: 저장된 3D 원자 좌표
 
-P37 계획(2026-12-12): 조언자 둘이 일치한 부분은 그대로, 다른 부분은 사용자 결정으로 정했다(3D 좌표 먼저, 2D 변환은 xyz를 바꾸지 않음, 2D만 있는 원자의 평면·법선 거절, 오비탈은 한 번 배치). S1a는 웹 없이 Rust만: 배치된 원자마다 선택적 `xyz`(Å, 유한, ±10000), 명령 `set_atom_coordinates_3d`(null은 지움, 잘못된 값·중복은 `invalid_command`/`coordinates_3d_invalid`), 네이티브 v38(위치의 `xyz`, history의 `coordinates_3d`), 그래프 클립보드 v2(xyz가 있을 때만), 문서 보기의 `xyz`(있을 때만). MOL/SDF V2000·V3000은 `3D` 코드나 0이 아닌 z면 xyz를 보존하고, 모든 원자에 xyz가 있으면 3D 기록과 `coordinates_2d_not_written`, 일부만이면 2D와 `coordinates_3d_partial`을 낸다. SMILES·CDXML·CDX는 `coordinates_3d_not_written`. 자기 3D 내보내기를 다시 읽을 때 `source_header` 손실이 나지 않게 했다. 시험: `crates/application/tests/coordinates_3d*.rs`와 provider 형식 시험. 다음: S1b(CDXML 3D 읽기·쓰기, 웹 표시·입력).
+P37 계획(2026-12-12): 조언자 둘이 일치한 부분은 그대로, 다른 부분은 사용자 결정으로 정했다(3D 좌표 먼저, 2D 변환은 xyz를 바꾸지 않음, 2D만 있는 원자의 평면·법선 거절, 오비탈은 한 번 배치). S1a는 웹 없이 Rust만: 배치된 원자마다 선택적 `xyz`(Å, 유한, ±10000), 명령 `set_atom_coordinates_3d`(null은 지움, 잘못된 값·중복은 `invalid_command`/`coordinates_3d_invalid`), 네이티브 v38(위치의 `xyz`, history의 `coordinates_3d`), 그래프 클립보드 v2(xyz가 있을 때만), 문서 보기의 `xyz`(있을 때만). MOL/SDF V2000·V3000은 `3D` 코드나 0이 아닌 z면 xyz를 보존하고, 모든 원자에 xyz가 있으면 3D 기록과 `coordinates_2d_not_written`, 일부만이면 2D와 `coordinates_3d_partial`을 낸다. SMILES·CDXML·CDX는 `coordinates_3d_not_written`. 자기 3D 내보내기를 다시 읽을 때 `source_header` 손실이 나지 않게 했다. 시험: `crates/application/tests/coordinates_3d*.rs`와 provider 형식 시험. 다음: S1b(CDXML·CDX 3D), S1c(웹).
 
 ## P36 마감
 

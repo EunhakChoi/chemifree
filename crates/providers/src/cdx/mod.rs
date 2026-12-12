@@ -32,6 +32,9 @@ pub(crate) mod tag {
     pub const REPRESENTS: u16 = 0x000e;
     pub const FONT_TABLE: u16 = 0x0100;
     pub const POSITION: u16 = 0x0200;
+    /// A node's 3D position: three INT32 in 1/65536 point, in file order z, y, x (from the REA
+    /// analysis; unverified against a real node sample).
+    pub const POSITION_3D: u16 = 0x0201;
     pub const BOUNDING_BOX: u16 = 0x0204;
     pub const COLOR_TABLE: u16 = 0x0300;
     pub const NODE_TYPE: u16 = 0x0400;

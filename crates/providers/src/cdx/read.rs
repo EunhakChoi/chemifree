@@ -409,6 +409,13 @@ impl<'a> Builder<'a> {
                     PropertyValue::Point { x, y },
                 ))
             }
+            (O::Node, tag::POSITION_3D) => {
+                let [z, y, x] = coordinates::<3>(data, raw)?;
+                Some(property(
+                    PropertyKind::Position3d,
+                    PropertyValue::Point3d { x, y, z },
+                ))
+            }
             (O::Node, tag::NODE_TYPE) => Some(enumerated(
                 PropertyKind::NodeType,
                 integer(data, raw, true)?,

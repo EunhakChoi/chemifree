@@ -11,8 +11,8 @@ pub(crate) use stereo::reason_family;
 use std::collections::{BTreeMap, HashMap};
 
 use chemifree_domain::document::{
-    Atom, AtomRef, BondOrder, BondRef, Command, Document as Drawing, DocumentId, NewAtomPositions,
-    Point,
+    Atom, AtomRef, BondOrder, BondRef, Command, Coordinate3d, Document as Drawing, DocumentId,
+    MAX_COORDINATE_3D, NewAtomPositions, ObjectId, Point,
 };
 use chemifree_domain::element::Element;
 use chemifree_domain::interchange::{
@@ -24,6 +24,7 @@ use chemifree_domain::stereo_group::GroupKind;
 use serde::Serialize;
 
 use crate::contract::{DocumentResponse, DocumentView};
+use crate::ct_projection::POINTS_PER_ANGSTROM;
 use crate::interchange_codec::InterchangeError;
 use crate::stereo_projection::{self, GroupFault, GroupInput};
 use crate::{Loss, LossConsent, LossDisposition, SemanticImpact};
@@ -42,6 +43,10 @@ pub(crate) struct ProjectedAtom {
     pub charge: i8,
     pub isotope: Option<u16>,
     pub radical: u8,
+    /// The node's 3D position in angstrom (CDXML `xyz`, CDX 0x0201); absent when the file has none,
+    /// and then omitted from the serialized projection.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xyz: Option<[f64; 3]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -249,6 +254,26 @@ fn at<'a>(root: &'a Object, indices: &[usize]) -> &'a Object {
     })
 }
 
+/// CDXML `xyz` and CDX 0x0201 state a node's 3D position in points, 20 per angstrom, with y and z
+/// negated relative to the stored angstrom coordinates. The orientation is from the REA analysis
+/// and unverified against a real node sample. A zero is stored and written as +0.0.
+fn angstrom_from_points(point: [f64; 3]) -> [f64; 3] {
+    scale_flipped(point, |value| value / POINTS_PER_ANGSTROM)
+}
+
+/// The inverse of [`angstrom_from_points`]: a stored angstrom coordinate in points.
+pub(crate) fn points_from_angstrom(point: [f64; 3]) -> [f64; 3] {
+    scale_flipped(point, |value| value * POINTS_PER_ANGSTROM)
+}
+
+fn scale_flipped([x, y, z]: [f64; 3], scale: impl Fn(f64) -> f64) -> [f64; 3] {
+    [scale(x), -scale(y), -scale(z)].map(positive_zero)
+}
+
+fn positive_zero(value: f64) -> f64 {
+    if value == 0.0 { 0.0 } else { value }
+}
+
 fn atom(object: &Object, indices: &[usize]) -> Result<ProjectedAtom, InterchangeError> {
     if stereo::has_unread_property(object) {
         return Err(fail(
@@ -334,6 +359,11 @@ fn atom(object: &Object, indices: &[usize]) -> Result<ProjectedAtom, Interchange
             format!("{} cannot be placed in the editor.", path(indices)),
         )
     })?;
+    let xyz = match property(object, &PropertyKind::Position3d) {
+        None => None,
+        Some(PropertyValue::Point3d { x, y, z }) => Some(angstrom_from_points([*x, *y, *z])),
+        Some(_) => return Err(fail("invalid_document", "Node 3D position is not a point.")),
+    };
     Ok(ProjectedAtom {
         source: source(object, indices),
         atomic_number,
@@ -341,6 +371,7 @@ fn atom(object: &Object, indices: &[usize]) -> Result<ProjectedAtom, Interchange
         charge,
         isotope,
         radical,
+        xyz,
     })
 }
 
@@ -542,6 +573,7 @@ fn losses_for_tree(
                 ObjectKind::Node if selected_graph_item => matches!(
                     item.kind,
                     PropertyKind::Position
+                        | PropertyKind::Position3d
                         | PropertyKind::NodeType
                         | PropertyKind::AtomicNumber
                         | PropertyKind::Charge
@@ -679,6 +711,20 @@ pub(crate) fn project(
             semantic_impact: SemanticImpact::Chemistry,
         });
     }
+    let with_xyz = atoms.iter().filter(|atom| atom.xyz.is_some()).count();
+    if with_xyz > 0 && with_xyz < atoms.len() {
+        losses.push(Loss {
+            consent: LossConsent::NotRequired,
+            feature: "coordinates_3d_partial".into(),
+            source_path: path(&fragment_path),
+            disposition: LossDisposition::Retained,
+            reason: format!(
+                "{with_xyz} of {} atoms have a stored 3D position in the file; the other atoms are imported without 3D coordinates.",
+                atoms.len()
+            ),
+            semantic_impact: SemanticImpact::Geometry,
+        });
+    }
     let commands = import_commands(
         &atoms,
         &bonds,
@@ -699,10 +745,10 @@ pub(crate) fn project(
 }
 
 /// The transaction that creates the drawing: the atoms and bonds, the marks the file states,
-/// the configurations those marks and positions derive (the same derivation as a MOL import)
-/// and the file's enhanced stereo groups. A group member that is not a derived tetrahedral
-/// center refuses the whole fragment, because dropping it would change which centers the file
-/// says belong together.
+/// the configurations those marks and positions derive (the same derivation as a MOL import),
+/// the file's enhanced stereo groups and the stored 3D coordinates of the atoms that have them.
+/// A group member that is not a derived tetrahedral center refuses the whole fragment, because
+/// dropping it would change which centers the file says belong together.
 fn import_commands(
     atoms: &[ProjectedAtom],
     bonds: &[ProjectedBond],
@@ -749,9 +795,10 @@ fn import_commands(
             atoms,
         })
         .collect();
+    let view = empty_view()?;
     let group_commands = stereo_projection::group_commands(
         &groups,
-        &empty_view()?,
+        &view,
         tetrahedral.as_ref(),
         |k| atoms[groups[k].atoms[0]].source.path.clone(),
         losses,
@@ -778,6 +825,43 @@ fn import_commands(
         GroupFault::NoFreeNumber => fail("resource_limit", "No free group number is left."),
     })?;
     commands.extend(group_commands);
+    // Atom commands come first, so `AtomRef::Created(i)` names atom `i`; this command is appended
+    // last and leaves every other index unchanged.
+    let stored = atoms
+        .iter()
+        .enumerate()
+        .filter_map(|(i, atom)| atom.xyz.map(|xyz| (i, xyz)))
+        .map(|(i, [x, y, z])| {
+            Coordinate3d::new(x, y, z)
+                .map(|xyz| (AtomRef::Created(i), Some(xyz)))
+                .map_err(|_| {
+                    fail(
+                        "coordinates_3d_invalid",
+                        format!(
+                            "{} has a 3D coordinate beyond ±{MAX_COORDINATE_3D} Å.",
+                            atoms[i].source.path
+                        ),
+                    )
+                })
+        })
+        .collect::<Result<Vec<_>, InterchangeError>>()?;
+    if !stored.is_empty() {
+        let instance = view
+            .scene
+            .instances
+            .first()
+            .and_then(|instance| ObjectId::parse(&instance.id))
+            .ok_or_else(|| {
+                fail(
+                    "invalid_document",
+                    "The new drawing has no molecule placement.",
+                )
+            })?;
+        commands.push(Command::SetAtomCoordinates3d {
+            instance,
+            atoms: stored,
+        });
+    }
     Ok(commands)
 }
 

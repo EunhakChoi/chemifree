@@ -344,18 +344,17 @@ impl Writer<'_> {
                     bottom,
                 },
             ) => {
-                let mut data = Vec::with_capacity(16);
-                for value in [top, left, bottom, right] {
-                    data.extend_from_slice(&self.coordinate(*value)?.to_le_bytes());
-                }
-                self.property_bytes(tag::BOUNDING_BOX, &data)?;
+                self.point_bytes(
+                    tag::BOUNDING_BOX,
+                    [*top, *left, *bottom, *right],
+                    "coordinate",
+                )?;
             }
             (K::Position, V::Point { x, y }) => {
-                let mut data = Vec::with_capacity(8);
-                for value in [y, x] {
-                    data.extend_from_slice(&self.coordinate(*value)?.to_le_bytes());
-                }
-                self.property_bytes(tag::POSITION, &data)?;
+                self.point_bytes(tag::POSITION, [*y, *x], "coordinate")?;
+            }
+            (K::Position3d, V::Point3d { x, y, z }) => {
+                self.point_bytes(tag::POSITION_3D, [*z, *y, *x], "3D coordinate")?;
             }
             (K::NodeType, V::Integer(value)) => {
                 self.int16(tag::NODE_TYPE, *value, 0..=13, "node type")?;
@@ -500,16 +499,33 @@ impl Writer<'_> {
         Ok(steps)
     }
 
-    fn coordinate(&mut self, value: f64) -> Result<i32, CdxError> {
+    /// A property of coordinates in the given order, each in 1/65536 point; `what` names them in a
+    /// range refusal.
+    fn point_bytes<const N: usize>(
+        &mut self,
+        property_tag: u16,
+        values: [f64; N],
+        what: &str,
+    ) -> Result<(), CdxError> {
+        let mut data = Vec::with_capacity(4 * N);
+        for value in values {
+            data.extend_from_slice(&self.coordinate(value, what)?.to_le_bytes());
+        }
+        self.property_bytes(property_tag, &data)
+    }
+
+    /// A coordinate in 1/65536 point; `what` names it in a range refusal. Rounding joins the one
+    /// coordinate precision slot.
+    fn coordinate(&mut self, value: f64, what: &str) -> Result<i32, CdxError> {
         let steps = self.quantize(
             value,
             65536.0,
             (f64::from(i32::MIN), f64::from(i32::MAX)),
             Quantity::Coordinate,
-            "coordinate",
+            what,
         )?;
         i32::try_from(steps)
-            .map_err(|_| self.refuse("out_of_range", "A coordinate does not fit 32 bits"))
+            .map_err(|_| self.refuse("out_of_range", format!("A {what} does not fit 32 bits")))
     }
 
     fn color_component(&mut self, value: f64) -> Result<u16, CdxError> {

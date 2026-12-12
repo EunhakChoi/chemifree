@@ -25,7 +25,7 @@ use crate::stereo_projection::{self, GroupFault, GroupInput};
 use crate::{Loss, LossConsent, LossDisposition, SemanticImpact};
 
 /// V2000 coordinates are in angstroms; the editor's positions are points with y increasing down.
-const POINTS_PER_ANGSTROM: f64 = 20.0;
+pub(crate) const POINTS_PER_ANGSTROM: f64 = 20.0;
 
 fn projection_error(record: usize, code: &'static str, message: impl Into<String>) -> CtError {
     CtError {
