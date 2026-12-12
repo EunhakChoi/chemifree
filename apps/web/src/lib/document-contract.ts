@@ -5,20 +5,20 @@
  */
 
 export {
-  MAX_STATED_HYDROGENS, ATTACHMENT_POINTS, isGraphicShape, isSceneGraphicShape,
+  MAX_STATED_HYDROGENS, ATTACHMENT_POINTS, COORDINATES_3D_LIMIT, isGraphicShape, isSceneGraphicShape,
   MIN_POLYGON_VERTICES, MAX_POLYGON_VERTICES, graphicPointCountValid, DEFAULT_SETTINGS,
   SETTING_RANGES, LABEL_STYLES, LABEL_WEIGHTS, LABEL_FONTS, CARBON_LABELS, DISPLAY_UNITS,
   fragmentDisplayRuns,
 } from '@/lib/document-contract/model'
 export type {
-  BondOrder, QueryBondOrder, Position, QueryAtom, BondQuery, Hydrogens, Radical, AtomView,
+  BondOrder, QueryBondOrder, Position, Coordinates3d, QueryAtom, BondQuery, Hydrogens, Radical, AtomView,
   InstancePosition, InstanceView, CaptionAlignment, CaptionRun, GraphicShape, SceneGraphicShape,
   SceneObject, ReferenceTarget, SceneReference, SelectionView, SelectionSnapshots, SceneView,
   BondView, LabelFont, LabelWeight, LabelStyle, CarbonLabels, DisplayUnit, DocumentSettings,
   SettingsEdit, NumericSetting, FragmentDisplayRun, FragmentDisplayView, AbbreviationView,
   DocumentView, PageSetupView,
 } from '@/lib/document-contract/model'
-export { onlyKeys } from '@/lib/document-contract/guards'
+export { onlyKeys, isCoordinates3d, coordinates3dEqual } from '@/lib/document-contract/guards'
 export { ApiError, ComputeStopped } from '@/lib/document-contract/responses'
 export type {
   SessionView, DraftFailureView, RecoveryState, RecoveryView, DocumentResponse, CopyResponse,

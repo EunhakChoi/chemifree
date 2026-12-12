@@ -1,4 +1,4 @@
-import { MAX_STATED_HYDROGENS, type AtomView, type BondQuery, type BondView, type Hydrogens, type Position, type QueryAtom } from '@/lib/document-contract/model'
+import { COORDINATES_3D_LIMIT, MAX_STATED_HYDROGENS, type AtomView, type BondQuery, type BondView, type Coordinates3d, type Hydrogens, type Position, type QueryAtom } from '@/lib/document-contract/model'
 import { isStereoMark } from '@/lib/stereo-contract'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,6 +69,20 @@ function atomStates(value: object): 'all' | 'none' | 'some' {
   return present === ATOM_STATE_FIELDS.length ? 'all' : present === 0 ? 'none' : 'some'
 }
 
+/**
+ * Stored 3D coordinates (CONTRACT.md "Stored 3D coordinates (P37 S1a)"): finite x, y and z, each with
+ * |value| <= 10000 angstrom. Extra keys are ignored like the 2D position's; null, arrays and missing axes refuse.
+ */
+export function isCoordinates3d(value: unknown): value is Coordinates3d {
+  return isRecord(value) && [value.x, value.y, value.z].every((axis) => isFiniteNumber(axis) && Math.abs(axis) <= COORDINATES_3D_LIMIT)
+}
+
+/** Both absent (undefined and null alike), or both present with equal x, y and z (compared as numbers, so -0 equals 0). */
+export function coordinates3dEqual(a: Coordinates3d | null | undefined, b: Coordinates3d | null | undefined): boolean {
+  if (a == null || b == null) return a == null && b == null
+  return a.x === b.x && a.y === b.y && a.z === b.z
+}
+
 export function isAtom(value: unknown): value is AtomView {
   if (
     !isRecord(value) ||
@@ -78,7 +92,8 @@ export function isAtom(value: unknown): value is AtomView {
     !(value.isotope === null || isCount(value.isotope)) ||
     !isRecord(value.position) ||
     !isFiniteNumber(value.position.x) ||
-    !isFiniteNumber(value.position.y)
+    !isFiniteNumber(value.position.y) ||
+    !(value.xyz === undefined || isCoordinates3d(value.xyz))
   ) {
     return false
   }
