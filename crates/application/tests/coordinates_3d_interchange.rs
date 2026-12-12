@@ -1028,10 +1028,11 @@ fn smiles_reports_not_written() -> TestResult {
     Ok(())
 }
 
-/// CDXML and CDX have no 3D block in this profile, so a drawing with stored 3D coordinates reports them
-/// as not written, and a drawing without them reports nothing of the kind.
+/// CDXML and CDX write the stored 3D coordinates of every atom that has them (P37 S1b supersedes the
+/// S1a expectation of a `coordinates_3d_not_written` loss for these two formats): neither export
+/// reports that loss, and the CDXML nodes carry `xyz` in points, 20 per angstrom, with y and z negated.
 #[test]
-fn cdxml_and_cdx_report_not_written() -> TestResult {
+fn cdxml_and_cdx_write_xyz_without_loss() -> TestResult {
     for name in ["cdxml", "cdx"] {
         let (app, _directory, id) = setup()?;
         drawn(&app, &id, &POSITIONS)?;
@@ -1042,11 +1043,24 @@ fn cdxml_and_cdx_report_not_written() -> TestResult {
         );
         store_xyz(&app, &id, &COORDINATES.map(Some))?;
         let spatial = export(&app, json!({"format": name, "document_id": id}))?;
-        assert_eq!(
-            losses_named(&spatial, "coordinates_3d_not_written")?.len(),
-            1,
+        assert!(
+            losses_named(&spatial, "coordinates_3d_not_written")?.is_empty(),
             "{name}: {spatial}"
         );
+        assert_ne!(
+            content(&spatial)?,
+            content(&flat)?,
+            "{name}: the 3D coordinates are written"
+        );
+        if name == "cdxml" {
+            for xyz in [
+                r#"xyz="10 25 -41.25""#,
+                r#"xyz="20 0 10""#,
+                r#"xyz="-75 -80 0""#,
+            ] {
+                assert!(content(&spatial)?.contains(xyz), "{xyz}: {spatial}");
+            }
+        }
     }
     Ok(())
 }

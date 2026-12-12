@@ -16,6 +16,7 @@ use chemifree_domain::stereo_group::GroupKind;
 
 use crate::contract::{DocumentResponse, DocumentView, HydrogensDto, RadicalDto, SceneObjectView};
 use crate::interchange_codec::{InterchangeError, InterchangeFormat};
+use crate::interchange_projection::points_from_angstrom;
 use crate::stereo_projection;
 use crate::{Loss, LossConsent, LossDisposition, SemanticImpact};
 
@@ -223,20 +224,6 @@ fn drawing_losses(view: &DocumentView) -> Vec<Loss> {
             "The editor selection is not written.",
         );
     }
-    if view
-        .scene
-        .instances
-        .iter()
-        .flat_map(|instance| &instance.positions)
-        .any(|position| position.xyz.is_some())
-    {
-        push(
-            "document.scene.instances".into(),
-            "coordinates_3d_not_written",
-            SemanticImpact::Geometry,
-            "Stored 3D atom coordinates are not written by this bounded export profile.",
-        );
-    }
     push(
         "document.settings".into(),
         "drawing_settings",
@@ -284,14 +271,21 @@ pub(crate) fn project(
         positions.push((native, written));
         ids.insert(atom.id.as_str(), (id, index));
         let mut node = object(ObjectKind::Node, id);
-        node.properties = vec![
-            Property {
-                kind: PropertyKind::Position,
-                value: PropertyValue::Point {
-                    x: point.x(),
-                    y: point.y(),
-                },
+        node.properties = vec![Property {
+            kind: PropertyKind::Position,
+            value: PropertyValue::Point {
+                x: point.x(),
+                y: point.y(),
             },
+        }];
+        if let Some(xyz) = atom.xyz.map(|xyz| [xyz.x, xyz.y, xyz.z]) {
+            let [x, y, z] = points_from_angstrom(xyz);
+            node.properties.push(Property {
+                kind: PropertyKind::Position3d,
+                value: PropertyValue::Point3d { x, y, z },
+            });
+        }
+        node.properties.extend([
             integer(
                 PropertyKind::AtomicNumber,
                 i64::from(element.atomic_number()),
@@ -312,7 +306,7 @@ pub(crate) fn project(
                     }
                 },
             ),
-        ];
+        ]);
         if let Some(isotope) = atom.isotope {
             node.properties
                 .push(integer(PropertyKind::Isotope, i64::from(isotope)));
