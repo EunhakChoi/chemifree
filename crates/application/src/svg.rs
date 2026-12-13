@@ -390,6 +390,8 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                 });
             }
             SceneObjectView::Group { .. } => {}
+            // Geometry objects are not drawn until S2a2 (P37 S2a1).
+            SceneObjectView::Geometry { .. } => {}
         }
     }
     objects

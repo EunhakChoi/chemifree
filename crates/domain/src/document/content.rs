@@ -31,9 +31,13 @@ impl Content {
         })
     }
 
-    /// Called after a deletion has removed the references owned by deleted objects.
+    /// Called after a deletion has removed the references owned by deleted objects. A geometry
+    /// basis that names a deleted atom, instance or geometry object is refused the same way.
     pub(super) fn refuse_dangling_references(&self) -> Result<(), EditError> {
-        match self.invalid_reference() {
+        let dangling = self
+            .invalid_reference()
+            .or_else(|| self.invalid_geometry_basis());
+        match dangling {
             Some(reference) => Err(EditError::ReferenceInUse(reference)),
             None => Ok(()),
         }
@@ -159,6 +163,7 @@ impl Content {
                 | SceneObject::Image(_)
                 | SceneObject::Symbol(_)
                 | SceneObject::Orbital(_)
+                | SceneObject::Geometry(_)
                 | SceneObject::Group { .. } => {}
             }
         }
@@ -184,6 +189,10 @@ impl Content {
         let roots = self.scene.outermost(objects)?;
         let mut units = Vec::with_capacity(roots.len());
         for object in roots {
+            // A geometry object owns no points, so alignment and distribution skip it.
+            if matches!(self.scene.get(object)?, SceneObject::Geometry(_)) {
+                continue;
+            }
             let scope = self.selection_scope(
                 &Selection {
                     objects: BTreeSet::from([object]),
@@ -482,6 +491,10 @@ impl Content {
         if let Some(reference) = self.invalid_reference() {
             return Err(EditError::ReferenceUnknown(reference));
         }
+        if let Some(reference) = self.invalid_geometry_basis() {
+            return Err(EditError::ReferenceUnknown(reference));
+        }
+        self.validate_geometry()?;
         let instances = self.instance_count();
         if instances == 0 {
             return Err(EditError::LastInstance);

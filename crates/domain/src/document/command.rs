@@ -7,8 +7,8 @@ use super::{
 use crate::image::{Image, ImageCrop, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
-    ArrowStyle, Caption, DeleteMode, Graphic, GraphicStyle, ObjectArrangement, Orbital,
-    OrbitalFill, SceneReference, Selection, SelectionTransform, Symbol,
+    ArrowStyle, Caption, DeleteMode, GeometryBasisRef, GeometryKind, Graphic, GraphicStyle,
+    ObjectArrangement, Orbital, OrbitalFill, SceneReference, Selection, SelectionTransform, Symbol,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -244,6 +244,26 @@ pub enum Command {
         angle_deg: f64,
         fill: OrbitalFill,
         color: Option<String>,
+    },
+    /// Adds a geometry object (P37 S2a1) under `parent` (a group, or the page when `None`) at
+    /// `index` (the end when `None`). Its kind and ordered basis are fixed: atom entries name a
+    /// placement, and object entries an existing geometry object or one created earlier in this
+    /// transaction (`$N`). It has no chemical meaning and is not drawn until S2a2.
+    AddGeometry {
+        geometry: GeometryKind,
+        basis: Vec<GeometryBasisRef>,
+        value: Option<f64>,
+        color: Option<String>,
+        parent: Option<ObjectId>,
+        index: Option<usize>,
+    },
+    /// Replaces a geometry object's value and/or colour. An absent (`None`) field keeps the stored
+    /// one; `Some(None)` clears a colour, and sets a null value, which only a kind without a value
+    /// accepts. Its kind and basis are kept.
+    UpdateGeometry {
+        object: ObjectId,
+        value: Option<Option<f64>>,
+        color: Option<Option<String>>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of
     /// the earliest of them; they keep their order.

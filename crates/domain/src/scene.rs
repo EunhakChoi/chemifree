@@ -3,9 +3,11 @@
 //! The page holds an ordered containment tree of scene objects: molecule scene instances (each
 //! draws the document's chemical graph with one position per atom), groups (which contain other
 //! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), scientific
-//! symbols (free-floating glyphs with no chemical meaning), and orbitals (free-floating outlines
-//! with no chemical meaning). Each object has exactly one parent, the page or a group, and its
-//! place among that parent's children is its drawing order.
+//! symbols (free-floating glyphs with no chemical meaning), orbitals (free-floating outlines
+//! with no chemical meaning), and geometry objects (points, lines, planes and normals derived
+//! live from atom placements and other geometry objects, with no chemical meaning and not drawn
+//! until P37 S2a2). Each object has exactly one parent, the page or a group, and its place among
+//! that parent's children is its drawing order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
 //! A selection names scene objects, atoms, and bonds. It is document state: each history entry
@@ -14,6 +16,7 @@
 
 mod arrangement;
 pub mod arrow;
+pub(crate) mod geometry;
 pub mod graphic_style;
 mod orbital;
 mod symbol;
@@ -25,6 +28,12 @@ pub use arrangement::{
     ObjectArrangement,
 };
 pub use arrow::ArrowStyle;
+pub use geometry::{
+    ANGSTROM_PER_BOND_LENGTH, GEOMETRY_MODEL_ID, GEOMETRY_TOLERANCE, Geometry, GeometryBasis,
+    GeometryBasisRef, GeometryEvaluation, GeometryKind, GeometryState, GeometryValue,
+    MAX_GEOMETRY_BASIS, MAX_GEOMETRY_DEPTH, MAX_GEOMETRY_DISTANCE, MAX_GEOMETRY_FRACTION,
+    SpaceEvaluation,
+};
 pub use graphic_style::{GraphicDash, GraphicStyle};
 pub use orbital::{DEFAULT_ORBITAL_SIZE, ORBITAL_SIZE_RANGE, Orbital, OrbitalFill, OrbitalKind};
 pub use symbol::{Symbol, SymbolKind};
@@ -305,6 +314,9 @@ pub enum SceneObject {
     Symbol(Symbol),
     /// An orbital (P36 S4a): a drawn orbital outline with no chemical meaning.
     Orbital(Orbital),
+    /// A geometry object (P37 S2a1): a point, line, plane or normal derived live from atom
+    /// placements and other geometry objects. No chemical meaning; not drawn until S2a2.
+    Geometry(Geometry),
 }
 
 impl SceneObject {
@@ -317,17 +329,22 @@ impl SceneObject {
             Self::Image(_) => ObjectKind::Image,
             Self::Symbol(_) => ObjectKind::Symbol,
             Self::Orbital(_) => ObjectKind::Orbital,
+            Self::Geometry(_) => ObjectKind::Geometry,
         }
     }
 
     /// Whether `other` is the same object in another state: no command changes an object's
-    /// kind, a graphic's shape, a symbol's glyph or an orbital's kind.
+    /// kind, a graphic's shape, a symbol's glyph, an orbital's kind, or a geometry object's kind
+    /// and basis.
     pub(crate) fn same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Graphic(a), Self::Graphic(b)) => a.shape == b.shape,
             (Self::Image(a), Self::Image(b)) => a.asset == b.asset,
             (Self::Symbol(a), Self::Symbol(b)) => a.symbol == b.symbol,
             (Self::Orbital(a), Self::Orbital(b)) => a.orbital == b.orbital,
+            (Self::Geometry(a), Self::Geometry(b)) => {
+                a.geometry == b.geometry && a.basis == b.basis
+            }
             _ => self.kind() == other.kind(),
         }
     }
@@ -342,6 +359,7 @@ pub enum ObjectKind {
     Graphic,
     Symbol,
     Orbital,
+    Geometry,
 }
 
 impl fmt::Display for ObjectKind {
@@ -354,6 +372,7 @@ impl fmt::Display for ObjectKind {
             Self::Image => "an image",
             Self::Symbol => "a symbol",
             Self::Orbital => "an orbital",
+            Self::Geometry => "a geometry object",
         })
     }
 }
@@ -396,6 +415,13 @@ pub enum SceneError {
     /// stored in `[0, 360)` with no negative zero, its fill is shaded on a kind other than s,
     /// oval, lobe or p, or its colour is not canonical.
     OrbitalInvalid,
+    /// A geometry object's kind, arity, basis entry, value or colour is invalid, or its depth
+    /// exceeds [`MAX_GEOMETRY_DEPTH`].
+    GeometryInvalid,
+    /// A plane, or a normal's plane, rests on an atom without stored xyz when it is added.
+    GeometryNeeds3d,
+    /// A plane or a normal rests on atoms of more than one molecule scene instance.
+    GeometryMixedInstances,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -451,7 +477,7 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 39] = [
+    pub const ALL: [Self; 42] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
@@ -460,6 +486,9 @@ impl SceneError {
         Self::GraphicStyleInvalid,
         Self::SymbolInvalid,
         Self::OrbitalInvalid,
+        Self::GeometryInvalid,
+        Self::GeometryNeeds3d,
+        Self::GeometryMixedInstances,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -504,6 +533,9 @@ impl SceneError {
             Self::GraphicStyleInvalid => "graphic_style_invalid",
             Self::SymbolInvalid => "symbol_invalid",
             Self::OrbitalInvalid => "orbital_invalid",
+            Self::GeometryInvalid => "geometry_invalid",
+            Self::GeometryNeeds3d => "geometry_needs_3d",
+            Self::GeometryMixedInstances => "geometry_mixed_instances",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",
@@ -563,8 +595,9 @@ pub struct SelectionScope {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ObjectRef {
     Id(ObjectId),
-    /// The object created by the command at this index (`add_instance`, `add_graphic`, or
-    /// `group`).
+    /// The object created by the command at this index: any command that creates a scene object
+    /// (`add_instance`, `add_graphic`, `group`, and so on). An `add_geometry` basis entry may
+    /// name it too.
     Created(usize),
 }
 
@@ -763,6 +796,7 @@ impl SceneTree {
                 SceneObject::Image(image) => image.validate()?,
                 SceneObject::Symbol(symbol) => symbol.validate()?,
                 SceneObject::Orbital(orbital) => orbital.validate()?,
+                SceneObject::Geometry(geometry) => geometry.validate()?,
                 _ => {}
             }
             if !seen.insert(id) {
@@ -961,7 +995,8 @@ impl SceneTree {
                 Some(SceneObject::Caption(caption)) => {
                     caption.anchor = caption.anchor.translated(delta)?
                 }
-                Some(SceneObject::Group { .. }) | None => {}
+                // Geometry owns no points: its positions are derived from its basis.
+                Some(SceneObject::Group { .. } | SceneObject::Geometry(_)) | None => {}
             }
         }
         Ok(instances)

@@ -22,6 +22,7 @@ mod chem_properties;
 mod cip;
 mod clipboard;
 mod dispatch;
+mod geometry;
 mod import;
 mod import_layout;
 mod inchi;

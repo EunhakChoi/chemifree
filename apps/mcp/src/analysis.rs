@@ -19,7 +19,7 @@ use crate::tools::{ChemifreeServer, OperationCall};
 /// The executable operations of the catalog that no tool offers, each with its reason. Together with the tools, this
 /// list names every operation that the catalog marks executable. S2 in a reason is the edit slice of `tools`: create,
 /// transaction, undo, redo, save and close.
-pub const NOT_EXPOSED: [(&str, &str); 20] = [
+pub const NOT_EXPOSED: [(&str, &str); 21] = [
     (
         "document.selection_scope",
         "Not exposed yet: the read-only movement targets of a selection given in the request; editor selection and arrangement planning is not exposed in this slice.",
@@ -31,6 +31,10 @@ pub const NOT_EXPOSED: [(&str, &str); 20] = [
     (
         "document.transform_plan",
         "Not exposed yet: a read-only rotation or reflection plan for a selection given in the request; editor selection and transform planning is not exposed in this slice.",
+    ),
+    (
+        "document.geometry_inspect",
+        "Not exposed yet: a read-only live evaluation of geometry objects (P37 S2a1) at the current snapshot; editor geometry workflows are a later scope (S2b).",
     ),
     (
         "document.clipboard_copy",

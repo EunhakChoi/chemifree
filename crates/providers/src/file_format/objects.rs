@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use chemifree_domain::document::{
-    AtomId, FragmentDisplay, FragmentDisplayRun, MOLECULE_ID, PAGE_ID,
+    AtomId, FragmentDisplay, FragmentDisplayRun, MOLECULE_ID, PAGE_ID, PositionKey,
 };
 use chemifree_domain::image::{
     Image, ImageOrientation, ImageSize, MAX_CURRENT_IMAGE_PIXELS, MAX_HISTORY_IMAGE_PIXELS,
@@ -13,16 +13,18 @@ use chemifree_domain::image::{
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
-    Graphic, GraphicDash, GraphicShape, GraphicStyle, Orbital, OrbitalFill, OrbitalKind,
-    ReferenceTarget, SceneObject, SceneReference, Selection, Symbol, SymbolKind,
+    Geometry, GeometryBasis, GeometryKind, Graphic, GraphicDash, GraphicShape, GraphicStyle,
+    Orbital, OrbitalFill, OrbitalKind, ReferenceTarget, SceneObject, SceneReference, Selection,
+    Symbol, SymbolKind,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
 use super::records::StoredPoint;
 use super::scene::{
-    SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredCaptionAlignment,
-    StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle, StoredCaptionWeight, StoredDash,
-    StoredFragmentDisplayRun, StoredFragmentDisplayState, StoredImageOrientation,
+    SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredAtomBasis,
+    StoredCaptionAlignment, StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle,
+    StoredCaptionWeight, StoredDash, StoredFragmentDisplayRun, StoredFragmentDisplayState,
+    StoredGeometryBasis, StoredGeometryKind, StoredImageOrientation, StoredObjectBasis,
     StoredOrbitalFill, StoredOrbitalKind, StoredReference, StoredReferenceTarget, StoredSelection,
     StoredShape, StoredStyle, StoredSymbolKind,
 };
@@ -164,6 +166,16 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
             angle_deg: orbital.angle_deg,
             fill: stored_orbital_fill(orbital.fill),
             color: orbital.color.clone(),
+        },
+        SceneObject::Geometry(geometry) => SceneState::Geometry {
+            geometry: stored_geometry_kind(geometry.geometry),
+            basis: geometry
+                .basis
+                .iter()
+                .map(|entry| stored_geometry_basis(*entry))
+                .collect(),
+            value: geometry.value,
+            color: geometry.color.clone(),
         },
     }
 }
@@ -330,6 +342,20 @@ pub(super) fn read_scene_state(
             fill: read_orbital_fill(fill),
             color,
         }),
+        SceneState::Geometry {
+            geometry,
+            basis,
+            value,
+            color,
+        } => SceneObject::Geometry(Geometry {
+            geometry: read_geometry_kind(geometry),
+            basis: basis
+                .into_iter()
+                .map(read_geometry_basis)
+                .collect::<Result<_, _>>()?,
+            value,
+            color,
+        }),
     })
 }
 
@@ -472,6 +498,52 @@ fn read_orbital_fill(fill: StoredOrbitalFill) -> OrbitalFill {
         StoredOrbitalFill::Filled => OrbitalFill::Filled,
         StoredOrbitalFill::Shaded => OrbitalFill::Shaded,
     }
+}
+
+/// The kind is stored under the `geometry` key; the object's own `kind` tag is `geometry`.
+fn stored_geometry_kind(kind: GeometryKind) -> StoredGeometryKind {
+    match kind {
+        GeometryKind::Centroid => StoredGeometryKind::Centroid,
+        GeometryKind::PointAtDistance => StoredGeometryKind::PointAtDistance,
+        GeometryKind::PointAtFraction => StoredGeometryKind::PointAtFraction,
+        GeometryKind::Line => StoredGeometryKind::Line,
+        GeometryKind::Plane => StoredGeometryKind::Plane,
+        GeometryKind::Normal => StoredGeometryKind::Normal,
+    }
+}
+
+fn read_geometry_kind(kind: StoredGeometryKind) -> GeometryKind {
+    match kind {
+        StoredGeometryKind::Centroid => GeometryKind::Centroid,
+        StoredGeometryKind::PointAtDistance => GeometryKind::PointAtDistance,
+        StoredGeometryKind::PointAtFraction => GeometryKind::PointAtFraction,
+        StoredGeometryKind::Line => GeometryKind::Line,
+        StoredGeometryKind::Plane => GeometryKind::Plane,
+        StoredGeometryKind::Normal => GeometryKind::Normal,
+    }
+}
+
+fn stored_geometry_basis(basis: GeometryBasis) -> StoredGeometryBasis {
+    match basis {
+        GeometryBasis::Atom(key) => StoredGeometryBasis::Atom(StoredAtomBasis {
+            instance: key.instance.to_string(),
+            atom: key.atom.to_string(),
+        }),
+        GeometryBasis::Object(id) => StoredGeometryBasis::Object(StoredObjectBasis {
+            object: id.to_string(),
+        }),
+    }
+}
+
+/// Parses identifiers only; `Document::restore` checks what the basis means.
+fn read_geometry_basis(basis: StoredGeometryBasis) -> Result<GeometryBasis, String> {
+    Ok(match basis {
+        StoredGeometryBasis::Atom(atom) => GeometryBasis::Atom(PositionKey {
+            instance: instance_id(&atom.instance)?,
+            atom: atom_id(&atom.atom)?,
+        }),
+        StoredGeometryBasis::Object(object) => GeometryBasis::Object(instance_id(&object.object)?),
+    })
 }
 
 pub(super) fn stored_selection(selection: &Selection) -> StoredSelection {

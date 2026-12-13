@@ -1066,8 +1066,8 @@ fn the_catalog_lists_the_group_commands_and_the_capability_that_they_carry_out()
     let catalog = &reply["result"]["operations"];
     assert_eq!(
         catalog.as_array().unwrap().len(),
-        44,
-        "the catalog includes optional InChI, selection geometry, native clipboard, template attachment, terminal replacement plan/apply and the page move/duplicate plan/apply"
+        45,
+        "the catalog includes optional InChI, selection geometry, native clipboard, template attachment, terminal replacement plan/apply, the page move/duplicate plan/apply and geometry inspection"
     );
     for id in [
         "document.template_replace_plan",

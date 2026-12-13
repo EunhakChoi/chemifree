@@ -9,8 +9,8 @@ use super::{
 };
 use crate::scene;
 use crate::scene::{
-    DeleteMode, Graphic, GraphicShape, GraphicStyle, MAX_REFERENCES, ObjectKind, Orbital,
-    SceneObject, Symbol,
+    DeleteMode, Geometry, GeometryBasis, GeometryBasisRef, Graphic, GraphicShape, GraphicStyle,
+    MAX_REFERENCES, ObjectKind, Orbital, SceneObject, Symbol,
 };
 use crate::states::AtomKind;
 use crate::stereo::{
@@ -705,6 +705,69 @@ impl Draft {
                     .scene
                     .objects
                     .insert(*object, SceneObject::Orbital(updated));
+            }
+            Command::AddGeometry {
+                geometry: kind,
+                basis,
+                value,
+                color,
+                parent,
+                index,
+            } => {
+                let mut resolved = Vec::with_capacity(basis.len());
+                for entry in basis {
+                    resolved.push(match *entry {
+                        GeometryBasisRef::Atom { instance, atom } => {
+                            let atom =
+                                self.resolve(atom).map_err(|_| EditError::GeometryInvalid)?;
+                            GeometryBasis::Atom(PositionKey { instance, atom })
+                        }
+                        GeometryBasisRef::Object(object) => {
+                            // A self or forward `$N` names no earlier command, so it is refused.
+                            GeometryBasis::Object(
+                                self.resolve_object(object)
+                                    .ok_or(EditError::GeometryInvalid)?,
+                            )
+                        }
+                    });
+                }
+                let geometry = Geometry {
+                    geometry: *kind,
+                    basis: resolved,
+                    value: *value,
+                    color: color.clone(),
+                };
+                geometry.validate()?;
+                self.content.check_geometry_bases(&geometry)?;
+                let id = self.allocate_object()?;
+                self.content
+                    .scene
+                    .insert(id, SceneObject::Geometry(geometry), *parent, *index)?;
+                created = Created::Object(id);
+            }
+            Command::UpdateGeometry {
+                object,
+                value,
+                color,
+            } => {
+                let SceneObject::Geometry(current) = self.content.scene.get(*object)? else {
+                    return Err(EditError::ObjectKindMismatch {
+                        object: *object,
+                        expected: ObjectKind::Geometry,
+                    });
+                };
+                // An absent field keeps the stored one, so an unchanged update equals the stored
+                // state and the change set is empty.
+                let updated = Geometry {
+                    value: value.unwrap_or(current.value),
+                    color: color.clone().unwrap_or_else(|| current.color.clone()),
+                    ..current.clone()
+                };
+                updated.validate()?;
+                self.content
+                    .scene
+                    .objects
+                    .insert(*object, SceneObject::Geometry(updated));
             }
             Command::UpdateGraphicPoints { object, points } => {
                 self.content.scene.require(*object, ObjectKind::Graphic)?;

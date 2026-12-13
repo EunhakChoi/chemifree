@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 use super::arrangement::ArrangementPlanResult;
 use super::cip::CipResult;
 use super::clipboard::{ClipboardCopyResult, ClipboardPasteResult};
+use super::geometry::GeometryInspectionResult;
 use super::inchi::InchiResult;
 use super::interchange::{
     InterchangeExportResult, InterchangeMapping, InterchangePreviewResult, InterchangeReadResult,
@@ -171,6 +172,8 @@ pub enum OperationResult {
     ArrangementPlan(Box<ArrangementPlanResult>),
     /// `document.transform_plan`: checked geometry-only rotation/reflection at an exact snapshot.
     TransformPlan(Box<TransformPlanResult>),
+    /// `document.geometry_inspect`: live geometry evaluations at an exact snapshot.
+    GeometryInspection(Box<GeometryInspectionResult>),
     ClipboardCopy(Box<ClipboardCopyResult>),
     ClipboardPaste(Box<ClipboardPasteResult>),
     TemplateInspection(Box<TemplateInspection>),

@@ -7,8 +7,9 @@ use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto, Radic
 use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
-    ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GraphicShapeDto,
-    GraphicStyleDto, OrbitalFillDto, OrbitalKindDto, ReferenceDto, SymbolKindDto,
+    ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GeometryBasisDto,
+    GeometryKindDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto,
+    ReferenceDto, SymbolKindDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -180,6 +181,17 @@ pub enum SceneObjectView {
         size: f64,
         angle_deg: f64,
         fill: OrbitalFillDto,
+        color: Option<String>,
+    },
+    /// A geometry object (P37 S2a1): its kind, ordered basis, value (null for a kind without one)
+    /// and colour (null is the default). No computed values: see `document.geometry_inspect`. Not
+    /// drawn until S2a2. Always all keys.
+    Geometry {
+        id: String,
+        parent: Option<String>,
+        geometry: GeometryKindDto,
+        basis: Vec<GeometryBasisDto>,
+        value: Option<f64>,
         color: Option<String>,
     },
 }

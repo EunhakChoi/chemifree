@@ -14,8 +14,8 @@ use super::chemistry::query_label;
 use super::page_setup::page_setup_view;
 use super::request::SelectionDto;
 use super::scene::{
-    ArrowStyleDto, CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GraphicShapeDto,
-    GraphicStyleDto, ReferenceDto, ReferenceTargetDto,
+    ArrowStyleDto, CaptionRunDto, CaptionScriptDto, FragmentDisplayRunDto, GeometryBasisDto,
+    GraphicShapeDto, GraphicStyleDto, ReferenceDto, ReferenceTargetDto,
 };
 use super::settings::settings_view;
 use super::stereo::{MarkDto, StereoView};
@@ -323,6 +323,18 @@ impl DocumentResponse {
                                     angle_deg: orbital.angle_deg,
                                     fill: orbital.fill.into(),
                                     color: orbital.color.clone(),
+                                },
+                                SceneObject::Geometry(geometry) => SceneObjectView::Geometry {
+                                    id,
+                                    parent,
+                                    geometry: geometry.geometry.into(),
+                                    basis: geometry
+                                        .basis
+                                        .iter()
+                                        .map(|entry| GeometryBasisDto::from(*entry))
+                                        .collect(),
+                                    value: geometry.value,
+                                    color: geometry.color.clone(),
                                 },
                             }
                         })

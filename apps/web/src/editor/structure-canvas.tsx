@@ -1438,8 +1438,8 @@ function ChunkText({ chunk, at, shadow = false, ...rest }: { chunk: LabelChunk; 
 /**
  * The runs of instances that share one chemical shadow group, keyed by the id of each run's first
  * drawing (null without a scene). Instances paint in scene order, each over what precedes it, so an
- * image, graphic, caption, symbol or orbital ends a run: the instances after it paint above it. A `group` paints
- * nothing and an instance without a drawing paints nothing, so neither ends a run. A run with no
+ * image, graphic, caption, symbol or orbital ends a run: the instances after it paint above it. A `group` or `geometry`
+ * object paints nothing and an instance without a drawing paints nothing, so none of them ends a run. A run with no
  * shadowed label gets no group.
  */
 function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: readonly Drawing[]): ReadonlyMap<string | null, readonly Drawing[]> {
@@ -1454,6 +1454,7 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
     for (const object of objects) {
       switch (object.kind) {
         case 'group':
+        case 'geometry':
           break
         case 'image':
         case 'caption':

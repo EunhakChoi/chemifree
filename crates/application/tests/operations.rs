@@ -400,7 +400,7 @@ fn the_catalog_says_exactly_which_operations_run() {
     let id = created(&app);
     let catalog = serde_json::to_value(app.operation_catalog()).unwrap();
     let operations = catalog["operations"].as_array().unwrap();
-    assert_eq!(operations.len(), 44);
+    assert_eq!(operations.len(), 45);
     let minimal = |operation: &str| match operation {
         "capabilities.inspect" => json!({}),
         "document.create" => json!({}),
@@ -413,8 +413,15 @@ fn the_catalog_says_exactly_which_operations_run() {
         "chem.identity" => json!({"document_id": id, "mode": "recorded"}),
         "chem.substructure" => json!({"query_document_id": id, "target_document_id": id}),
         "layout.structure" => json!({"document_id": id, "mode": "preview", "selection": {}}),
-        "document.snapshot" | "document.close" | "chem.validate" | "chem.aromaticity"
-        | "chem.stereo" | "chem.cip" | "chem.inchi" | "render.scene" => {
+        "document.snapshot"
+        | "document.close"
+        | "chem.validate"
+        | "chem.aromaticity"
+        | "chem.stereo"
+        | "chem.cip"
+        | "chem.inchi"
+        | "render.scene"
+        | "document.geometry_inspect" => {
             json!({"document_id": id})
         }
         "chem.aromaticity_convert" => {
@@ -480,6 +487,7 @@ fn the_catalog_says_exactly_which_operations_run() {
             "document.selection_scope",
             "document.arrangement_plan",
             "document.transform_plan",
+            "document.geometry_inspect",
             "document.clipboard_copy",
             "document.clipboard_paste",
             "document.template_inspect",
@@ -731,6 +739,8 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_symbol",
             "add_orbital",
             "update_orbital",
+            "add_geometry",
+            "update_geometry",
             "group",
             "ungroup",
             "reorder",
@@ -790,6 +800,8 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_symbol",
             "add_orbital",
             "update_orbital",
+            "add_geometry",
+            "update_geometry",
             "add_caption",
             "update_caption",
             "contract_fragment",
@@ -848,12 +860,12 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "split_stereo_group"
         ]
     );
-    assert_eq!(commands.len(), 63, "{commands:?}");
+    assert_eq!(commands.len(), 65, "{commands:?}");
     assert_eq!(capabilities.len(), 11, "{capabilities:?}");
     assert_eq!(
         transaction["sub_operations"].as_array().unwrap().len(),
-        74,
-        "63 command rows and 11 capability rows"
+        76,
+        "65 command rows and 11 capability rows"
     );
     assert_eq!(document_count(&app), 1, "no part changed anything");
 }

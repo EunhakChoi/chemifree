@@ -64,6 +64,15 @@ const IMAGE_CROP: usize = 64;
 // key of a history entry fits the remaining slack. Positions without one write no key, so earlier
 // weights are unchanged.
 const COORDINATE_3D: usize = 160;
+// v39: a geometry object reserves GEOMETRY plus GEOMETRY_BASIS per basis entry. Its longest JSON
+// without basis entries,
+// `{"id":"s1000000000","state":{"kind":"geometry","geometry":"point_at_distance","basis":[],"value":V,"color":"#RRGGBB"}}`
+// with a 24-byte value lexeme, is 141 bytes; the longest entry,
+// `{"instance":"s4294967295","atom":"a4294967295"}` plus its comma, is 48 bytes. Its size varies
+// with up to 64 entries, like a polygon's vertices, so every geometry object is variable-size and
+// activates the shared byte budgets.
+const GEOMETRY: usize = 256;
+const GEOMETRY_BASIS: usize = 64;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -123,6 +132,7 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
         SceneObject::Group { children } => 128 + ids_weight(children.len()),
         SceneObject::Symbol(_) => SYMBOL,
         SceneObject::Orbital(_) => ORBITAL,
+        SceneObject::Geometry(geometry) => GEOMETRY + GEOMETRY_BASIS * geometry.basis.len(),
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
                 .saturating_add(if admission {
@@ -206,6 +216,8 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // so they add no reserve over admission.
 // v38 adds stored 3D coordinates at COORDINATE_3D; their admission and physical weights are
 // equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
+// v39 adds geometry objects at GEOMETRY + GEOMETRY_BASIS per entry; admission and physical weights
+// are equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {
         total.saturating_add(set.history_admission_weight())
@@ -213,8 +225,10 @@ pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) 
 }
 
 fn variable_size_object(object: &SceneObject) -> bool {
-    matches!(object, SceneObject::Caption(_) | SceneObject::Image(_))
-        || matches!(object, SceneObject::Graphic(graphic) if matches!(graphic.shape, GraphicShape::Polygon | GraphicShape::Spline))
+    matches!(
+        object,
+        SceneObject::Caption(_) | SceneObject::Image(_) | SceneObject::Geometry(_)
+    ) || matches!(object, SceneObject::Graphic(graphic) if matches!(graphic.shape, GraphicShape::Polygon | GraphicShape::Spline))
 }
 
 pub(super) fn history_image_pixels<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> u64 {

@@ -109,7 +109,8 @@ pub(crate) fn mapping(
                 | SceneObjectView::Graphic { id, .. }
                 | SceneObjectView::Image { id, .. }
                 | SceneObjectView::Symbol { id, .. }
-                | SceneObjectView::Orbital { id, .. } => id.as_str(),
+                | SceneObjectView::Orbital { id, .. }
+                | SceneObjectView::Geometry { id, .. } => id.as_str(),
             };
             (id, object)
         })

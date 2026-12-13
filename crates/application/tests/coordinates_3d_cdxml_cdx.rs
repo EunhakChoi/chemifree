@@ -233,7 +233,7 @@ fn mapped_xyz(reply: &Value) -> TestResult<Vec<Option<Triple>>> {
     xyz_of_atoms(&reply["result"]["document"], &mapped_ids(reply)?)
 }
 
-/// The stored 3D coordinate of each atom in `ids`, read from the positions of a native version 38
+/// The stored 3D coordinate of each atom in `ids`, read from the positions of a native version 39
 /// file. A position names its atom by id.
 fn file_xyz(raw: &Value, ids: &[String]) -> TestResult<Vec<Option<Triple>>> {
     let positions = items(&raw["document"], "positions")?;
@@ -934,10 +934,10 @@ fn preview_digest_binds_xyz() -> TestResult {
     Ok(())
 }
 
-/// An imported 3D CDXML is saved as version 38 with the stored coordinate of each of its atoms, and
+/// An imported 3D CDXML is saved as version 39 with the stored coordinate of each of its atoms, and
 /// a second application over the same directory reads the same bits back.
 #[test]
-fn native_v38_save_of_imported_3d_cdxml() -> TestResult {
+fn native_v39_save_of_imported_3d_cdxml() -> TestResult {
     let (app, directory) = fresh()?;
     let source = chain(Format::Cdxml, POSITIONS.map(Some), POINTS_3D.map(Some));
     let (_, created) = import(&app, Format::Cdxml, &source, FIXTURE)?;
@@ -949,7 +949,7 @@ fn native_v38_save_of_imported_3d_cdxml() -> TestResult {
         .join("documents")
         .join(format!("{id}.json"));
     let raw: Value = serde_json::from_slice(&fs::read(&path)?)?;
-    assert_eq!(raw["format_version"], 38, "{}", path.display());
+    assert_eq!(raw["format_version"], 39, "{}", path.display());
     assert_eq!(
         bit_patterns(&file_xyz(&raw, &ids)?),
         expected,

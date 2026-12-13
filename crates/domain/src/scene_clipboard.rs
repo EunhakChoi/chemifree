@@ -142,6 +142,17 @@ fn walk(
         SceneObject::Instance => return Err(SceneFragmentError::InstanceUnsupported(id)),
         SceneObject::Caption(_) => return Err(SceneFragmentError::CaptionUnsupported(id)),
         SceneObject::Image(_) => return Err(SceneFragmentError::ImageUnsupported(id)),
+        // A geometry object is defined by references to atoms, which a copied forest cannot keep,
+        // so the clipboard refuses it like an outgoing reference, naming its first basis entry.
+        SceneObject::Geometry(geometry) => {
+            return Err(SceneFragmentError::ReferenceUnsupported(SceneReference {
+                source: id,
+                target: geometry
+                    .basis
+                    .first()
+                    .map_or(ReferenceTarget::Object(id), |entry| entry.target()),
+            }));
+        }
         SceneObject::Graphic(graphic) => graphic.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Symbol(symbol) => symbol.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Orbital(orbital) => orbital.validate().map_err(SceneFragmentError::Invalid)?,
@@ -393,8 +404,9 @@ fn target_of(
 /// Outgoing references must stay wholly inside the copied forest; incoming owners are excluded.
 ///
 /// # Errors
-/// Refuses graph/mixed/empty/unknown selections, any contained instance, undersized groups and
-/// outgoing graph/external references, plus the validation/size limits of [`Fragment::validate`].
+/// Refuses graph/mixed/empty/unknown selections, any contained instance or geometry object,
+/// undersized groups and outgoing graph/external references, plus the validation/size limits of
+/// [`Fragment::validate`].
 pub fn copy_fragment(
     document: &Document,
     selection: &Selection,

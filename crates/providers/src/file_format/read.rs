@@ -8,9 +8,9 @@ use serde::Deserialize;
 use super::changes::read_scene_change_set;
 use super::checks::{
     check_abbreviation_fields, check_arrow_fields, check_caption_fields,
-    check_coordinate_3d_fields, check_graphic_fields, check_image_crop_fields,
-    check_orbital_fields, check_page_setup_fields, check_settings_fields, check_style_fields,
-    check_symbol_fields, refuse_earlier_captions,
+    check_coordinate_3d_fields, check_geometry_fields, check_graphic_fields,
+    check_image_crop_fields, check_orbital_fields, check_page_setup_fields, check_settings_fields,
+    check_style_fields, check_symbol_fields, refuse_earlier_captions,
 };
 use super::graph::{
     atom_id, bond_id, document_id, group_id, instance_id, point, read_group, read_stereo_state,
@@ -47,7 +47,7 @@ pub(crate) fn decode_revision(bytes: &[u8]) -> Result<u64, String> {
     Ok(probe.document.revision)
 }
 
-/// The earlier version of a document file this build reads (1 to 37), which a save
+/// The earlier version of a document file this build reads (1 to 38), which a save
 /// replaces only after keeping a copy of it; `None` otherwise.
 pub(crate) fn earlier_version(bytes: &[u8]) -> Option<u32> {
     earlier(version(bytes, FORMAT, FORMAT_VERSION, "document"))
@@ -58,7 +58,7 @@ pub(crate) fn earlier_draft_version(bytes: &[u8]) -> Option<u32> {
     earlier(version(bytes, DRAFT_FORMAT, DRAFT_FORMAT_VERSION, "draft"))
 }
 
-/// Parses and fully validates a stored document, including its history; a version 1 to 37 file
+/// Parses and fully validates a stored document, including its history; a version 1 to 38 file
 /// is migrated.
 pub(crate) fn decode(bytes: &[u8]) -> Result<Document, String> {
     let format = version(bytes, FORMAT, FORMAT_VERSION, "document")?;
@@ -73,8 +73,10 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Document, String> {
     check_orbital_fields(bytes, format)?;
     check_image_crop_fields(bytes, format)?;
     check_coordinate_3d_fields(bytes, format)?;
+    check_geometry_fields(bytes, format)?;
     let parts = match format {
         Version::Current
+        | Version::ThirtyEight
         | Version::ThirtySeven
         | Version::ThirtySix
         | Version::ThirtyFive
@@ -140,7 +142,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Document, String> {
     Document::restore(parts).map_err(|error| error.to_string())
 }
 
-/// Parses and fully validates a recovery draft; a version 1 to 37 draft is migrated.
+/// Parses and fully validates a recovery draft; a version 1 to 38 draft is migrated.
 pub(crate) fn decode_draft(bytes: &[u8]) -> Result<Draft, String> {
     let format = version(bytes, DRAFT_FORMAT, DRAFT_FORMAT_VERSION, "draft")?;
     check_graphic_fields(bytes, format)?;
@@ -154,8 +156,10 @@ pub(crate) fn decode_draft(bytes: &[u8]) -> Result<Draft, String> {
     check_orbital_fields(bytes, format)?;
     check_image_crop_fields(bytes, format)?;
     check_coordinate_3d_fields(bytes, format)?;
+    check_geometry_fields(bytes, format)?;
     let (parts, base_revision, saved_at_ms) = match format {
         Version::Current
+        | Version::ThirtyEight
         | Version::ThirtySeven
         | Version::ThirtySix
         | Version::ThirtyFive

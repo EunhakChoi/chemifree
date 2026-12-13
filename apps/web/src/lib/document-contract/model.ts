@@ -188,6 +188,12 @@ export const SHADED_ORBITAL_KINDS: readonly OrbitalKind[] = ['s', 'oval', 'lobe'
 /** An orbital's size, the lobe length in pt, inclusive at both ends (CONTRACT.md add_orbital). */
 export const ORBITAL_SIZE_RANGE: readonly [number, number] = [4, 200]
 
+/** A geometry object's kind (P37 S2a1). Not drawn until S2a2. */
+export type GeometryKind = 'centroid' | 'point_at_distance' | 'point_at_fraction' | 'line' | 'plane' | 'normal'
+export const GEOMETRY_KINDS: readonly GeometryKind[] = ['centroid', 'point_at_distance', 'point_at_fraction', 'line', 'plane', 'normal']
+/** One ordered basis entry: an atom placement or a geometry object. */
+export type GeometryBasis = { instance: string; atom: string } | { object: string }
+
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
   | { kind: 'group'; id: string; parent: string | null; children: string[] }
@@ -198,6 +204,7 @@ export type SceneObject =
   | { kind: 'graphic'; id: string; parent: string | null; shape: 'polygon'; points: Position[]; line_width_pt?: number | null; arrow?: null; style?: GraphicStyle | null }
   | { kind: 'symbol'; id: string; parent: string | null; symbol: SymbolKind; position: Position; angle_deg: number; color: string | null }
   | { kind: 'orbital'; id: string; parent: string | null; orbital: OrbitalKind; position: Position; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
+  | { kind: 'geometry'; id: string; parent: string | null; geometry: GeometryKind; basis: GeometryBasis[]; value: number | null; color: string | null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

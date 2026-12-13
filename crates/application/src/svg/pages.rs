@@ -4,10 +4,11 @@
 //!
 //! A unit is either one connected component of an instance, which is the instance's id with that
 //! component's atoms, or one outermost scene object that is a graphic, image, caption, group,
-//! symbol or orbital. A group is one unit whose ink is the union of its descendants, and an
-//! instance inside a group belongs to that unit only. A unit belongs to the cell whose rectangle
-//! its ink overlaps most, with a tie going to the lowest row-major index. It is `crossing` when its
-//! ink is not inside that cell's printable rectangle, and `off_grid` when no cell overlaps it.
+//! symbol or orbital. A geometry object (P37 S2a1) is no unit until S2a2, since it has no ink.
+//! A group is one unit whose ink is the union of its descendants, and an instance inside a group
+//! belongs to that unit only. A unit belongs to the cell whose rectangle its ink overlaps most,
+//! with a tie going to the lowest row-major index. It is `crossing` when its ink is not inside
+//! that cell's printable rectangle, and `off_grid` when no cell overlaps it.
 //!
 //! `page_delta` gives the translation from one cell to another, which the page edits use.
 
@@ -185,8 +186,9 @@ pub(crate) fn page_units(view: &DocumentView, layout: &DrawingLayout) -> Option<
 }
 
 /// Every unit of `view` with its ink, in the order of `scene.roots`. A root instance gives one unit
-/// per connected component of the graph. Any other root gives one unit, whose ink is the ink of the
-/// object and of everything under it, and `None` when the layout draws none.
+/// per connected component of the graph. A geometry root gives no unit (P37 S2a1). Any other root
+/// gives one unit, whose ink is the ink of the object and of everything under it, and `None` when
+/// the layout draws none.
 pub(super) fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUnit, Option<Ink>)> {
     let lookup = Lookup::new(view, layout);
     let graph_components = components(view);
@@ -210,6 +212,8 @@ pub(super) fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUni
                     listed.push((unit, ink));
                 }
             }
+            // A geometry object has no ink and is no page unit until S2a2.
+            Some(SceneObjectView::Geometry { .. }) => {}
             _ => {
                 let unit = PageUnit::Object {
                     object: root.clone(),
@@ -297,7 +301,7 @@ impl<'a> Lookup<'a> {
     /// The ink of the object `id` and of everything under it. A group's ink is the union of its
     /// children's. An instance's is the union of the atoms it draws. A graphic's, image's,
     /// caption's, symbol's or orbital's is the ink the layout gives it, which is `None` when the
-    /// layout draws none.
+    /// layout draws none. A geometry object has no ink (P37 S2a1).
     fn subtree_ink(&self, id: &str) -> Option<Ink> {
         match self.objects.get(id)? {
             SceneObjectView::Group { children, .. } => {
@@ -321,6 +325,7 @@ impl<'a> Lookup<'a> {
             | SceneObjectView::Orbital { .. } => {
                 self.painted.get(id).copied().and_then(scene::object_ink)
             }
+            SceneObjectView::Geometry { .. } => None,
         }
     }
 }
@@ -334,7 +339,8 @@ fn object_id(object: &SceneObjectView) -> &str {
         | SceneObjectView::Graphic { id, .. }
         | SceneObjectView::Symbol { id, .. }
         | SceneObjectView::Orbital { id, .. }
-        | SceneObjectView::Instance { id, .. } => id,
+        | SceneObjectView::Instance { id, .. }
+        | SceneObjectView::Geometry { id, .. } => id,
     }
 }
 

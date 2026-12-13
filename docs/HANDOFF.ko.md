@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S2a1: 기하 객체 모델
+
+사용자 결정(2026-12-13): 장면 종류 `geometry` 하나, 2D·3D 둘 다 평가, 평면·법선은 2D에서 작은 표시(그리기는 S2a2), 바탕 원자의 xyz를 지우면 상태만 바뀜, 장면 클립보드는 거절. REA에서 종류, 법선=[점, 평면], 1.523 Å/결합 길이를 따랐다. 명령 `add_geometry`·`update_geometry`, 거절 `geometry_invalid`·`geometry_needs_3d`·`geometry_mixed_instances`, 삭제는 `reference_in_use`, 조회 `document.geometry_inspect`(MCP 도구 아님), 네이티브 v39. 계산은 `crates/domain/src/document/geometry*`·`scene/geometry*`. 그리지 않으므로 SVG·PNG·PDF·`render.scene` 모델은 그대로다. 남긴 것: history 복원에서 geometry 종류·basis가 바뀐 change를 거절하는 검사(이미지 asset 검사와 비슷)는 넣지 않았다; 웹은 geometry 루트를 빈 단위로 보아 섞인 선택의 정렬을 막는다(S2b에서 결정). 시험: `crates/application/tests/geometry_*.rs`. 다음: S2a2(그리기), S2b(웹).
+
 ## P37 S1c: 웹 3D 좌표
 
 웹만 바뀌었다. reader가 `atoms[]`와 instance 위치의 `xyz`를 검증하고(유한, ±10000, null 거절, 첫 배치와 일치), 원자 검사기에 `3D coordinates: all N atoms / K of N atoms / none` 줄을, 원자 하나를 골랐을 때 `coordinates-3d-panel.tsx`의 X·Y·Z(Å) 폼과 Apply·Clear를 둔다. 순수 논리는 `editor/coordinates-3d-edit.ts`. 시험: `scripts/web-coordinates-3d-client-check.mjs`, 브라우저 `scripts/web-coordinates-3d-check.mjs`(`test:browser:coordinates-3d`, CI 단계). 다음: P37 S2(기하 객체: 점·선·평면·centroid·normal).

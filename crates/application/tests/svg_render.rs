@@ -887,6 +887,7 @@ fn graphics_and_images_paint_in_scene_order_between_instances() {
                 SceneObjectView::Symbol { .. } => Some("symbol"),
                 SceneObjectView::Orbital { .. } => Some("orbital"),
                 SceneObjectView::Group { .. } => None,
+                SceneObjectView::Geometry { .. } => None,
             })
             .collect();
         assert_eq!(

@@ -72,6 +72,9 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
             if (descendant) pending.push(descendant)
           }
           break
+        case 'geometry':
+          // A geometry object owns no points; it is not drawn until S2a2.
+          break
         default: {
           const unexpected: never = object
           throw new Error(`Unsupported scene object: ${String(unexpected)}`)

@@ -3,7 +3,7 @@ import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
-  type FragmentDisplayRun, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
+  type FragmentDisplayRun, GEOMETRY_KINDS, type GeometryBasis, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
   type OrbitalFill, type OrbitalKind, SHADED_ORBITAL_KINDS, type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   type SymbolKind, isImageOrientation, isImageCrop, imageCropFits, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
@@ -304,6 +304,26 @@ export function isOrbitalFields(value: Record<string, unknown>): value is Record
     (value.color === null || isCaptionColor(value.color))
 }
 
+/** One basis entry (P37 S2a1): exactly the keys `instance` and `atom` as strings, or exactly the key `object` as a string. */
+function isGeometryBasisEntry(value: unknown): value is GeometryBasis {
+  if (!isRecord(value)) return false
+  const keys = Object.keys(value).sort().join(',')
+  if (keys === 'atom,instance') return typeof value.instance === 'string' && typeof value.atom === 'string'
+  return keys === 'object' && typeof value.object === 'string'
+}
+
+/**
+ * The fields of a geometry object (P37 S2a1), read by the snapshot reader: a known kind, a basis of 2 to 64 entries, a value
+ * that is null or finite, and a colour that is null or canonical `#RRGGBB`. Per-kind arity, basis roles and value ranges are not
+ * checked here.
+ */
+function isGeometryFields(value: Record<string, unknown>): boolean {
+  return GEOMETRY_KINDS.some((kind) => kind === value.geometry) &&
+    Array.isArray(value.basis) && value.basis.length >= 2 && value.basis.length <= 64 && value.basis.every(isGeometryBasisEntry) &&
+    (value.value === null || isFiniteNumber(value.value)) &&
+    (value.color === null || isCaptionColor(value.color))
+}
+
 function isSceneObject(value: unknown): value is SceneObject {
   if (!isRecord(value) || typeof value.id !== 'string' || (value.parent !== null && typeof value.parent !== 'string')) return false
   switch (value.kind) {
@@ -335,6 +355,8 @@ function isSceneObject(value: unknown): value is SceneObject {
       return isSymbolFields(value)
     case 'orbital':
       return isOrbitalFields(value)
+    case 'geometry':
+      return isGeometryFields(value)
     default:
       return false
   }
