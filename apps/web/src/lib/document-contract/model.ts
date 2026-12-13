@@ -193,7 +193,7 @@ export type GeometryKind = 'centroid' | 'point_at_distance' | 'point_at_fraction
 export const GEOMETRY_KINDS: readonly GeometryKind[] = ['centroid', 'point_at_distance', 'point_at_fraction', 'line', 'plane', 'normal']
 /** One ordered basis entry: an atom placement or a geometry object. */
 export type GeometryBasis = { instance: string; atom: string } | { object: string }
-/** A measurement's kind (P37 S3a). Not drawn until S3b. */
+/** A measurement's kind (P37 S3a). Drawn since S3b. */
 export type MeasurementKind = 'distance' | 'angle' | 'dihedral'
 export const MEASUREMENT_KINDS: readonly MeasurementKind[] = ['distance', 'angle', 'dihedral']
 /** A measurement label's offset in pt (CONTRACT add_measurement): each value finite with |value| <= LABEL_OFFSET_LIMIT. */

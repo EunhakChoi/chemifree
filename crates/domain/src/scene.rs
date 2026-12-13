@@ -6,8 +6,8 @@
 //! symbols (free-floating glyphs with no chemical meaning), orbitals (free-floating outlines
 //! with no chemical meaning), geometry objects (points, lines, planes and normals derived live
 //! from atom placements and other geometry objects, with no chemical meaning, drawn since P37
-//! S2a2), and measurements (distance, angle and dihedral annotations evaluated live, not drawn
-//! until P37 S3b). Each object has exactly one parent, the page or a group, and its place among
+//! S2a2), and measurements (distance, angle and dihedral annotations evaluated live, drawn
+//! since P37 S3b). Each object has exactly one parent, the page or a group, and its place among
 //! that parent's children is its drawing order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
@@ -324,7 +324,7 @@ pub enum SceneObject {
     /// placements and other geometry objects. No chemical meaning; drawn since S2a2.
     Geometry(Geometry),
     /// A measurement (P37 S3a): a distance, angle or dihedral annotation on atom placements and
-    /// geometry objects, evaluated live. No chemical meaning; not drawn until S3b; never a basis.
+    /// geometry objects, evaluated live. No chemical meaning; drawn since S3b; never a basis.
     Measurement(Measurement),
 }
 

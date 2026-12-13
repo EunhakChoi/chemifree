@@ -7,7 +7,7 @@
 import type { TwoPointGraphicObject } from '@/editor/graphic-points'
 import type { DocumentView, GraphicMark, Position, RenderScene, SceneObjectLayout, ScenePages } from '@/lib/document-contract'
 import type { GraphicDash } from '@/lib/document-contract/model'
-import type { SymbolMark } from '@/lib/document-contract/render-scene'
+import type { MeasurementMark, SymbolMark } from '@/lib/document-contract/render-scene'
 
 /** A graphic of the layout, as `render.scene` lists it. */
 export type GraphicLayout = Extract<SceneObjectLayout, { kind: 'graphic' }>
@@ -24,6 +24,9 @@ export type OrbitalLayout = Extract<SceneObjectLayout, { kind: 'orbital' }>
 /** A geometry object of the layout, as `render.scene` lists it. */
 export type GeometryLayout = Extract<SceneObjectLayout, { kind: 'geometry' }>
 
+/** A measurement of the layout, as `render.scene` lists it. */
+export type MeasurementLayout = Extract<SceneObjectLayout, { kind: 'measurement' }>
+
 /** The snapshot that a layout or a failure belongs to: the document, its revision and the service process. */
 export interface SceneSnapshotKey {
   documentId: string
@@ -31,13 +34,14 @@ export interface SceneSnapshotKey {
   generation: number
 }
 
-/** The graphics, images, symbols, orbitals and geometry objects of one answered snapshot, by object id, and its page grid. */
+/** The graphics, images, symbols, orbitals, geometry objects and measurements of one answered snapshot, by object id, and its page grid. */
 export interface LaidOutScene extends SceneSnapshotKey {
   graphics: ReadonlyMap<string, GraphicLayout>
   images: ReadonlyMap<string, ImageLayout>
   symbols: ReadonlyMap<string, SymbolLayout>
   orbitals: ReadonlyMap<string, OrbitalLayout>
   geometries: ReadonlyMap<string, GeometryLayout>
+  measurements: ReadonlyMap<string, MeasurementLayout>
   /** The page grid of the answer, or null without a page setup. */
   pages: ScenePages | null
 }
@@ -72,25 +76,25 @@ type SceneReply = { kind: 'ok'; scene: RenderScene } | { kind: 'failed'; message
 /** The state with no layout and no failure. */
 export const EMPTY_SCENE_LAYOUT: SceneLayoutState = { layout: null, failure: null }
 
-/** The parts of a drawing that `render.scene` lays out: its graphics, images, symbols, orbitals and geometry objects, and its page grid. */
+/** The parts of a drawing that `render.scene` lays out: its graphics, images, symbols, orbitals, geometry objects and measurements, and its page grid. */
 export interface LayoutParts {
   graphics: boolean
   pages: boolean
 }
 
 /**
- * The parts of the drawing that `render.scene` is asked for: a graphic, an image, a symbol, an orbital or a geometry object, and a page
- * setup (the page grid is drawn from `pages`). The kinds (graphic, image, symbol, orbital, geometry) are the ones the web paints from
- * `render.scene` (docs/CONTRACT.md, the `render.scene` row; docs/ARCHITECTURE.md, "## Rendering"), and they must change with them.
+ * The parts of the drawing that `render.scene` is asked for: a graphic, an image, a symbol, an orbital, a geometry object or a measurement,
+ * and a page setup (the page grid is drawn from `pages`). The kinds (graphic, image, symbol, orbital, geometry, measurement) are the ones
+ * the web paints from `render.scene` (docs/CONTRACT.md, the `render.scene` row; docs/ARCHITECTURE.md, "## Rendering"), and they must change with them.
  */
 export function layoutPartsOf(document: DocumentView): LayoutParts {
   return {
-    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image' || object.kind === 'symbol' || object.kind === 'orbital' || object.kind === 'geometry') ?? false,
+    graphics: document.scene?.objects?.some((object) => object.kind === 'graphic' || object.kind === 'image' || object.kind === 'symbol' || object.kind === 'orbital' || object.kind === 'geometry' || object.kind === 'measurement') ?? false,
     pages: document.page_setup !== undefined && document.page_setup !== null,
   }
 }
 
-/** Whether `render.scene` is asked for the drawing: it has a graphic, an image, a symbol, an orbital, a geometry object or a page setup (see `layoutPartsOf`). */
+/** Whether `render.scene` is asked for the drawing: it has a graphic, an image, a symbol, an orbital, a geometry object, a measurement or a page setup (see `layoutPartsOf`). */
 export function wantsSceneLayout(document: DocumentView): boolean {
   const parts = layoutPartsOf(document)
   return parts.graphics || parts.pages
@@ -106,28 +110,30 @@ function onScreen(entry: SceneSnapshotKey | null, document: DocumentView): entry
   return entry !== null && entry.documentId === document.id
 }
 
-/** The graphics, images, symbols, orbitals and geometry objects of an answer, by object id. The other objects stay in the TypeScript geometry. */
+/** The graphics, images, symbols, orbitals, geometry objects and measurements of an answer, by object id. The other objects stay in the TypeScript geometry. */
 function layoutOf(key: SceneSnapshotKey, scene: RenderScene): LaidOutScene {
   const graphics = new Map<string, GraphicLayout>()
   const images = new Map<string, ImageLayout>()
   const symbols = new Map<string, SymbolLayout>()
   const orbitals = new Map<string, OrbitalLayout>()
   const geometries = new Map<string, GeometryLayout>()
+  const measurements = new Map<string, MeasurementLayout>()
   for (const object of scene.objects) {
     if (object.kind === 'graphic') graphics.set(object.id, object)
     else if (object.kind === 'image') images.set(object.id, object)
     else if (object.kind === 'symbol') symbols.set(object.id, object)
     else if (object.kind === 'orbital') orbitals.set(object.id, object)
     else if (object.kind === 'geometry') geometries.set(object.id, object)
+    else if (object.kind === 'measurement') measurements.set(object.id, object)
   }
-  return { ...key, graphics, images, symbols, orbitals, geometries, pages: scene.pages }
+  return { ...key, graphics, images, symbols, orbitals, geometries, measurements, pages: scene.pages }
 }
 
 /**
  * Asks the service for the layout of the drawing on screen: one request at a time, and one request per
  * snapshot. A reply is painted only when it lays out the snapshot on screen when it arrives. A request
  * that was retired (the document switched, the runner detached, no graphic, image, symbol, orbital, geometry
- * object or page setup is left) reports nothing.
+ * object, measurement or page setup is left) reports nothing.
  */
 export class SceneLayoutRunner {
   private state: SceneLayoutState = EMPTY_SCENE_LAYOUT
@@ -188,7 +194,7 @@ export class SceneLayoutRunner {
     if (!this.attached) return
     const { document, generation } = this.source
     if (!wantsSceneLayout(document)) {
-      // Without a graphic, an image, a symbol, an orbital, a geometry object or a page setup nothing is asked, and the layout of the last one removed is cleared.
+      // Without a graphic, an image, a symbol, an orbital, a geometry object, a measurement or a page setup nothing is asked, and the layout of the last one removed is cleared.
       this.retire()
       this.asked = null
       this.set(EMPTY_SCENE_LAYOUT)
@@ -418,6 +424,12 @@ export function graphicDashPaint(dash: GraphicDash, width: number): { strokeDash
       throw new Error(`Unhandled graphic dash: ${JSON.stringify(unhandled)}`)
     }
   }
+}
+
+/** The points of a measurement connector in order: the first mark's start, then every mark's end. No mark gives no point. */
+export function measurementConnectorPoints(marks: readonly MeasurementMark[]): Position[] {
+  if (marks.length === 0) return []
+  return [{ x: marks[0].x1, y: marks[0].y1 }, ...marks.map((mark) => ({ x: mark.x2, y: mark.y2 }))]
 }
 
 /** One mark moved by `delta`. Every point is copied, so the mark that was given is not changed. */

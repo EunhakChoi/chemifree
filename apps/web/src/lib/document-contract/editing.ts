@@ -221,7 +221,7 @@ export type Command =
   | { op: 'add_geometry'; geometry: GeometryKind; basis: GeometryBasis[]; value?: number | null; color?: string | null; parent?: string; index?: number }
   /** Replaces the value and/or colour; an absent key keeps it. */
   | { op: 'update_geometry'; object: string; value?: number | null; color?: string | null }
-  /** A measurement (P37 S3a); the basis is ordered and immutable, atoms and objects may be `$N`. Evaluated live, never stored; not drawn until S3b. */
+  /** A measurement (P37 S3a); the basis is ordered and immutable, atoms and objects may be `$N`. Evaluated live, never stored; drawn since S3b. */
   | { op: 'add_measurement'; measurement: MeasurementKind; basis: GeometryBasis[]; label_offset?: LabelOffset; color?: string | null; parent?: string; index?: number }
   /** Replaces the label offset and/or colour; an absent key keeps it, and label_offset is never null. */
   | { op: 'update_measurement'; object: string; label_offset?: LabelOffset; color?: string | null }

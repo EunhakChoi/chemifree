@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react'
 
-import { captionRunStyle } from '@/editor/caption-style'
+import { captionRunStyle, labelFontProps } from '@/editor/caption-style'
 import type { Box } from '@/editor/label'
 import type { DocumentSettings, Position, SceneObject } from '@/lib/document-contract'
 import { cn } from '@/lib/utils'
@@ -15,14 +15,15 @@ export function SceneCaption({ object, box, settings, selected, delta, onPointer
   onPointerDown: (event: PointerEvent<SVGGElement>) => void
 }) {
   const size = settings.label_size_pt
+  const labelFont = labelFontProps(settings.label_font)
   const styledRuns = object.runs.map((run) => ({ run, runStyle: captionRunStyle(run, settings) }))
   function renderText(shadow: boolean) {
     return (
       <text aria-hidden={shadow || undefined} pointerEvents={shadow ? 'none' : undefined}
         data-caption-shadow-text={shadow ? object.id : undefined} x={object.anchor.x} y={object.anchor.y} xmlSpace="preserve" style={{ whiteSpace: 'pre', direction: 'ltr', unicodeBidi: 'isolate' }}
         textAnchor="start" data-caption-alignment={object.alignment} data-caption-anchor-x={object.anchor.x}
-        className={cn('fill-foreground stroke-foreground', settings.label_font === 'sans-serif' && 'font-sans')}
-        fontFamily={settings.label_font === 'sans-serif' ? undefined : settings.label_font}
+        className={cn('fill-foreground stroke-foreground', labelFont.fontClass)}
+        fontFamily={labelFont.fontFamily}
         fontSize={size} data-caption-text={shadow ? undefined : object.id} role={shadow ? undefined : "img"}
         aria-label={shadow ? undefined : `Caption ${object.id}: ${object.runs.map((run) => run.text).join('')}`}>
         {styledRuns.map(({ run, runStyle }, index) => {

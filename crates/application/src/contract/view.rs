@@ -195,7 +195,7 @@ pub enum SceneObjectView {
         color: Option<String>,
     },
     /// A measurement (P37 S3a): its kind, ordered basis, label offset in pt and colour (null is
-    /// the default). No measured values: see `document.geometry_inspect`. Not drawn until S3b.
+    /// the default). No measured values: see `document.geometry_inspect`. Drawn since S3b.
     /// Always all keys.
     Measurement {
         id: String,

@@ -10,9 +10,10 @@ import { SceneOrbital } from '@/editor/scene-orbital'
 import { orbitalFitCorners } from '@/editor/orbital-geometry'
 import { SceneSymbol } from '@/editor/scene-symbol'
 import { SceneGeometryMarks } from '@/editor/scene-geometry-marks'
+import { SceneMeasurement } from '@/editor/scene-measurement'
 import { geometryMarkPoints } from '@/editor/geometry-marks'
 import { symbolFitCorners } from '@/editor/symbol-geometry'
-import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type OrbitalLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
+import { heldPreviewActive, layoutPartsOf, measurementConnectorPoints, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type OrbitalLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
 import { symbolCreationCurrent, type SymbolCreation } from '@/editor/symbol-creation'
 import { orbitalCreationCurrent, type OrbitalCreation } from '@/editor/orbital-creation'
@@ -469,8 +470,10 @@ export function StructureCanvas({
           ...(document.scene?.objects?.flatMap((object) => object.kind === 'graphic' ? object.points : object.kind === 'caption' ? [object.anchor] : object.kind === 'image' ? imageCorners(object) : object.kind === 'symbol' ? symbolFitCorners(object.position) : object.kind === 'orbital' ? orbitalFitCorners(object.position, object.size) : []) ?? []),
           // Geometry marks exist only in the render.scene layout (P37 S2b): every line end and outline vertex counts once that layout is painted.
           ...(laidOut ? [...laidOut.geometries.values()].flatMap((layout) => geometryMarkPoints(layout.marks)) : []),
+          // Measurement connectors and label boxes exist only in the render.scene layout (P37 S3b).
+          ...(laidOut ? [...laidOut.measurements.values()].flatMap((layout) => measurementConnectorPoints(layout.marks)) : []),
         ],
-        [...(pageGrid?.cells.map((cell) => cell.rect) ?? []), ...captionBoxes.values(), ...drawings.flatMap((drawing) => [
+        [...(pageGrid?.cells.map((cell) => cell.rect) ?? []), ...captionBoxes.values(), ...(laidOut ? [...laidOut.measurements.values()].map((layout) => layout.box) : []), ...drawings.flatMap((drawing) => [
           ...drawing.view.atoms.flatMap((atom) => labelBox(drawing.labels, atom.id, atom.position) ?? []),
           ...(drawing.frame ? [drawing.frame.box] : []),
           // Group labels are an overlay, but a clipped one is unreadable: they count only while drawn.
@@ -1197,8 +1200,11 @@ export function StructureCanvas({
       <PageGridLayer pages={pageGrid} unitsPerPixel={unitsPerPixel} />
       {sceneObjects ? sceneObjects.map((object) => {
         if (object.kind === 'group') return null
-        // A measurement is not drawn until P37 S3b.
-        if (object.kind === 'measurement') return null
+        // A measurement (P37 S3b) is painted from its render.scene layout only, with no pointer target: selection, forms and tools are
+        // S3c. Like geometry marks, it stays where the last layout put it during a drag until the edit lands.
+        if (object.kind === 'measurement') return (
+          <SceneMeasurement key={object.id} id={object.id} layout={laidOut?.measurements.get(object.id) ?? null} settings={settingsOf(document)} />
+        )
         if (object.kind === 'image') return (
           <SceneImage key={object.id} object={object} box={imageBox(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
             onPointerDown={scenePress(object.id)} />
@@ -1435,9 +1441,9 @@ function ChunkText({ chunk, at, shadow = false, ...rest }: { chunk: LabelChunk; 
 /**
  * The runs of instances that share one chemical shadow group, keyed by the id of each run's first
  * drawing (null without a scene). Instances paint in scene order, each over what precedes it, so an
- * image, graphic, caption, symbol, orbital or geometry object ends a run: the instances after it paint
- * above it. A `group` and a measurement (not drawn until P37 S3b) paint nothing, and an instance without a drawing paints
- * nothing, so none of them ends a run. A run with no shadowed label gets no group.
+ * image, graphic, caption, symbol, orbital, geometry object or measurement ends a run: the instances after it paint
+ * above it. A `group` paints nothing, and an instance without a drawing paints nothing, so neither ends a run.
+ * A run with no shadowed label gets no group.
  */
 function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: readonly Drawing[]): ReadonlyMap<string | null, readonly Drawing[]> {
   // Like Array.prototype.find, the first drawing with an id wins.
@@ -1451,7 +1457,6 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
     for (const object of objects) {
       switch (object.kind) {
         case 'group':
-        case 'measurement':
           break
         case 'image':
         case 'caption':
@@ -1459,6 +1464,7 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
         case 'symbol':
         case 'orbital':
         case 'geometry':
+        case 'measurement':
           current = null
           break
         case 'instance': {

@@ -4,8 +4,9 @@
 //!
 //! A unit is either one connected component of an instance, which is the instance's id with that
 //! component's atoms, or one outermost scene object that is a graphic, image, caption, group,
-//! symbol, orbital or geometry object. A geometry object's ink is that of its marks (P37 S2a2);
-//! one the layout draws no marks for is not a unit. A measurement is not a unit either (P37 S3a).
+//! symbol, orbital, geometry or measurement object. A geometry object's ink is that of its marks
+//! (P37 S2a2); one the layout draws no marks for is not a unit. A measurement's ink is its
+//! connector and label box (P37 S3b); one with no computable 2D point is not a unit.
 //! A group is one unit whose ink is the union of its descendants, and an instance inside a group
 //! belongs to that unit only. A unit belongs to the cell whose rectangle its ink overlaps most,
 //! with a tie going to the lowest row-major index. It is `crossing` when its ink is not inside
@@ -35,8 +36,8 @@ pub struct PageRect {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum PageUnit {
-    /// A scene object that is a graphic, image, caption, group, symbol, orbital or geometry
-    /// object, by its id.
+    /// A scene object that is a graphic, image, caption, group, symbol, orbital, geometry or
+    /// measurement object, by its id.
     Object { object: String },
     /// One connected component of an instance: the instance's id and the component's atoms in
     /// ascending serial order.
@@ -190,7 +191,7 @@ pub(crate) fn page_units(view: &DocumentView, layout: &DrawingLayout) -> Option<
 /// Every unit of `view` with its ink, in the order of `scene.roots`. A root instance gives one unit
 /// per connected component of the graph. Any other root gives one unit, whose ink is the ink of the
 /// object and of everything under it, and `None` when the layout draws none. A geometry object
-/// with no marks and a measurement (P37 S3a) give no unit at all.
+/// with no marks and a measurement with no computable 2D point (P37 S3b) give no unit at all.
 pub(super) fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUnit, Option<Ink>)> {
     let lookup = Lookup::new(view, layout);
     let graph_components = components(view);
@@ -214,14 +215,12 @@ pub(super) fn units(view: &DocumentView, layout: &DrawingLayout) -> Vec<(PageUni
                     listed.push((unit, ink));
                 }
             }
-            Some(SceneObjectView::Geometry { id, .. })
-                if !lookup.painted.contains_key(id.as_str()) =>
-            {
-                // A geometry object the layout draws no marks for is no unit: it has nothing to place.
-            }
-            Some(SceneObjectView::Measurement { .. }) => {
-                // A measurement draws nothing until P37 S3b, so it is never a unit: never
-                // `off_grid`, and no `pdf_off_grid` loss.
+            Some(
+                SceneObjectView::Geometry { id, .. } | SceneObjectView::Measurement { id, .. },
+            ) if !lookup.painted.contains_key(id.as_str()) => {
+                // A geometry object without marks (P37 S2a2), or a measurement with no computable
+                // 2D point (P37 S3b), draws nothing, so it is no unit: never `off_grid`, no
+                // `pdf_off_grid` loss.
             }
             _ => {
                 let unit = PageUnit::Object {
@@ -311,7 +310,9 @@ impl<'a> Lookup<'a> {
     /// children's. An instance's is the union of the atoms it draws. A graphic's, image's,
     /// caption's, symbol's, orbital's or geometry object's is the ink the layout gives it, which
     /// is `None` when the layout draws none. A geometry object's is its marks' ink, `None` when it
-    /// has no entry (P37 S2a2); `units` leaves such an object out. A measurement has no ink.
+    /// has no entry (P37 S2a2); `units` leaves such an object out. A measurement's is its connector
+    /// and label box ink, `None` when it has no entry (P37 S3b); `units` leaves such a measurement
+    /// out too.
     fn subtree_ink(&self, id: &str) -> Option<Ink> {
         match self.objects.get(id)? {
             SceneObjectView::Group { children, .. } => {
@@ -364,7 +365,8 @@ fn layout_id(object: &ObjectLayout) -> &str {
         | ObjectLayout::Image { id, .. }
         | ObjectLayout::Symbol { id, .. }
         | ObjectLayout::Orbital { id, .. }
-        | ObjectLayout::Geometry { id, .. } => id,
+        | ObjectLayout::Geometry { id, .. }
+        | ObjectLayout::Measurement { id, .. } => id,
         ObjectLayout::Caption(caption) => &caption.id,
     }
 }

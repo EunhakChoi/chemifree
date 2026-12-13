@@ -51,3 +51,8 @@ export function captionRunStyle(
 export function captionTextAnchor(alignment: CaptionAlignment): 'start' | 'middle' | 'end' {
   return TEXT_ANCHORS[alignment]
 }
+
+/** The label font as SVG text attributes: the theme sans class for `sans-serif`, else an explicit family. */
+export function labelFontProps(font: LabelFont): { fontFamily: string | undefined, fontClass: string | undefined } {
+  return font === 'sans-serif' ? { fontFamily: undefined, fontClass: 'font-sans' } : { fontFamily: font, fontClass: undefined }
+}

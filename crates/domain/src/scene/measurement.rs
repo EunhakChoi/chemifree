@@ -1,7 +1,7 @@
 //! Measurements (P37 S3a): distance, angle and dihedral annotations on atom placements and
 //! geometry objects. A measurement stores only its kind, its ordered basis, its label offset and
 //! its colour; its value is evaluated live and never stored. It is an annotation, not a
-//! constraint, has no chemical meaning and is not drawn until P37 S3b.
+//! constraint, has no chemical meaning and is drawn since P37 S3b.
 
 use std::collections::BTreeSet;
 

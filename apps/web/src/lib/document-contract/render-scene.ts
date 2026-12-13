@@ -1,9 +1,9 @@
-import { GEOMETRY_KINDS, isImageCrop, isImageOrientation, type GeometryKind, type GraphicStyle, type ImageCrop, type ImageOrientation, type Position } from '@/lib/document-contract/model'
+import { GEOMETRY_KINDS, isImageCrop, isImageOrientation, MEASUREMENT_KINDS, type GeometryKind, type GraphicStyle, type ImageCrop, type ImageOrientation, type MeasurementKind, type Position } from '@/lib/document-contract/model'
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 import { isCaptionColor, isGraphicStyle } from '@/lib/document-contract/readers'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-11'
+export const SCENE_MODEL = 'chemifree-scene-12'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -33,8 +33,19 @@ export type GeometryState = 'ok' | 'coincident_points' | 'collinear_points' | 'n
 export const GEOMETRY_STATES: readonly GeometryState[] = ['ok', 'coincident_points', 'collinear_points', 'needs_3d', 'mixed_instances', 'not_applicable', 'basis_degenerate']
 /** The stroke width of every geometry mark in pt (`GEOMETRY_STROKE_PT`, crates/application/src/svg/scene.rs); render.scene does not repeat it. */
 export const GEOMETRY_STROKE_PT = 0.8
+/** One dashed segment of a measurement connector (P37 S3b); each starts where the one before ends, so the connector draws as one polyline. */
+export type MeasurementMark = Extract<GraphicMark, { shape: 'line' }>
+/** Which value a measurement label shows (`MeasurementShown`, crates/application/src/svg/scene.rs): 3D, 2D marked ' (2D)', or 'n/a'. */
+export type MeasurementShown = '3d' | '2d' | 'none'
+export const MEASUREMENT_SHOWN: readonly MeasurementShown[] = ['3d', '2d', 'none']
+/** The connector stroke width in pt (`MEASUREMENT_STROKE_PT`, crates/application/src/svg/scene.rs); render.scene does not repeat it. */
+export const MEASUREMENT_STROKE_PT = 0.8
+/** The connector dash and gap in pt (`MEASUREMENT_DASH`, crates/application/src/svg/writer.rs). */
+export const MEASUREMENT_DASH = '3 2'
+/** How far below its anchor a measurement label's baseline sits, in em of the label size (`centred_baseline`, crates/application/src/svg/caption.rs): (1.0 - 0.4) / 2. */
+export const MEASUREMENT_BASELINE_EM = 0.3
 
-/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images, symbols, orbitals and geometry objects from it. */
+/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images, symbols, orbitals, geometry objects and measurements from it. */
 export type SceneObjectLayout =
   | { kind: 'instance'; id: string }
   | { kind: 'caption'; id: string }
@@ -48,10 +59,12 @@ export type SceneObjectLayout =
   | { kind: 'orbital'; id: string; marks: OrbitalMark[]; color: string | null }
   /** `state` is the 2D state of a point kind or a line, the 3D state of a plane or normal; `color` null draws the theme foreground. */
   | { kind: 'geometry'; id: string; geometry: GeometryKind; state: GeometryState; marks: GeometryMark[]; color: string | null }
+  /** A measurement (P37 S3b): `anchor` is the label centre, `box` the reserved label box; `color` null draws the theme foreground. */
+  | { kind: 'measurement'; id: string; measurement: MeasurementKind; shown: MeasurementShown; text: string; anchor: Position; box: { x: number; y: number; width: number; height: number }; marks: MeasurementMark[]; color: string | null }
 
 /**
  * A unit on the page grid: one connected component of a root instance, or one outermost graphic, image,
- * symbol, orbital, geometry object, caption or group.
+ * symbol, orbital, geometry object, measurement, caption or group.
  */
 export type PageUnit = { instance: string; atoms: string[] } | { object: string }
 
@@ -94,7 +107,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-11` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-12` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
  * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
@@ -151,7 +164,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return { kind: 'caption', id }
     case 'graphic': {
       const { width } = value
-      // Every chemifree-scene-11 graphic carries `style`, null included, so an absent key is refused.
+      // Every chemifree-scene-12 graphic carries `style`, null included, so an absent key is refused.
       const style = value.style === null ? null : isGraphicStyle(value.style) ? value.style : undefined
       if (!isPositiveNumber(width) || style === undefined) return null
       const marks = readList(value.marks, readMark)
@@ -159,7 +172,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
     }
     case 'image': {
       const { x, y, width, height, orientation, crop } = value
-      // Every chemifree-scene-11 image carries `crop`, null included, so an absent key is refused.
+      // Every chemifree-scene-12 image carries `crop`, null included, so an absent key is refused.
       if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isPositiveNumber(width) || !isPositiveNumber(height) ||
           !isImageOrientation(orientation) || !(crop === null || isImageCrop(crop))) {
         return null
@@ -176,19 +189,19 @@ function readObject(value: unknown): SceneObjectLayout | null {
       }
     }
     case 'symbol': {
-      // Every chemifree-scene-11 symbol carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-12 symbol carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const marks = readList(value.marks, readSymbolMark)
       return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'symbol', id, marks, color }
     }
     case 'orbital': {
-      // Every chemifree-scene-11 orbital carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-12 orbital carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const marks = readList(value.marks, readOrbitalMark)
       return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'orbital', id, marks, color }
     }
     case 'geometry': {
-      // Every chemifree-scene-11 geometry entry carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-12 geometry entry carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const geometry = GEOMETRY_KINDS.find((kind) => kind === value.geometry)
       const state = GEOMETRY_STATES.find((code) => code === value.state)
@@ -196,6 +209,20 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return color === undefined || geometry === undefined || state === undefined || marks === null || marks.length === 0
         ? null
         : { kind: 'geometry', id, geometry, state, marks, color }
+    }
+    case 'measurement': {
+      // Every chemifree-scene-12 measurement entry carries `color`, null included, so an absent key is refused.
+      const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
+      const measurement = MEASUREMENT_KINDS.find((kind) => kind === value.measurement)
+      const shown = MEASUREMENT_SHOWN.find((code) => code === value.shown)
+      const { text } = value
+      const anchor = readPoint(value.anchor)
+      const box = readViewBox(value.box)
+      const marks = readMeasurementMarks(value.marks)
+      return color === undefined || measurement === undefined || shown === undefined || typeof text !== 'string' || text === '' ||
+        anchor === null || box === null || marks === null
+        ? null
+        : { kind: 'measurement', id, measurement, shown, text, anchor, box, marks, color }
     }
     default:
       return null
@@ -256,6 +283,25 @@ function readMark(value: unknown): GraphicMark | null {
 function readGeometryMark(value: unknown): GeometryMark | null {
   const mark = readMark(value)
   return mark !== null && (mark.shape === 'line' || mark.shape === 'polygon') ? mark : null
+}
+
+/**
+ * Reads a measurement connector: one to three line marks, each starting where the one before ends. Anything else
+ * returns null, which refuses the reply.
+ */
+function readMeasurementMarks(value: unknown): MeasurementMark[] | null {
+  const marks = readList(value, readMark)
+  if (marks === null || marks.length < 1 || marks.length > 3 || !marks.every(isLineMark)) return null
+  let previous: MeasurementMark | null = null
+  for (const mark of marks) {
+    if (previous !== null && (mark.x1 !== previous.x2 || mark.y1 !== previous.y2)) return null
+    previous = mark
+  }
+  return marks
+}
+
+function isLineMark(mark: GraphicMark): mark is MeasurementMark {
+  return mark.shape === 'line'
 }
 
 /** Reads one mark of a symbol. A shape that the model does not list returns null. */

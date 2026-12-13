@@ -544,7 +544,7 @@ fn check_no_display_loss(display: &DrawnDisplay) -> TestResult {
         "{name}: the export's only loss is the graph as data"
     );
     assert_eq!(
-        exported["model_id"], "chemifree-svg-12",
+        exported["model_id"], "chemifree-svg-13",
         "{name}: the export names its markup version"
     );
     let reply = scene(&application, &id)?;
@@ -554,7 +554,7 @@ fn check_no_display_loss(display: &DrawnDisplay) -> TestResult {
         "{name}: render.scene leaves no loss out of the layout"
     );
     assert_eq!(
-        reply["result"]["model"], "chemifree-scene-11",
+        reply["result"]["model"], "chemifree-scene-12",
         "{name}: the layout names its scene version"
     );
     Ok(())

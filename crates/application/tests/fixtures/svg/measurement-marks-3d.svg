@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="79.84pt" height="56.8pt" viewBox="90.08 86.6 79.84 56.8">
+<g>
+<g fill="#000000" font-family="sans-serif">
+<text x="100" y="100" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">C</tspan></text>
+<text x="130" y="100" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">C</tspan></text>
+<text x="120" y="130" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">C</tspan></text>
+<text x="160" y="130" text-anchor="middle" dominant-baseline="central" xml:space="preserve"><tspan font-size="12" font-weight="500">C</tspan></text>
+</g>
+</g>
+<g fill="none" stroke="#000000" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round">
+<polygon points="112.17,106 124.17,106 121.17,114 109.17,114"/>
+</g>
+<g>
+<polyline points="100,100 130,100" fill="none" stroke="#000000" stroke-width="0.8" stroke-dasharray="3 2" stroke-linecap="butt" stroke-linejoin="round"/>
+<text x="115" y="103.6" text-anchor="middle" xml:space="preserve" font-family="sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#000000">2.83 Å</text>
+</g>
+<g>
+<polyline points="160,130 116.67,110" fill="none" stroke="#000000" stroke-width="0.8" stroke-dasharray="3 2" stroke-linecap="butt" stroke-linejoin="round"/>
+<text x="138.33" y="123.6" text-anchor="middle" xml:space="preserve" font-family="sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#000000">3.10 Å</text>
+</g>
+<g>
+<polyline points="100,100 130,100 120,130" fill="none" stroke="#000000" stroke-width="0.8" stroke-dasharray="3 2" stroke-linecap="butt" stroke-linejoin="round"/>
+<text x="120.27" y="110.62" text-anchor="middle" xml:space="preserve" font-family="sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#000000">132.9°</text>
+</g>
+<g>
+<polyline points="100,100 130,100 120,130 160,130" fill="none" stroke="#000000" stroke-width="0.8" stroke-dasharray="3 2" stroke-linecap="butt" stroke-linejoin="round"/>
+<text x="125" y="118.6" text-anchor="middle" xml:space="preserve" font-family="sans-serif" font-size="12" font-weight="normal" font-style="normal" fill="#000000">120.3°</text>
+</g>
+</svg>

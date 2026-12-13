@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S3b: 측정 그리기
+
+바탕 2D 점을 잇는 0.8 pt 점선(3 2)과 값 라벨(3D ok면 3D, 아니면 2D 값에 " (2D)", 둘 다 없으면 "n/a"; Å은 소수 2자리, 각은 1자리)을 `svg/measurement_marks.rs`가 배치한다. 라벨 상자는 캡션 예약(`caption::centred_reservation`)을 쓰되, 공유 글자 폭 표에 없는 `.`·공백·`-`·괄호·`°`·`Å`·`/`는 측정 전용 상한(번들 글꼴 실측 이상)을 쓴다(1.1 em 대체 폭이면 라벨이 1.6배 넓어 페이지 경계를 넘었다). 모델 `chemifree-svg-13`/`chemifree-scene-12`. 웹은 그리기만 한다(`scene-measurement.tsx`, 기준선 0.3 em 상수는 Rust 골든으로 검사). 남긴 것: 측정만 있는 그림의 배치 실패 문구가 여전히 "Graphics and images"라고 한다. 시험: `crates/application/tests/measurement_draw.rs`(골든 `fixtures/svg/measurement-marks-*`), `scripts/web-measurement-client-check.mjs`, `test:browser:measurement-draw`. 다음: S3c(웹 도구).
+
 ## P37 S3a: 측정 모델
 
 사용자 결정(2026-12-13): 3D 좌표 없는 이면각은 거절, 라벨은 3D 우선·없으면 2D에 "(2D)"(S3b). 장면 종류 `measurement`(distance [P,P]/[P,line]/[P,plane], angle [P,V,P]/선·평면 쌍, dihedral [P,P,P,P]), 명령 `add_measurement`·`update_measurement`, 거절 `measurement_invalid`·`geometry_needs_3d`·`geometry_mixed_instances`, 삭제 `reference_in_use`. 값은 `document.geometry_inspect`의 `measurements`(모델 `chemifree-geometry-2`), 2D 거리는 pt×1.523/결합 길이, 이면각은 IUPAC 부호. 네이티브 v40(`label_offset` 필수). 계산은 `crates/domain/src/document/geometry/measurement.rs`·`evaluate/`. 아직 그리지 않는다. 남긴 것: checks.rs의 몇몇 오래된 버전 범위 문구(label_weight 등, 이번 변경과 무관). 시험: `crates/application/tests/measurement_*.rs`, `crates/providers/tests/measurement_format.rs`. 다음: S3b(라벨·연결선 그리기), S3c(웹).

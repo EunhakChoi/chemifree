@@ -1,7 +1,7 @@
 //! Measurement scene objects over the operation boundary (P37 S3a): `add_measurement` and
 //! `update_measurement` with their refusals, the stored records, the reference rules of deletion,
 //! undo, redo and save as copy, the scene clipboard and page duplicate rules, the edits that skip
-//! measurements, the exports and render that a measurement leaves unchanged, and the catalog rows.
+//! measurements, the exports and render that a measurement draws (P37 S3b), and the catalog rows.
 //! Each check compares whole records or exact values, so a dropped guard or a changed record fails
 //! where it happens. The wire helpers are in `support/image_wire.rs`.
 
@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 mod image_wire;
 
 use image_wire::{
-    App, TestResult, app, assert_point, call, content_bytes, content_of, create, history, id_of,
-    line_command, point_of, revision_of, snapshot, transact,
+    App, EPSILON, TestResult, app, assert_point, call, content_bytes, content_of, create, history,
+    id_of, line_command, point_of, revision_of, snapshot, transact,
 };
 
 /// The coordinates that the tests store. They are exact binary fractions, so a stored value reads back
@@ -292,6 +292,18 @@ fn number_of(object: &Value, key: &str) -> TestResult<f64> {
         .as_f64()
         .ok_or_else(|| format!("{object} has no number for {key}"))
         .map_err(Into::into)
+}
+
+/// The left, top, right and bottom edges in pt of the box `{x, y, width, height}`.
+fn edges_of(boxed: &Value) -> TestResult<(f64, f64, f64, f64)> {
+    let left = number_of(boxed, "x")?;
+    let top = number_of(boxed, "y")?;
+    Ok((
+        left,
+        top,
+        left + number_of(boxed, "width")?,
+        top + number_of(boxed, "height")?,
+    ))
 }
 
 /// The x and y in pt of each placed atom of instance `instance`, by atom ID.
@@ -1714,13 +1726,19 @@ fn page_duplicate_copies_a_measurement_resting_on_copied_atoms_after_its_geometr
     let directory = tempfile::tempdir()?;
     let application = app(directory.path());
     let (id, near, far) = page_with_two_centroids(&application)?;
+    // A label is ink (P37 S3b), and a unit that crosses the printable area of its cell blocks the duplicate. The two
+    // labels on cell 0 stay inside the printable area (x 20 to 180) at their default offset: the first, about
+    // 72 pt wide around x 73, is x 37 to 109.
     accepted(
         &application,
         &id,
         json!([
             measure("distance", on_atoms(&["a1", "a2"])),
             measure("distance", json!([object_entry(&near), placed("s1", "a3")])),
-            measure("distance", json!([object_entry(&far), placed("s1", "a1")])),
+            // Its basis is the far centroid and a4, neither copied, and its connector and label lie
+            // far from cell 0 and cell 1 (a connector to a1 would put ink in both cells, which is a
+            // page unit of its own and blocks the duplicate).
+            measure("distance", json!([object_entry(&far), placed("s1", "a4")])),
         ]),
     )?;
     let before = snapshot(&application, &id)?;
@@ -2126,8 +2144,12 @@ fn selection_scope_lists_a_measurement_without_positions_or_graphics() -> TestRe
     Ok(())
 }
 
+/// A measurement on a page draws its connector and label (P37 S3b), so the SVG differs and the layout gains one
+/// measurement entry, which the page lists as a member of cell 0. The offset (12, -2) puts the 72.04 pt label box
+/// inside the printable area (x 48.98 to 121.02), so the losses stay those of the same document without it. The
+/// label reaches past the old view box, so the view box must grow to hold it.
 #[test]
-fn exports_and_render_are_unchanged_by_a_measurement_on_a_page() -> TestResult {
+fn a_measurement_on_a_page_draws_and_adds_no_loss() -> TestResult {
     let directory = tempfile::tempdir()?;
     let application = app(directory.path());
     let id = create(&application)?;
@@ -2153,7 +2175,7 @@ fn exports_and_render_are_unchanged_by_a_measurement_on_a_page() -> TestResult {
             with(
                 measure("distance", on_atoms(&["a1", "a2"])),
                 "label_offset",
-                json!({"dx": 3.0, "dy": -2.0}),
+                json!({"dx": 12.0, "dy": -2.0}),
             ),
             "color",
             json!("#0000FF"),
@@ -2169,20 +2191,25 @@ fn exports_and_render_are_unchanged_by_a_measurement_on_a_page() -> TestResult {
     let [svg_after, png_after, pdf_after] = after_exports.as_slice() else {
         return Err("three exports are expected after the edit".into());
     };
-    assert_eq!(
-        content_of(svg_after)?,
+    let svg_after_text = content_of(svg_after)?;
+    assert_ne!(
+        svg_after_text,
         content_of(svg)?,
-        "the SVG is byte-identical"
+        "the SVG draws the measurement"
     );
-    assert_eq!(
+    assert!(
+        svg_after_text.contains("1.52 \u{00C5} (2D)"),
+        "the SVG draws the label of the 30 pt distance: {svg_after}"
+    );
+    assert_ne!(
         content_bytes(png_after)?,
         content_bytes(png)?,
-        "the PNG is byte-identical"
+        "the PNG draws the measurement"
     );
-    assert_eq!(
+    assert_ne!(
         content_bytes(pdf_after)?,
         content_bytes(pdf)?,
-        "the PDF is byte-identical"
+        "the PDF draws the measurement"
     );
     for (reply, earlier) in after_exports.iter().zip(before_exports.iter()) {
         assert_eq!(
@@ -2200,53 +2227,110 @@ fn exports_and_render_are_unchanged_by_a_measurement_on_a_page() -> TestResult {
         "a measurement is no page unit, so it adds no pdf_off_grid loss: {pdf_after}"
     );
 
-    for key in [
-        "layout",
-        "pages",
-        "view_box",
-        "not_laid_out",
-        "model",
-        "font_table",
-    ] {
+    let layout_before = before_render["layout"]["objects"]
+        .as_array()
+        .ok_or("render.scene lists no layout objects")?;
+    let layout_after = after_render["layout"]["objects"]
+        .as_array()
+        .ok_or("render.scene lists no layout objects")?;
+    assert_eq!(
+        layout_after.len(),
+        layout_before.len() + 1,
+        "the layout gains exactly one entry"
+    );
+    let measurement_layouts = layout_after
+        .iter()
+        .filter(|object| object["kind"] == "measurement")
+        .count();
+    assert_eq!(
+        measurement_layouts, 1,
+        "the layout gains exactly one measurement entry"
+    );
+    let measurement_layout = layout_after
+        .iter()
+        .find(|object| object["kind"] == "measurement")
+        .ok_or("the layout lists no measurement entry")?;
+    let (view_left, view_top, view_right, view_bottom) = edges_of(&after_render["view_box"])?;
+    let (left, top, right, bottom) = edges_of(&measurement_layout["box"])?;
+    assert!(
+        view_left <= left + EPSILON
+            && view_top <= top + EPSILON
+            && right <= view_right + EPSILON
+            && bottom <= view_bottom + EPSILON,
+        "the view box {} holds the label box {} of the measurement",
+        after_render["view_box"],
+        measurement_layout["box"]
+    );
+    for key in ["not_laid_out", "font_table"] {
         assert_eq!(
             after_render[key], before_render[key],
             "render.scene's {key} is unchanged by a measurement"
         );
     }
     assert_eq!(
-        after_render["model"], "chemifree-scene-11",
-        "the scene model id is unchanged"
+        before_render["model"], "chemifree-scene-12",
+        "the scene model id before the measurement"
+    );
+    assert_eq!(
+        after_render["model"], "chemifree-scene-12",
+        "the scene model id after the measurement"
     );
     assert!(
-        !page_lists_object(&after_render["pages"], &measurement)?,
-        "no page list names the measurement: {after_render}"
+        page_lists_object(&after_render["pages"], &measurement)?,
+        "the page lists the measurement as a member of cell 0: {after_render}"
     );
     assert_eq!(
         after_render["pages"]["off_grid"],
         json!([]),
-        "a page setup whose cells hold no measurement gives no off_grid entry"
+        "a measurement inside cell 0 gives no off_grid entry"
     );
     Ok(())
 }
 
+/// A measurement to a point at distance on two coincident atoms has no 2D point, so it has no ink (P37 S3b) and
+/// its selection has no region.
 #[test]
 fn an_export_region_of_only_a_measurement_is_region_empty() -> TestResult {
     let directory = tempfile::tempdir()?;
     let application = app(directory.path());
-    let base = base_document(&application)?;
+    let id = create(&application)?;
     accepted(
         &application,
-        &base.id,
-        json!([measure("distance", on_atoms(&["a1", "a2"]))]),
+        &id,
+        json!([
+            {"op": "add_atom", "element": "C", "position": {"x": 100, "y": 100}},
+            {"op": "add_atom", "element": "C", "position": {"x": 100, "y": 100}},
+            {"op": "add_atom", "element": "C", "position": {"x": 150, "y": 150}},
+        ]),
     )?;
-    let measurement = kind_id(&snapshot(&application, &base.id)?, "measurement")?;
+    accepted(
+        &application,
+        &id,
+        json!([with(
+            geometry("point_at_distance", on_atoms(&["a1", "a2"])),
+            "value",
+            json!(1.0),
+        )]),
+    )?;
+    let point = only_id(&snapshot(&application, &id)?, "point object", |object| {
+        object["kind"] == "geometry"
+    })?;
+    accepted(
+        &application,
+        &id,
+        json!([measure(
+            "distance",
+            json!([placed("s1", "a3"), object_entry(&point)]),
+        )]),
+    )?;
+    let measurement = kind_id(&snapshot(&application, &id)?, "measurement")?;
     for format in ["svg", "png", "pdf"] {
         let reply = call(
             &application,
             "document.export",
             export_parameters(
                 format,
-                &base.id,
+                &id,
                 Some(json!({"kind": "selection", "selection": {"objects": [measurement]}})),
             ),
         )?;

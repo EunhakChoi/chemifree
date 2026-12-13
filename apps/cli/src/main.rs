@@ -1000,7 +1000,7 @@ fn document_text(response: &DocumentResponse) -> String {
                 color,
             } => {
                 lines.push(format!(
-                    "  {id}  {} measurement in {} on {} bases, label offset ({}, {}) pt, colour {} (not drawn)",
+                    "  {id}  {} measurement in {} on {} bases, label offset ({}, {}) pt, colour {}",
                     measurement.as_str(),
                     parent.as_deref().unwrap_or("page"),
                     basis.len(),

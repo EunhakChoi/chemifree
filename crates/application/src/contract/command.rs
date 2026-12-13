@@ -442,7 +442,7 @@ pub enum CommandDto {
     /// ordered, immutable list of `{instance, atom}` placements and `{object}` geometry objects
     /// (`$N` allowed for atom and object); `label_offset` is `{dx, dy}` in pt (default 0, 0; null
     /// is malformed); `color` is null (default) or canonical opaque #RRGGBB. Evaluated live by
-    /// `document.geometry_inspect`, never stored; not drawn until S3b. Added within v1.
+    /// `document.geometry_inspect`, never stored; drawn since S3b. Added within v1.
     AddMeasurement {
         measurement: MeasurementKindDto,
         basis: Vec<GeometryBasisDto>,

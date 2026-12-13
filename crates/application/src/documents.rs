@@ -844,26 +844,6 @@ impl<R: DocumentRepository> Documents<R> {
         Ok((self.respond(session), scope))
     }
 
-    /// Evaluates geometry objects live under the session lock and captures the exact snapshot
-    /// they describe. Nothing is stored; no revision, history, selection or dirty state changes.
-    /// Linear in the geometry objects and their bases (memoized), so it needs no time limit.
-    pub(crate) fn geometry_inspection(
-        &self,
-        id: &str,
-        objects: Option<&BTreeSet<ObjectId>>,
-    ) -> Result<(DocumentResponse, Vec<GeometryEvaluation>), ApplicationError> {
-        let mut sessions = self.lock();
-        let session = self.session(&mut sessions, id)?;
-        let evaluations = session
-            .document
-            .geometry_evaluations(objects)
-            .map_err(|error| ApplicationError {
-                current_revision: Some(session.document.revision()),
-                ..rejected_edit(TransactionError { index: None, error })
-            })?;
-        Ok((self.respond(session), evaluations))
-    }
-
     /// Evaluates geometry objects and measurements live under the session lock and captures the
     /// exact snapshot they describe. Nothing is stored; no revision, history, selection or dirty
     /// state changes.

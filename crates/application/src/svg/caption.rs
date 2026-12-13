@@ -11,12 +11,13 @@
 //! The reserved box is a model, not the ink. A viewer's generic face may be wider or taller than
 //! the advance table predicts, so its text can reach past the box, as label text can.
 //! The advances ignore a run's weight and style, and a character the table does not list takes its
-//! fixed fallback advance, so the box can also be wider than the text.
+//! fixed fallback advance, so the box can also be wider than the text. A measurement label
+//! (P37 S3b) reuses this reservation for one run centred on its anchor (`centred_reservation`).
 
 use serde::Serialize;
 
 use super::font;
-use super::geometry::{self, LabelBox};
+use super::geometry::{self, LabelBox, Point};
 use super::writer;
 use crate::{
     CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto,
@@ -134,7 +135,7 @@ pub(super) fn layout_caption(
         .map(|run| (run_font(settings, run), run_layout(settings, run)))
         .collect();
     let shadow = laid_out.iter().any(|(_, run)| run.shadow);
-    let bounds = reservation(anchor, alignment, shadow, &laid_out)?;
+    let bounds = reservation(anchor, alignment, shadow, &laid_out, font::text_width)?;
     Some(CaptionLayout {
         id: id.to_owned(),
         x: anchor.x,
@@ -195,6 +196,7 @@ fn reservation(
     alignment: CaptionAlignmentDto,
     shadow: bool,
     laid_out: &[(LabelFontDto, CaptionRunLayout)],
+    text_width: fn(&str, f64, LabelFontDto) -> f64,
 ) -> Option<LabelBox> {
     let (first_face, first) = laid_out.first()?;
     let (last_face, last) = laid_out.last()?;
@@ -203,7 +205,7 @@ fn reservation(
     let mut bottom = f64::NEG_INFINITY;
     let mut grow: f64 = 0.0;
     for (face, run) in laid_out {
-        advance += font::text_width(&run.text, run.size, *face);
+        advance += text_width(&run.text, run.size, *face);
         top = top.min(anchor.y + run.shift - CAPTION_ASCENT * run.size);
         bottom = bottom.max(anchor.y + run.shift + CAPTION_DESCENT * run.size);
         grow = grow.max(run.outline.map_or(0.0, |outline| outline / 2.0));
@@ -225,6 +227,82 @@ fn reservation(
         y: top,
         width: right - left,
         height: bottom - top,
+    })
+}
+
+/// The baseline of a one-run label centred on the anchor height `anchor_y` at `size` pt
+/// (P37 S3b, lead decision D2). The reserved box spans `CAPTION_ASCENT` above the baseline and
+/// `CAPTION_DESCENT` below it, so a baseline `(CAPTION_ASCENT - CAPTION_DESCENT) / 2` em below the
+/// anchor centres the box vertically on the anchor.
+#[must_use]
+pub(super) fn centred_baseline(anchor_y: f64, size: f64) -> f64 {
+    anchor_y + (CAPTION_ASCENT - CAPTION_DESCENT) / 2.0 * size
+}
+
+/// The box that one upright run of `text`, at `size` pt in `font`, reserves when it is centred on
+/// `anchor` both ways (P37 S3b, lead decisions D2 and D3). It is the caption reservation of one
+/// centred run with no outline and no shadow, whose baseline is at `centred_baseline`. None only
+/// when `reservation` has no run, which cannot happen here.
+#[must_use]
+pub(super) fn centred_reservation(
+    anchor: Point,
+    text: &str,
+    size: f64,
+    font: LabelFontDto,
+) -> Option<LabelBox> {
+    let run = CaptionRunLayout {
+        text: text.to_owned(),
+        family: font::family(font),
+        size,
+        shift: 0.0,
+        weight: "normal",
+        style: "normal",
+        color: DEFAULT_COLOR.to_owned(),
+        outline: None,
+        shadow: false,
+        underline: false,
+    };
+    reservation(
+        PositionView {
+            x: anchor.x,
+            y: centred_baseline(anchor.y, size),
+        },
+        CaptionAlignmentDto::Center,
+        /* shadow= */ false,
+        &[(font, run)],
+        measurement_text_width,
+    )
+}
+
+/// The advance upper bound, as a share of the font size, of a character a measurement label uses
+/// that the shared advance table does not list (lead decision, P37 S3b). Each value is at or above
+/// the advance of the bundled font of that family (Geist, Liberation Serif, Liberation Mono), set
+/// beside the analogous listed rows. Captions do not use it.
+fn measurement_advance(font: LabelFontDto, character: char) -> Option<f64> {
+    let (sans, serif) = match character {
+        '.' | ' ' => (0.29, 0.33),
+        '-' => (0.44, 0.41),
+        '(' | ')' => (0.37, 0.4),
+        '\u{b0}' => (0.44, 0.44),
+        '\u{c5}' => (0.71, 0.8),
+        '/' => (0.57, 0.33),
+        _ => return None,
+    };
+    Some(match font {
+        LabelFontDto::SansSerif => sans,
+        LabelFontDto::Serif => serif,
+        LabelFontDto::Monospace => 0.62,
+    })
+}
+
+/// `font::text_width` where a listed character keeps the shared table's advance and an unlisted
+/// one that `measurement_advance` knows takes that value.
+fn measurement_text_width(text: &str, size: f64, font: LabelFontDto) -> f64 {
+    text.chars().fold(0.0, |total, character| {
+        let advance = font::listed_advance(font, character)
+            .or_else(|| measurement_advance(font, character))
+            .unwrap_or_else(|| font::advance(font, character));
+        total + advance * size
     })
 }
 

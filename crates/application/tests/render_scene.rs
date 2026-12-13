@@ -260,7 +260,7 @@ fn every_parity_document_lays_out_as_the_svg_export() -> TestResult {
 
         let reply = scene(&application, "scene", &id);
         assert_eq!(reply["outcome"], "ok", "{name}: {reply}");
-        assert_eq!(reply["model_id"], "chemifree-scene-11", "{name}: {reply}");
+        assert_eq!(reply["model_id"], "chemifree-scene-12", "{name}: {reply}");
         assert_eq!(reply["model_id"], SCENE_MODEL, "{name}: {reply}");
         assert_eq!(reply["document_revision"], revision, "{name}: {reply}");
         assert_eq!(reply["loss_report"], json!([]), "{name}: {reply}");
@@ -511,11 +511,11 @@ fn not_laid_out_names_the_svg_losses_but_not_the_graph() -> TestResult {
 #[test]
 fn the_svg_and_scene_model_ids_are_pinned() {
     assert_eq!(
-        SVG_MODEL, "chemifree-svg-12",
+        SVG_MODEL, "chemifree-svg-13",
         "the SVG markup version changes with its goldens"
     );
     assert_eq!(
-        SCENE_MODEL, "chemifree-scene-11",
+        SCENE_MODEL, "chemifree-scene-12",
         "the scene layout has a version of its own"
     );
     assert_ne!(
