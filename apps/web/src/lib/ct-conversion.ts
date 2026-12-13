@@ -84,7 +84,7 @@ export const LOSS_SENTENCES: Readonly<Record<string, string>> = {
   isotope_validation: 'An isotope mass that was not checked against known isotopes.',
   coordinate_precision: 'Written coordinates are rounded to the output format’s precision.',
   precision: 'Values are rounded to the output format’s precision; the reported reason identifies the affected values.',
-  z_coordinate: 'A nonzero z coordinate, which the editor does not store.',
+  z_coordinate: 'A nonzero z coordinate. The editor now keeps 3D coordinates as stored 3D coordinates.',
   stereo_unreadable: 'Wedges or hashes whose configuration could not be derived and were kept as marks only.',
   stereo_group_merged: 'A file group joined the absolute group the document already has.',
   stereo_group_number: 'A stereo group number was changed or omitted; the reported reason describes the normalization.',

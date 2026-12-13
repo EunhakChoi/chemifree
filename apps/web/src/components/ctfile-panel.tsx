@@ -247,7 +247,7 @@ export function CtExportFlow({ document, editor, format, initialChoice, onChoice
   }
 
   return <Dialog open={molMode !== null} onOpenChange={(open) => { if (!open) closeMolDialog() }}><div className="flex min-w-0 flex-col gap-3" data-testid="export-flow" data-format={format}>
-    <p className="leading-relaxed text-muted-foreground" data-testid="ctfile-note">Reads and writes bounded V2000 and V3000 MOL and SDF: atoms, coordinates, charges, isotopes, radicals, single, double and triple bonds (V3000 also aromatic), wedge, hash and wavy marks, and (V3000 only) enhanced stereo groups as COLLECTION entries. Query atoms and bonds, S-groups, R-groups, 3D and reactions are refused, never ignored. Stereo that a version cannot carry is listed as a loss to accept before anything is written.</p>
+    <p className="leading-relaxed text-muted-foreground" data-testid="ctfile-note">Reads and writes bounded V2000 and V3000 MOL and SDF: atoms, coordinates, charges, isotopes, radicals, single, double and triple bonds (V3000 also aromatic), wedge, hash and wavy marks, and (V3000 only) enhanced stereo groups as COLLECTION entries. Query atoms and bonds, S-groups, R-groups, V3000 3D blocks and reactions are refused, never ignored. A record with 3D coordinates keeps them as stored 3D coordinates beside the 2D drawing. Stereo that a version cannot carry is listed as a loss to accept before anything is written.</p>
     {molMode === null && molError && <Alert variant="destructive"><AlertDescription>{molError}</AlertDescription></Alert>}
     {error && <p role="alert">{error}</p>}
     {unacceptable && <div role="group" aria-label="Losses that need consent" className="flex max-h-64 flex-col gap-2 overflow-auto" data-testid="ctfile-unacceptable">

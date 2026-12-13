@@ -10,6 +10,7 @@ import { DEFAULT_ORBITAL_FILL, DEFAULT_ORBITAL_KIND } from '@/editor/orbital-cre
 import { GraphicPointsPanel } from '@/components/graphic-points-panel'
 import { SymbolPanel } from '@/components/symbol-form'
 import { OrbitalPanel } from '@/components/orbital-form'
+import { Coordinates3dPanel, Coordinates3dStatus } from '@/components/coordinates-3d-panel'
 import { FragmentDisplayPanel } from '@/components/fragment-display-panel'
 import { AbbreviationPanel } from '@/components/abbreviation-panel'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
@@ -95,6 +96,7 @@ import { sceneGeometry, sceneGeometryCommands, type SceneGeometryAction } from '
 import { EMPTY_SCENE_LAYOUT, type SceneLayoutState } from '@/editor/scene-layout'
 import { groupableSceneObjects } from '@/editor/scene-selection'
 import { selectionTransform } from '@/editor/selection-geometry'
+import { soleSelectedAtom } from '@/editor/sole-selection'
 import { StructureCanvas, type DrawnKind, type DrawnOrder, type Tool } from '@/editor/structure-canvas'
 import { MarkGlyph } from '@/editor/stroke-shapes'
 import { buildMark, inspectorWhere, setMark } from '@/editor/mark-gestures'
@@ -1618,7 +1620,7 @@ function Inspector({
   editor: DocumentEditor
   onDelete: () => void
 }) {
-  const atom = selected.length === 1 ? document.atoms.find((item) => item.id === selected[0]) : undefined
+  const atom = soleSelectedAtom(document, selected)
   const bond = selected.length === 1 ? document.bonds.find((item) => item.id === selected[0]) : undefined
   const object = selected.length === 1 ? document.scene?.objects?.find((item) => item.id === selected[0]) : undefined
 
@@ -1627,12 +1629,14 @@ function Inspector({
       <h3 className="text-sm font-medium">
         {atom ? `Atom ${atom.id}` : bond ? `Bond ${bond.id}` : object ? `Scene object ${object.id}` : selected.length > 1 ? `${selected.length} selected` : 'Selection'}
       </h3>
+      <Coordinates3dStatus document={document} />
       {selected.length === 0 && (
         <p className="text-xs leading-relaxed text-muted-foreground">
           Use the select tool (V) to inspect an atom or bond. {document.atoms.length} atoms, {document.bonds.length} bonds.
         </p>
       )}
       {atom && <AtomInspector atom={atom} editor={editor} />}
+      {atom && <Coordinates3dPanel document={document} atom={atom} editor={editor} />}
       {bond && <BondInspector bond={bond} editor={editor} />}
       {selected.length > 0 && (
         <Button size="sm" variant="outline" onClick={onDelete}>

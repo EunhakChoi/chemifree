@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S1c: 웹 3D 좌표
+
+웹만 바뀌었다. reader가 `atoms[]`와 instance 위치의 `xyz`를 검증하고(유한, ±10000, null 거절, 첫 배치와 일치), 원자 검사기에 `3D coordinates: all N atoms / K of N atoms / none` 줄을, 원자 하나를 골랐을 때 `coordinates-3d-panel.tsx`의 X·Y·Z(Å) 폼과 Apply·Clear를 둔다. 순수 논리는 `editor/coordinates-3d-edit.ts`. 시험: `scripts/web-coordinates-3d-client-check.mjs`, 브라우저 `scripts/web-coordinates-3d-check.mjs`(`test:browser:coordinates-3d`, CI 단계). 다음: P37 S2(기하 객체: 점·선·평면·centroid·normal).
+
 ## P37 S1b: CDXML·CDX 3D 좌표
 
 조언자 둘이 단위(20 pt = 1 Å)와 규칙에 일치했고, 축 방향은 사용자 규칙대로 REA 분석(ChemDraw가 모델 XYZ를 내보낼 때 Y·Z 부호를 바꿈)을 따랐다. 실제 노드 3D 샘플은 없어서 방향은 미확인으로 CONTRACT에 적었다. 노드의 `Position3D`(CDXML `xyz`, CDX 0x0201 z·y·x)를 형식화했고, 다른 객체의 `xyz`는 그대로 opaque다. 가져오기는 있는 원자만 저장하고 일부만이면 정보성 `coordinates_3d_partial`, 범위 밖은 `coordinates_3d_invalid`. 내보내기는 2D와 3D를 함께 써서 CDXML·CDX의 `coordinates_3d_not_written`이 없어졌다. CDX는 ±1638.4 Å 밖을 거절하고 반올림은 기존 precision 손실. 시험: `crates/application/tests/coordinates_3d_cdxml_cdx.rs`(돌연변이 9개 확인)와 provider 시험. 다음: S1c(웹: 3D 상태 줄과 원자 하나의 x·y·z 편집).

@@ -13,6 +13,16 @@ export interface Position {
   y: number
 }
 
+/** Stored 3D coordinates of one placed atom, in angstrom (CONTRACT.md "Stored 3D coordinates (P37 S1a)"). */
+export interface Coordinates3d {
+  x: number
+  y: number
+  z: number
+}
+
+/** The largest magnitude of a stored 3D coordinate, in angstrom; the bound is inclusive ("Values are finite with |value| <= 10000"). */
+export const COORDINATES_3D_LIMIT = 10_000
+
 /** What a query atom stands for. `chem.substructure` matches it. */
 export type QueryAtom =
   | { kind: 'any' | 'any_heavy' | 'heteroatom' | 'halogen' }
@@ -44,6 +54,8 @@ export interface AtomView {
   isotope: number | null
   /** The atom's position in the first scene instance. */
   position: Position
+  /** Stored 3D coordinates of the first placement, in angstrom; absent when none (P37 S1a: "xyz appears on atoms[] (first placement) ... only when present"). */
+  xyz?: Coordinates3d
   /**
    * Recorded states, added within v1. A reply from before them leaves them out; the client
    * fills in the defaults (an element, inferred hydrogens, no radical, no attachment points).
@@ -61,6 +73,8 @@ export interface InstancePosition {
   atom: string
   x: number
   y: number
+  /** Stored 3D coordinates, in angstrom; absent when none. */
+  xyz?: Coordinates3d
 }
 
 /** A molecule scene instance: the molecule drawn on a page, one position per atom. */

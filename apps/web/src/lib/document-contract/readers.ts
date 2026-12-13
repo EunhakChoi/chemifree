@@ -8,7 +8,7 @@ import {
   type SymbolKind, isImageOrientation, isImageCrop, imageCropFits, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
 import {
-  distinct, isAtom, isBond, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
+  coordinates3dEqual, distinct, isAtom, isBond, isCoordinates3d, isCount, isCountOrNull, isFiniteNumber, isRecord, onlyKeys, statesAgree,
 } from '@/lib/document-contract/guards'
 import {
   type CopyResponse, type DocumentListResponse, type DocumentResponse, type DocumentSummary,
@@ -91,7 +91,7 @@ function isRecovery(value: unknown): value is RecoveryView | null {
 /**
  * The graph and scene fields, which come together or not at all: one page, at least one
  * instance with unique IDs on that page drawing `molecule`, each with exactly one position per
- * atom, and the first instance's positions repeated as `atoms[].position`.
+ * atom, and the first instance's positions repeated as `atoms[].position` and, when stored, `atoms[].xyz`.
  */
 function isScene(document: Record<string, unknown>, atoms: AtomView[]): boolean {
   const { molecule, scene } = document
@@ -131,7 +131,8 @@ function isScene(document: Record<string, unknown>, atoms: AtomView[]): boolean 
         !atomIds.has(position.atom) ||
         placed.has(position.atom) ||
         !isFiniteNumber(position.x) ||
-        !isFiniteNumber(position.y)
+        !isFiniteNumber(position.y) ||
+        !(position.xyz === undefined || isCoordinates3d(position.xyz))
       ) {
         return false
       }
@@ -143,7 +144,7 @@ function isScene(document: Record<string, unknown>, atoms: AtomView[]): boolean 
   const first = new Map((instances[0] as InstanceView).positions.map((position) => [position.atom, position]))
   return atoms.every((atom) => {
     const position = first.get(atom.id)
-    return position !== undefined && position.x === atom.position.x && position.y === atom.position.y
+    return position !== undefined && position.x === atom.position.x && position.y === atom.position.y && coordinates3dEqual(position.xyz, atom.xyz)
   })
 }
 
