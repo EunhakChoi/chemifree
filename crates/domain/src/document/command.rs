@@ -269,7 +269,7 @@ pub enum Command {
     /// Adds a measurement (P37 S3a) under `parent` (a group, or the page when `None`) at `index`
     /// (the end when `None`). Its kind and ordered basis are fixed: atom entries name a placement,
     /// and object entries an existing geometry object or one created earlier in this transaction
-    /// (`$N`). Its value is evaluated live and never stored; it is not drawn until S3b.
+    /// (`$N`). Its value is evaluated live and never stored; it is drawn since S3b.
     AddMeasurement {
         measurement: MeasurementKind,
         basis: Vec<GeometryBasisRef>,

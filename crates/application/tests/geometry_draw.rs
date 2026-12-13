@@ -22,8 +22,8 @@ const TOLERANCE: f64 = 1e-9;
 /// The environment variable that rewrites the golden files. A run with it set fails by design.
 const BLESS: &str = "CHEMIFREE_BLESS_SVG";
 /// The model ids that this slice pins: the SVG writer, render.scene, the PNG and the PDF.
-const SVG_MODEL: &str = "chemifree-svg-12";
-const SCENE_MODEL: &str = "chemifree-scene-11";
+const SVG_MODEL: &str = "chemifree-svg-13";
+const SCENE_MODEL: &str = "chemifree-scene-12";
 const PNG_MODEL: &str = "chemifree-png-1";
 const PDF_MODEL: &str = "chemifree-pdf-1";
 /// Three carbons in s1: a1 at (100, 100), a2 at (140, 100) and a3 at (120, 130) pt.

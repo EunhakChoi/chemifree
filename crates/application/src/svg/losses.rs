@@ -8,7 +8,7 @@
 //! underline of a drawn caption is not drawn and needs consent. A scene group has no ink of its
 //! own, and scene references are not drawn or kept; neither needs consent. Geometry objects
 //! are drawn (P37 S2a2) and are not reported; one drawn without marks is not reported either.
-//! Measurements (P37 S3a) are not drawn yet and are not reported.
+//! Measurements (P37 S3b) are drawn and are not reported.
 //!
 //! The rules must agree with `render_drawing`, so this module calls the renderer's own rules and
 //! does not copy them: the mark rule (`mark_is_drawn` in `geometry.rs`), the bond counts

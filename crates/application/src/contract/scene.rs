@@ -436,7 +436,7 @@ impl From<GeometryBasis> for GeometryBasisDto {
     }
 }
 
-/// A measurement's kind (P37 S3a). Not drawn until S3b.
+/// A measurement's kind (P37 S3a). Drawn since S3b.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

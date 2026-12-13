@@ -27,8 +27,8 @@ const POINTS_PER_PIXEL: f64 = 10.0;
 /// The environment variable that rewrites the two golden drawings; that run then fails by design.
 const BLESS: &str = "CHEMIFREE_BLESS_SVG";
 /// The model of an SVG drawing and of a scene layout, as the replies name them.
-const SVG_MODEL: &str = "chemifree-svg-12";
-const SCENE_MODEL: &str = "chemifree-scene-11";
+const SVG_MODEL: &str = "chemifree-svg-13";
+const SCENE_MODEL: &str = "chemifree-scene-12";
 
 /// A rectangle of the stored PNG in its pixel coordinates before orientation.
 #[derive(Clone, Copy, Debug, PartialEq)]

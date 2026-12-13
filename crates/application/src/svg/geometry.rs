@@ -156,6 +156,24 @@ pub(super) fn distance(a: Point, b: Point) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
+/// `(dx, dy)` scaled to unit length, or `None` when its length is not above `tolerance`.
+pub(super) fn normalise(dx: f64, dy: f64, tolerance: f64) -> Option<(f64, f64)> {
+    let length = (dx * dx + dy * dy).sqrt();
+    if length > tolerance {
+        Some((dx / length, dy / length))
+    } else {
+        None
+    }
+}
+
+/// The point halfway between `a` and `b`.
+pub(super) fn midpoint(a: Point, b: Point) -> Point {
+    Point {
+        x: (a.x + b.x) / 2.0,
+        y: (a.y + b.y) / 2.0,
+    }
+}
+
 /// Whether `begin` and `end` are one point, so that a bond between them has no direction. The
 /// renderer draws no stroke for such a bond: `bond_strokes` returns early, as `bondStrokes` does in
 /// geometry.ts. The losses ask the same question of each placement's points.

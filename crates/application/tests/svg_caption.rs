@@ -101,6 +101,7 @@ fn paint_entry(object: &ObjectLayout) -> String {
         ObjectLayout::Symbol { id, .. } => format!("symbol {id}"),
         ObjectLayout::Orbital { id, .. } => format!("orbital {id}"),
         ObjectLayout::Geometry { id, .. } => format!("geometry {id}"),
+        ObjectLayout::Measurement { id, .. } => format!("measurement {id}"),
     }
 }
 

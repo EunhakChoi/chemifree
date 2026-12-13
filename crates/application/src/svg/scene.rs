@@ -1,15 +1,16 @@
-//! The layout of a drawing's graphics, images, symbols, orbitals and geometry objects, in
-//! unrounded pt, except that a geometry object's marks are rounded to the hundredth as laid out.
+//! The layout of a drawing's graphics, images, symbols, orbitals, geometry objects and
+//! measurements, in unrounded pt, except that a geometry object's marks, and a measurement's marks
+//! and label anchor, are rounded to the hundredth as laid out.
 //! Each function mirrors one rule of the web editor in `apps/web/src/editor/`
 //! (`structure-canvas.tsx`, `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment.
-//! A symbol's, an orbital's and a geometry object's marks come from `symbol.rs`, `orbital.rs`
-//! and `geometry_marks.rs`, which have no canvas rule. The writer rounds these numbers and
-//! writes markup.
+//! A symbol's, an orbital's, a geometry object's and a measurement's marks come from `symbol.rs`,
+//! `orbital.rs`, `geometry_marks.rs` and `measurement_marks.rs`, which have no canvas rule. The
+//! writer rounds these numbers and writes markup.
 
 use serde::Serialize;
 
-use super::geometry::{self, Point};
-use crate::contract::{GeometryKindDto, GraphicStyleDto, ImageCropView};
+use super::geometry::{self, LabelBox, Point};
+use crate::contract::{GeometryKindDto, GraphicStyleDto, ImageCropView, MeasurementKindDto};
 use crate::{
     ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, GraphicShapeDto, ImageOrientationView,
     PositionView,
@@ -45,9 +46,24 @@ pub enum GraphicMark {
     Cubic { points: Vec<Point> },
 }
 
+/// Which value a measurement label shows (P37 S3b, lead decision D2): the 3D value when the 3D
+/// state is ok, else the 2D value marked " (2D)" when the 2D state is ok, else "n/a".
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub enum MeasurementShown {
+    /// The 3D value.
+    #[serde(rename = "3d")]
+    ThreeD,
+    /// The 2D value, marked " (2D)".
+    #[serde(rename = "2d")]
+    TwoD,
+    /// No value: the label reads "n/a".
+    #[serde(rename = "none")]
+    NotShown,
+}
+
 /// One object of a drawing, in paint order (`structure-canvas.tsx:1056-1088`). A group draws
 /// nothing, and a caption outside the drawn character set has no entry. A geometry object without
-/// marks has no entry either.
+/// marks has no entry either, and so has a measurement with no computable 2D point.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ObjectLayout {
@@ -108,6 +124,24 @@ pub enum ObjectLayout {
         marks: Vec<GraphicMark>,
         color: Option<String>,
     },
+    /// A measurement (P37 S3b): its kind, the value its label shows and the label text, the label
+    /// anchor (the centre of the label box, `label_offset` included, rounded to the hundredth), the
+    /// reserved label box, the dashed connector as line marks in basis order rounded to the
+    /// hundredth (each mark starts where the one before ends, so they draw as one polyline), and
+    /// its stored colour, null for the default (the canvas paints the theme foreground, the drawing
+    /// #000000).
+    Measurement {
+        id: String,
+        measurement: MeasurementKindDto,
+        shown: MeasurementShown,
+        text: String,
+        anchor: Point,
+        /// The reserved label box, written as `box`. It is a reservation, not ink.
+        #[serde(rename = "box")]
+        bounds: LabelBox,
+        marks: Vec<GraphicMark>,
+        color: Option<String>,
+    },
 }
 
 /// The length of a graphic arrow's head, measured back along the shaft from the tip, in pt. It is
@@ -129,6 +163,8 @@ const RETROSYNTHETIC_HALF_WIDTH: f64 = 5.0;
 /// The stroke width of every geometry-object mark, in pt (P37 S2a2). It is fixed: neither the
 /// document's line width nor its bond length scales it.
 pub(super) const GEOMETRY_STROKE_PT: f64 = 0.8;
+/// The stroke width of a measurement connector, in pt (P37 S3b, lead decision D1). It is fixed.
+pub(super) const MEASUREMENT_STROKE_PT: f64 = 0.8;
 
 /// The marks of a graphic of `shape` through `points`, in paint order, as `SceneGraphic` draws
 /// them (`scene-graphic.tsx`, which paints this layout):
@@ -362,6 +398,21 @@ pub(super) fn object_ink(object: &ObjectLayout) -> Option<(f64, f64, f64, f64)> 
         // `geometry_block` writes each number rounded to the hundredth at the fixed width, so the
         // view box holds the ink of the rounded marks grown by half that width.
         ObjectLayout::Geometry { marks, .. } => ink(marks, geometry::round2(GEOMETRY_STROKE_PT)),
+        // `measurement_block` writes the rounded connector at the fixed width. The label box is a
+        // reservation the writer does not write, so its layout numbers are used, as a caption's
+        // are.
+        ObjectLayout::Measurement { marks, bounds, .. } => {
+            let (left, top, right, bottom) = (
+                bounds.x,
+                bounds.y,
+                bounds.x + bounds.width,
+                bounds.y + bounds.height,
+            );
+            Some(match ink(marks, geometry::round2(MEASUREMENT_STROKE_PT)) {
+                Some((l, t, r, b)) => (l.min(left), t.min(top), r.max(right), b.max(bottom)),
+                None => (left, top, right, bottom),
+            })
+        }
     }
 }
 
@@ -511,17 +562,24 @@ fn head_corners(tip: Point, u: (f64, f64), length: f64, half_width: f64) -> (Poi
 }
 
 /// The unit direction from `from` toward `to`, or `None` when the two points coincide, because a
-/// zero-length direction has none. The length is `geometry::distance`, which the canvas's
-/// `Math.hypot` may differ from by one ULP.
+/// zero-length direction has none. The length may differ from the canvas's `Math.hypot` by one ULP.
 fn unit(from: Point, to: Point) -> Option<(f64, f64)> {
-    let dx = to.x - from.x;
-    let dy = to.y - from.y;
-    let length = geometry::distance(from, to);
-    if length > 0.0 {
-        Some((dx / length, dy / length))
-    } else {
-        None
+    geometry::normalise(to.x - from.x, to.y - from.y, 0.0)
+}
+
+/// The polyline through contiguous line marks: the first line's start, then every line's end. A
+/// non-line mark contributes nothing.
+pub(super) fn connector_points(marks: &[GraphicMark]) -> Vec<Point> {
+    let mut points: Vec<Point> = Vec::new();
+    for mark in marks {
+        if let &GraphicMark::Line { x1, y1, x2, y2 } = mark {
+            if points.is_empty() {
+                points.push(Point { x: x1, y: y1 });
+            }
+            points.push(Point { x: x2, y: y2 });
+        }
     }
+    points
 }
 
 /// The point `amount` pt from `point` along the left normal `(uy, -ux)` of the unit direction `u`.

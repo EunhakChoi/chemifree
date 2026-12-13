@@ -18,6 +18,9 @@ use crate::{DocumentView, ImageOrientationView, SceneObjectView};
 /// The dash lengths of a dashed and a dotted line, in pt, as the canvas draws them (`DASHES`).
 const DASHED: &str = "2.5 2";
 const DOTTED: &str = "0.1 2.2";
+/// The dash and gap of a measurement connector, in pt (P37 S3b, lead decision D1). They are fixed
+/// and not scaled by any width.
+const MEASUREMENT_DASH: &str = "3 2";
 /// A dashed graphic's dash and gap, in multiples of its line width (P36 S2a; Chemifree policy, not
 /// a canvas rule).
 const GRAPHIC_DASH_ON: f64 = 3.0;
@@ -524,6 +527,42 @@ fn geometry_block(marks: &[GraphicMark], color: Option<&str>) -> Vec<String> {
     graphic_block(super::scene::GEOMETRY_STROKE_PT, Some(&style), marks)
 }
 
+/// One measurement (P37 S3b) as a group: its connector as ONE dashed polyline through the ends of
+/// its line marks in order, so the dash does not restart at a vertex, `MEASUREMENT_STROKE_PT` wide
+/// with butt caps and round joins; then its label as one `text` element centred on `anchor`, with
+/// its baseline at `caption::centred_baseline`, in the document's label font and size, upright and
+/// in the normal weight. A null colour draws the caption `DEFAULT_COLOR`.
+fn measurement_block(
+    marks: &[GraphicMark],
+    anchor: Point,
+    text: &str,
+    color: Option<&str>,
+    family: &str,
+    size: f64,
+) -> Vec<String> {
+    let paint = color.unwrap_or(caption::DEFAULT_COLOR);
+    let points = super::scene::connector_points(marks);
+    let mut lines = vec!["<g>".to_owned()];
+    if points.len() >= 2 {
+        lines.push(format!(
+            r#"<polyline points="{}" fill="none" stroke="{}" stroke-width="{}" stroke-dasharray="{MEASUREMENT_DASH}" stroke-linecap="butt" stroke-linejoin="round"/>"#,
+            point_list(&points),
+            escape(paint),
+            number(super::scene::MEASUREMENT_STROKE_PT)
+        ));
+    }
+    lines.push(format!(
+        r#"<text x="{}" y="{}" text-anchor="middle" xml:space="preserve" font-family="{family}" font-size="{}" font-weight="normal" font-style="normal" fill="{}">{}</text>"#,
+        number(anchor.x),
+        number(caption::centred_baseline(anchor.y, size)),
+        number(size),
+        escape(paint),
+        escape(text)
+    ));
+    lines.push("</g>".to_owned());
+    lines
+}
+
 /// Each instance of `instances` by its id, so that an object finds its instance in one lookup. An
 /// id that two instances hold keeps the first, as a search in layout order would find it.
 fn instance_index(instances: &[InstanceLayout]) -> BTreeMap<&str, &InstanceLayout> {
@@ -818,6 +857,20 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
             ObjectLayout::Geometry { marks, color, .. } => {
                 lines.extend(geometry_block(marks, color.as_deref()));
             }
+            ObjectLayout::Measurement {
+                marks,
+                anchor,
+                text,
+                color,
+                ..
+            } => lines.extend(measurement_block(
+                marks,
+                *anchor,
+                text,
+                color.as_deref(),
+                family,
+                view.settings.label_size_pt,
+            )),
         }
     }
     lines.push("</svg>".to_owned());

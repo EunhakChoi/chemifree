@@ -1,4 +1,4 @@
-// Client check for geometry objects drawn from render.scene (P37 S2a2): the chemifree-scene-11 reader of geometry entries
+// Client check for geometry objects drawn from render.scene (P37 S2a2): the chemifree-scene-12 reader of geometry entries
 // against the Rust golden in crates/application/tests/fixtures/svg (geometry-marks-layout.json and geometry-marks.svg), its
 // refusals, the layout predicate that asks render.scene for a geometry-only drawing, and the runner's layout index by id.
 // Expected values are written out here or read from the Rust golden, not computed by the code under test. The checks read no
@@ -117,15 +117,15 @@ function markedGroupsOf(svg) {
   return groups.filter((group) => group.marks.length > 0)
 }
 
-test('names the chemifree-scene-11 model', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-11')
+test('names the chemifree-scene-12 model', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-12')
 })
 
 test('reads the Rust geometry golden layout entry for entry', () => {
   const entries = JSON.parse(goldenText('geometry-marks-layout.json')).geometry
   assert.ok(Array.isArray(entries) && entries.length > 0, 'the golden layout is a non-empty list of paint-list entries')
   const scene = readRenderScene(sceneReply(entries), DOCUMENT_ID)
-  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-11 layout entries')
+  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-12 layout entries')
   assert.deepStrictEqual(scene.objects.map(entryFields), entries.map(entryFields), 'each entry keeps its kind, id, geometry, state, marks and color')
 })
 

@@ -1,12 +1,13 @@
-//! The marks of geometry objects (P37 S2a2). They follow the live evaluation
-//! (`Document::geometry_evaluations`, model chemifree-geometry-2) taken with the same snapshot;
-//! nothing here evaluates geometry. Every size is fixed in pt (lead decision D1).
+//! The marks of geometry objects (P37 S2a2), and the 2D basis points that measurement connectors
+//! join (P37 S3b). Both follow the live evaluation (`Document::geometry_evaluations`, model
+//! chemifree-geometry-2) taken with the same snapshot; nothing here evaluates geometry. Every size
+//! is fixed in pt (lead decision D1).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use chemifree_domain::scene::{GeometryEvaluation, GeometryState, GeometryValue, SpaceEvaluation};
 
-use super::geometry::Point;
+use super::geometry::{self, Point};
 use super::scene::{self, GraphicMark, ObjectLayout};
 use crate::contract::{AtomBasisDto, GeometryBasisDto, GeometryKindDto, ObjectBasisDto};
 use crate::{DocumentView, SceneObjectView};
@@ -203,6 +204,88 @@ fn plane_object_marks(
     let mut placements = BTreeSet::new();
     collect_placements(basis, bases, &mut seen, &mut placements);
     plane_anchor(&placements, positions).map_or_else(Vec::new, plane_marks)
+}
+
+/// The 2D point of each basis entry of a measurement (P37 S3b, lead decision D1). It is taken from
+/// the same positions and evaluations as the marks, so a connector meets the marks it joins:
+/// - an atom: its scene position;
+/// - a centroid or point_at_* object: its 2D value when its 2D state is ok, which is the centre of
+///   its asterisk;
+/// - a line object: the midpoint of its drawn segment, so it has none when the line draws none;
+/// - a plane object: its marker centre (`plane_anchor`), in any 3D state.
+///
+/// A normal is never a measurement basis, so it has no point.
+pub(super) struct BasisPoints<'v> {
+    positions: BTreeMap<(&'v str, &'v str), Point>,
+    objects: BTreeMap<&'v str, (GeometryKindDto, &'v [GeometryBasisDto])>,
+    bases: BTreeMap<&'v str, &'v [GeometryBasisDto]>,
+    by_id: BTreeMap<String, &'v GeometryEvaluation>,
+}
+
+impl<'v> BasisPoints<'v> {
+    /// The points of `view`'s bases, with `evaluations` taken from the same snapshot as `view`.
+    #[must_use]
+    pub(super) fn new(view: &'v DocumentView, evaluations: &'v [GeometryEvaluation]) -> Self {
+        let mut objects = BTreeMap::new();
+        let mut bases = BTreeMap::new();
+        for object in &view.scene.objects {
+            if let SceneObjectView::Geometry {
+                id,
+                geometry,
+                basis,
+                ..
+            } = object
+            {
+                objects.insert(id.as_str(), (*geometry, basis.as_slice()));
+                bases.insert(id.as_str(), basis.as_slice());
+            }
+        }
+        Self {
+            positions: atom_positions(view),
+            objects,
+            bases,
+            by_id: evaluations
+                .iter()
+                .map(|evaluation| (evaluation.object.to_string(), evaluation))
+                .collect(),
+        }
+    }
+
+    /// The 2D point of `entry`, or None when it has none (see the type's rules).
+    #[must_use]
+    pub(super) fn point(&self, entry: &GeometryBasisDto) -> Option<Point> {
+        match entry {
+            GeometryBasisDto::Atom(_) => basis_point(entry, &self.positions, &self.by_id),
+            GeometryBasisDto::Object(ObjectBasisDto { object }) => {
+                let &(kind, basis) = self.objects.get(object.as_str())?;
+                match kind {
+                    GeometryKindDto::Centroid
+                    | GeometryKindDto::PointAtDistance
+                    | GeometryKindDto::PointAtFraction => {
+                        basis_point(entry, &self.positions, &self.by_id)
+                    }
+                    GeometryKindDto::Line => {
+                        let evaluation = self.by_id.get(object.as_str())?;
+                        let marks =
+                            line_object_marks(evaluation, basis, &self.positions, &self.by_id);
+                        match marks.first() {
+                            Some(&GraphicMark::Line { x1, y1, x2, y2 }) => Some(
+                                geometry::midpoint(Point { x: x1, y: y1 }, Point { x: x2, y: y2 }),
+                            ),
+                            _ => None,
+                        }
+                    }
+                    GeometryKindDto::Plane => {
+                        let mut seen = BTreeSet::new();
+                        let mut placements = BTreeSet::new();
+                        collect_placements(basis, &self.bases, &mut seen, &mut placements);
+                        plane_anchor(&placements, &self.positions)
+                    }
+                    GeometryKindDto::Normal => None,
+                }
+            }
+        }
+    }
 }
 
 /// The mark of a normal object (D1): centred on the 2D position of its point basis, its first

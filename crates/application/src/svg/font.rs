@@ -123,11 +123,20 @@ pub(super) fn advance(font: LabelFontDto, character: char) -> f64 {
 
 /// The advance `table` gives `character`: the last row that lists it, else [`UNKNOWN_ADVANCE`].
 fn lookup(table: Table, character: char) -> f64 {
+    listed_in(table, character).unwrap_or(UNKNOWN_ADVANCE)
+}
+
+fn listed_in(table: Table, character: char) -> Option<f64> {
     table
         .iter()
         .rev()
         .find(|(characters, _)| characters.contains(character))
-        .map_or(UNKNOWN_ADVANCE, |(_, advance)| *advance)
+        .map(|(_, advance)| *advance)
+}
+
+/// The advance upper bound the table of `font` lists for `character`, or None when no row does.
+pub(super) fn listed_advance(font: LabelFontDto, character: char) -> Option<f64> {
+    listed_in(table(font), character)
 }
 
 /// An upper bound of the advance of `text` drawn at `size` in `font` (`textWidth`), summed from

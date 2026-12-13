@@ -57,8 +57,12 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
     /// losses the drawing leaves out are checked for consent before the content is returned.
     pub(super) fn svg_export(&self, known: &Known, p: SvgExportParameters) -> OperationResponse {
         debug_assert_eq!(p.format, "svg", "the dispatcher routes only SVG here");
-        // The geometry evaluations are taken under the same session lock as the snapshot.
-        let (snapshot, geometry) = match self.documents.geometry_inspection(&p.document_id, None) {
+        // The geometry and measurement evaluations are taken under the same session lock as the
+        // snapshot.
+        let (snapshot, geometry, measurements) = match self
+            .documents
+            .geometry_and_measurement_inspection(&p.document_id, None)
+        {
             Ok(captured) => captured,
             Err(error) => {
                 return known.reply(
@@ -71,7 +75,8 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         };
         let region = p.region.unwrap_or_default();
         // The layout is taken once: the region and the SVG text both come from it.
-        let (layout, drawing_box) = svg::layout_with_geometry(&snapshot.document, &geometry);
+        let (layout, drawing_box) =
+            svg::layout_with_evaluations(&snapshot.document, &geometry, &measurements);
         let (drawn, view_box) =
             match region_view_box(&region, &snapshot.document, &layout, drawing_box) {
                 Ok(resolved) => resolved,

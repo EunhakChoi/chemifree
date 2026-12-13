@@ -61,8 +61,9 @@ fn substitutions<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F) 
         }
         if substituted {
             match &text.owner {
-                // A label's font is a document setting, so the report names the settings.
-                TextOwner::Atom(_) => label_substituted = true,
+                // A label's or a measurement label's font is a document setting, so the report
+                // names the settings.
+                TextOwner::Atom(_) | TextOwner::Measurement(_) => label_substituted = true,
                 TextOwner::Caption(id) => {
                     caption_ids.insert(id.clone());
                 }
@@ -118,8 +119,8 @@ fn substitutions<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F) 
 }
 
 /// The loss of characters that no bundled face has a glyph for, so the picture does not draw them
-/// as written. It names the atoms and captions whose text holds them. `None` when every drawn
-/// character is covered.
+/// as written. It names the atoms, captions and measurements whose text holds them. `None` when
+/// every drawn character is covered.
 fn missing_glyphs<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F) -> Option<Loss> {
     // The rasterizer is asked once per character.
     let mut covered: BTreeMap<char, bool> = BTreeMap::new();
@@ -139,7 +140,9 @@ fn missing_glyphs<F: BundledFonts + ?Sized>(texts: &[DrawnText], rasterizer: &F)
                 TextOwner::Atom(id) => {
                     atom_ids.insert(id.clone());
                 }
-                TextOwner::Caption(id) => {
+                // A measurement is a scene object, named under document.scene.objects as a
+                // caption is.
+                TextOwner::Caption(id) | TextOwner::Measurement(id) => {
                     caption_ids.insert(id.clone());
                 }
             }
@@ -185,7 +188,7 @@ fn code_point_list(characters: &BTreeSet<char>) -> String {
 }
 
 /// The source path of a loss, joined with ` / `: `document.settings` when `settings` holds, then the
-/// atoms and then the captions by their IDs. An empty set of IDs names nothing.
+/// atoms and then the captions and measurements by their IDs. An empty set of IDs names nothing.
 fn source_path(
     settings: bool,
     atom_ids: &BTreeSet<String>,

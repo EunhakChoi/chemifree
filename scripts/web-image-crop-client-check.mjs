@@ -110,9 +110,9 @@ test('snapshot measures the whole-PNG rule against the PNG it reads: 4 x 2 is th
 function sceneReply(objects) {
   return {
     envelope: 'operation_result', contract: 1, request_id: 'r1', operation: 'render.scene', profile: 'preserve-semantics',
-    document_revision: 3, model_id: 'chemifree-scene-11', outcome: 'ok', diagnostics: [], loss_report: [],
+    document_revision: 3, model_id: 'chemifree-scene-12', outcome: 'ok', diagnostics: [], loss_report: [],
     result: {
-      model: 'chemifree-scene-11', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
+      model: 'chemifree-scene-12', font_table: 'font-table', view_box: { x: 0, y: 0, width: 100, height: 80 },
       snapshot: { document_id: DOCUMENT_ID, revision: 3 }, layout: { table: 'table', instances: [], objects },
       not_laid_out: [], pages: null,
     },
@@ -174,8 +174,8 @@ for (const { name, edit } of MALFORMED_RENDER_CROPS) {
   })
 }
 
-test('SCENE_MODEL names the chemifree-scene-11 layout', () => {
-  assert.equal(SCENE_MODEL, 'chemifree-scene-11')
+test('SCENE_MODEL names the chemifree-scene-12 layout', () => {
+  assert.equal(SCENE_MODEL, 'chemifree-scene-12')
 })
 
 /** Edits that name the previous layout model, chemifree-scene-9, in a reply whose image crop is well-formed. */
@@ -316,7 +316,7 @@ test('imagePaint and imageCropPaint reproduce each image of the Rust crop golden
   const entries = JSON.parse(goldenText('image-crops-layout.json'))
   assert.ok(Array.isArray(entries), 'the golden layout is a list of paint-list entries')
   const scene = readRenderScene(sceneReply(entries), DOCUMENT_ID)
-  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-11 layout entries')
+  assert.notEqual(scene, null, 'the golden entries read as chemifree-scene-12 layout entries')
   const images = scene.objects.filter((object) => object.kind === 'image')
   assert.deepEqual(orientationKeys(images), ORIENTATIONS.map(keyOf).sort())
   assert.ok(images.some((image) => image.crop !== null), 'the golden crops some of its images')

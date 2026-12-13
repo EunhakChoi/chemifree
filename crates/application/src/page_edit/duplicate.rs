@@ -58,8 +58,8 @@ pub(super) fn commands(
             PageUnit::Object { object } => {
                 let id = object_id(object)?;
                 // A geometry unit (P37 S2a2) is copied by `copy_geometry` with the atoms it rests
-                // on; the scene clipboard refuses geometry. A measurement is never a unit either,
-                // so it is excluded here as a precaution and copied by `copy_measurements`.
+                // on; the scene clipboard refuses geometry. A drawn measurement is a unit too
+                // (P37 S3b); it is excluded here and copied by `copy_measurements`.
                 if !matches!(
                     document.object(id),
                     Some(SceneObject::Geometry(_) | SceneObject::Measurement(_))

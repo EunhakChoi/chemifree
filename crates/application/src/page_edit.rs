@@ -72,14 +72,15 @@ pub(crate) fn plan(
 ) -> Result<PagePlan, ApplicationError> {
     let revision = document.revision();
     let view = DocumentResponse::new(document, 0, None).document;
-    let geometry = document
-        .geometry_evaluations(None)
+    let (geometry, measurements) = document
+        .geometry_and_measurement_evaluations(None)
         .map_err(|error| ApplicationError {
             current_revision: Some(revision),
             ..ApplicationError::new(ErrorCode::InvalidCommand, error.to_string())
         })?;
-    // The units are those render.scene lists, geometry objects included (P37 S2a2).
-    let (layout, _) = svg::layout_with_geometry(&view, &geometry);
+    // The units are those render.scene lists, geometry objects and measurements included
+    // (P37 S2a2, S3b).
+    let (layout, _) = svg::layout_with_evaluations(&view, &geometry, &measurements);
     let Some(pages) = svg::page_units(&view, &layout) else {
         return Err(no_page_setup(revision));
     };
