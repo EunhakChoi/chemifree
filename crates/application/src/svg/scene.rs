@@ -1,13 +1,15 @@
-//! The layout of a drawing's graphics, images, symbols and orbitals, in unrounded pt. Each function
-//! mirrors one rule of the web editor in `apps/web/src/editor/` (`structure-canvas.tsx`,
-//! `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment. A symbol's and an
-//! orbital's marks come from `symbol.rs` and `orbital.rs`, which have no canvas rule. The writer
-//! rounds these numbers and writes markup.
+//! The layout of a drawing's graphics, images, symbols, orbitals and geometry objects, in
+//! unrounded pt, except that a geometry object's marks are rounded to the hundredth as laid out.
+//! Each function mirrors one rule of the web editor in `apps/web/src/editor/`
+//! (`structure-canvas.tsx`, `graphic-line-width.ts`, `scene-image.tsx`), named in its doc comment.
+//! A symbol's, an orbital's and a geometry object's marks come from `symbol.rs`, `orbital.rs`
+//! and `geometry_marks.rs`, which have no canvas rule. The writer rounds these numbers and
+//! writes markup.
 
 use serde::Serialize;
 
 use super::geometry::{self, Point};
-use crate::contract::{GraphicStyleDto, ImageCropView};
+use crate::contract::{GeometryKindDto, GraphicStyleDto, ImageCropView};
 use crate::{
     ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, GraphicShapeDto, ImageOrientationView,
     PositionView,
@@ -44,7 +46,8 @@ pub enum GraphicMark {
 }
 
 /// One object of a drawing, in paint order (`structure-canvas.tsx:1056-1088`). A group draws
-/// nothing, and a caption outside the drawn character set has no entry.
+/// nothing, and a caption outside the drawn character set has no entry. A geometry object without
+/// marks has no entry either.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ObjectLayout {
@@ -70,7 +73,7 @@ pub enum ObjectLayout {
         height: f64,
         orientation: ImageOrientationView,
         /// The part of the stored PNG drawn in the box, in its pixels before orientation; null
-        /// draws the whole PNG (chemifree-scene-10).
+        /// draws the whole PNG (chemifree-scene-11).
         crop: Option<ImageCropView>,
     },
     /// A caption in the drawn character set: its runs and the box it reserves (`caption.rs`).
@@ -92,6 +95,19 @@ pub enum ObjectLayout {
         #[serde(skip)]
         ink: Option<super::orbital::InkBox>,
     },
+    /// A geometry object (P37 S2a2): its kind, the evaluation state its marks follow (the 2D state
+    /// of a centroid, point_at_distance, point_at_fraction or line, the 3D state of a plane or
+    /// normal, as `GeometryState::code` names it), its marks in page coordinates rounded to the
+    /// hundredth (lines, and one closed polygon for a plane), each stroked `GEOMETRY_STROKE_PT`
+    /// wide, and its stored colour, null for the default (the canvas paints the theme foreground,
+    /// the drawing #000000). A geometry object with no marks has no entry.
+    Geometry {
+        id: String,
+        geometry: GeometryKindDto,
+        state: &'static str,
+        marks: Vec<GraphicMark>,
+        color: Option<String>,
+    },
 }
 
 /// The length of a graphic arrow's head, measured back along the shaft from the tip, in pt. It is
@@ -110,6 +126,9 @@ const RETROSYNTHETIC_OFFSET: f64 = 2.0;
 const RETROSYNTHETIC_SHAFT_INSET: f64 = 2.4;
 /// Half the width of a retrosynthetic arrow's open chevron, in pt (Chemifree policy).
 const RETROSYNTHETIC_HALF_WIDTH: f64 = 5.0;
+/// The stroke width of every geometry-object mark, in pt (P37 S2a2). It is fixed: neither the
+/// document's line width nor its bond length scales it.
+pub(super) const GEOMETRY_STROKE_PT: f64 = 0.8;
 
 /// The marks of a graphic of `shape` through `points`, in paint order, as `SceneGraphic` draws
 /// them (`scene-graphic.tsx`, which paints this layout):
@@ -340,6 +359,9 @@ pub(super) fn object_ink(object: &ObjectLayout) -> Option<(f64, f64, f64, f64)> 
         ObjectLayout::Symbol { marks, .. } => super::symbol::symbol_ink(marks),
         // `orbital_marks` took the box of the numbers as drawn, rounded to the hundredth.
         ObjectLayout::Orbital { ink, .. } => *ink,
+        // `geometry_block` writes each number rounded to the hundredth at the fixed width, so the
+        // view box holds the ink of the rounded marks grown by half that width.
+        ObjectLayout::Geometry { marks, .. } => ink(marks, geometry::round2(GEOMETRY_STROKE_PT)),
     }
 }
 
@@ -517,7 +539,7 @@ fn reversed(u: (f64, f64)) -> (f64, f64) {
 }
 
 /// The straight segment from `from` to `to`.
-fn segment(from: Point, to: Point) -> GraphicMark {
+pub(super) fn segment(from: Point, to: Point) -> GraphicMark {
     GraphicMark::Line {
         x1: from.x,
         y1: from.y,

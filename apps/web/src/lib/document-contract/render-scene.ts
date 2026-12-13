@@ -1,9 +1,9 @@
-import { isImageCrop, isImageOrientation, type GraphicStyle, type ImageCrop, type ImageOrientation, type Position } from '@/lib/document-contract/model'
+import { GEOMETRY_KINDS, isImageCrop, isImageOrientation, type GeometryKind, type GraphicStyle, type ImageCrop, type ImageOrientation, type Position } from '@/lib/document-contract/model'
 import { distinct, hasNoLosses, isCount, isFiniteNumber, isRecord, isStrings, readPoint } from '@/lib/document-contract/guards'
 import { isCaptionColor, isGraphicStyle } from '@/lib/document-contract/readers'
 
 /** The model of `render.scene` (CONTRACT.md operation table, `render.scene`). */
-export const SCENE_MODEL = 'chemifree-scene-10'
+export const SCENE_MODEL = 'chemifree-scene-11'
 
 /** One piece of ink of a scene graphic, in pt (`GraphicMark`, crates/application/src/svg/scene.rs). */
 export type GraphicMark =
@@ -26,7 +26,15 @@ export type SymbolMark =
 /** One closed part of an orbital (`OrbitalMark`, crates/application/src/svg/orbital.rs): absolute M, C and Z commands in pt. */
 export type OrbitalMark = { shape: 'path'; d: string; fill: 'none' | 'solid' | 'tint'; width: number }
 
-/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images, symbols and orbitals from it. */
+/** One mark of a geometry object (P37 S2a2): a line, or the closed outline of a plane. */
+export type GeometryMark = Extract<GraphicMark, { shape: 'line' } | { shape: 'polygon' }>
+/** The evaluation state a geometry entry's marks follow (`GeometryState::code`, crates/domain/src/scene/geometry.rs). */
+export type GeometryState = 'ok' | 'coincident_points' | 'collinear_points' | 'needs_3d' | 'mixed_instances' | 'not_applicable' | 'basis_degenerate'
+export const GEOMETRY_STATES: readonly GeometryState[] = ['ok', 'coincident_points', 'collinear_points', 'needs_3d', 'mixed_instances', 'not_applicable', 'basis_degenerate']
+/** The stroke width of every geometry mark in pt (`GEOMETRY_STROKE_PT`, crates/application/src/svg/scene.rs); render.scene does not repeat it. */
+export const GEOMETRY_STROKE_PT = 0.8
+
+/** One entry of the layout's paint list (`ObjectLayout`). The web paints graphics, images, symbols, orbitals and geometry objects from it. */
 export type SceneObjectLayout =
   | { kind: 'instance'; id: string }
   | { kind: 'caption'; id: string }
@@ -38,10 +46,12 @@ export type SceneObjectLayout =
   | { kind: 'symbol'; id: string; marks: SymbolMark[]; color: string | null }
   /** `color` null draws the default, the theme foreground. */
   | { kind: 'orbital'; id: string; marks: OrbitalMark[]; color: string | null }
+  /** `state` is the 2D state of a point kind or a line, the 3D state of a plane or normal; `color` null draws the theme foreground. */
+  | { kind: 'geometry'; id: string; geometry: GeometryKind; state: GeometryState; marks: GeometryMark[]; color: string | null }
 
 /**
  * A unit on the page grid: one connected component of a root instance, or one outermost graphic, image,
- * symbol, caption or group.
+ * symbol, orbital, geometry object, caption or group.
  */
 export type PageUnit = { instance: string; atoms: string[] } | { object: string }
 
@@ -84,7 +94,7 @@ export interface RenderScene {
 
 /**
  * Reads a `render.scene` reply for the document `documentId`. Returns null unless the reply is a
- * well-formed `chemifree-scene-10` layout of that document at the revision the reply names. Unknown
+ * well-formed `chemifree-scene-11` layout of that document at the revision the reply names. Unknown
  * fields are ignored; an object kind or a mark shape that the model does not list refuses the whole
  * reply. `pages` must be null or a well-formed page grid, so a reply without `pages` is refused too.
  * The layout's `table` and `instances` are checked for their type only, because atoms, bonds and
@@ -141,7 +151,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
       return { kind: 'caption', id }
     case 'graphic': {
       const { width } = value
-      // Every chemifree-scene-10 graphic carries `style`, null included, so an absent key is refused.
+      // Every chemifree-scene-11 graphic carries `style`, null included, so an absent key is refused.
       const style = value.style === null ? null : isGraphicStyle(value.style) ? value.style : undefined
       if (!isPositiveNumber(width) || style === undefined) return null
       const marks = readList(value.marks, readMark)
@@ -149,7 +159,7 @@ function readObject(value: unknown): SceneObjectLayout | null {
     }
     case 'image': {
       const { x, y, width, height, orientation, crop } = value
-      // Every chemifree-scene-10 image carries `crop`, null included, so an absent key is refused.
+      // Every chemifree-scene-11 image carries `crop`, null included, so an absent key is refused.
       if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isPositiveNumber(width) || !isPositiveNumber(height) ||
           !isImageOrientation(orientation) || !(crop === null || isImageCrop(crop))) {
         return null
@@ -166,16 +176,26 @@ function readObject(value: unknown): SceneObjectLayout | null {
       }
     }
     case 'symbol': {
-      // Every chemifree-scene-10 symbol carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-11 symbol carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const marks = readList(value.marks, readSymbolMark)
       return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'symbol', id, marks, color }
     }
     case 'orbital': {
-      // Every chemifree-scene-10 orbital carries `color`, null included, so an absent key is refused.
+      // Every chemifree-scene-11 orbital carries `color`, null included, so an absent key is refused.
       const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
       const marks = readList(value.marks, readOrbitalMark)
       return color === undefined || marks === null || marks.length === 0 ? null : { kind: 'orbital', id, marks, color }
+    }
+    case 'geometry': {
+      // Every chemifree-scene-11 geometry entry carries `color`, null included, so an absent key is refused.
+      const color = value.color === null ? null : isCaptionColor(value.color) ? value.color : undefined
+      const geometry = GEOMETRY_KINDS.find((kind) => kind === value.geometry)
+      const state = GEOMETRY_STATES.find((code) => code === value.state)
+      const marks = readList(value.marks, readGeometryMark)
+      return color === undefined || geometry === undefined || state === undefined || marks === null || marks.length === 0
+        ? null
+        : { kind: 'geometry', id, geometry, state, marks, color }
     }
     default:
       return null
@@ -230,6 +250,12 @@ function readMark(value: unknown): GraphicMark | null {
     default:
       return null
   }
+}
+
+/** Reads one mark of a geometry entry: a line or a polygon. Any other shape returns null, which refuses the reply. */
+function readGeometryMark(value: unknown): GeometryMark | null {
+  const mark = readMark(value)
+  return mark !== null && (mark.shape === 'line' || mark.shape === 'polygon') ? mark : null
 }
 
 /** Reads one mark of a symbol. A shape that the model does not list returns null. */

@@ -184,8 +184,8 @@ pub enum SceneObjectView {
         color: Option<String>,
     },
     /// A geometry object (P37 S2a1): its kind, ordered basis, value (null for a kind without one)
-    /// and colour (null is the default). No computed values: see `document.geometry_inspect`. Not
-    /// drawn until S2a2. Always all keys.
+    /// and colour (null is the default). No computed values: see `document.geometry_inspect`. Drawn
+    /// since S2a2. Always all keys.
     Geometry {
         id: String,
         parent: Option<String>,

@@ -9,6 +9,7 @@ import { SceneGraphic } from '@/editor/scene-graphic'
 import { SceneOrbital } from '@/editor/scene-orbital'
 import { orbitalFitCorners } from '@/editor/orbital-geometry'
 import { SceneSymbol } from '@/editor/scene-symbol'
+import { SceneGeometryMarks } from '@/editor/scene-geometry-marks'
 import { symbolFitCorners } from '@/editor/symbol-geometry'
 import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type OrbitalLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
@@ -1225,6 +1226,7 @@ export function StructureCanvas({
               if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
             }} />
         )
+        if (object.kind === 'geometry') return <SceneGeometryMarks key={object.id} id={object.id} layout={laidOut?.geometries.get(object.id) ?? null} />
         if (object.kind === 'graphic') {
           const ink = graphicInk(object)
           return (
@@ -1438,9 +1440,9 @@ function ChunkText({ chunk, at, shadow = false, ...rest }: { chunk: LabelChunk; 
 /**
  * The runs of instances that share one chemical shadow group, keyed by the id of each run's first
  * drawing (null without a scene). Instances paint in scene order, each over what precedes it, so an
- * image, graphic, caption, symbol or orbital ends a run: the instances after it paint above it. A `group` or `geometry`
- * object paints nothing and an instance without a drawing paints nothing, so none of them ends a run. A run with no
- * shadowed label gets no group.
+ * image, graphic, caption, symbol, orbital or geometry object ends a run: the instances after it paint
+ * above it. A `group` paints nothing and an instance without a drawing paints nothing, so neither ends
+ * a run. A run with no shadowed label gets no group.
  */
 function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: readonly Drawing[]): ReadonlyMap<string | null, readonly Drawing[]> {
   // Like Array.prototype.find, the first drawing with an id wins.
@@ -1454,13 +1456,13 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
     for (const object of objects) {
       switch (object.kind) {
         case 'group':
-        case 'geometry':
           break
         case 'image':
         case 'caption':
         case 'graphic':
         case 'symbol':
         case 'orbital':
+        case 'geometry':
           current = null
           break
         case 'instance': {

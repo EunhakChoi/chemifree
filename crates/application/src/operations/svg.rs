@@ -2,10 +2,10 @@
 //! document and changes neither the document nor its history. SVG is export only: it cannot be
 //! imported.
 //!
-//! The export draws atoms, bonds, scene graphics, PNG images and captions in the bounded character
-//! set. A caption is drawn without its underline, which is reported as a loss. Other captions and
-//! scene content are reported as losses. A `region` draws one page cell or one selection's units
-//! as the root `viewBox`, instead of the whole drawing (`operations/region.rs`).
+//! The export draws atoms, bonds, scene graphics, geometry objects, PNG images and captions in the
+//! bounded character set. A caption is drawn without its underline, which is reported as a loss.
+//! Other captions and scene content are reported as losses. A `region` draws one page cell or one
+//! selection's units as the root `viewBox`, instead of the whole drawing (`operations/region.rs`).
 
 use serde::Serialize;
 
@@ -57,8 +57,9 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
     /// losses the drawing leaves out are checked for consent before the content is returned.
     pub(super) fn svg_export(&self, known: &Known, p: SvgExportParameters) -> OperationResponse {
         debug_assert_eq!(p.format, "svg", "the dispatcher routes only SVG here");
-        let snapshot = match self.documents.get(&p.document_id) {
-            Ok(response) => response,
+        // The geometry evaluations are taken under the same session lock as the snapshot.
+        let (snapshot, geometry) = match self.documents.geometry_inspection(&p.document_id, None) {
+            Ok(captured) => captured,
             Err(error) => {
                 return known.reply(
                     Outcome::Error,
@@ -70,7 +71,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         };
         let region = p.region.unwrap_or_default();
         // The layout is taken once: the region and the SVG text both come from it.
-        let (layout, drawing_box) = svg::layout_and_view_box(&snapshot.document);
+        let (layout, drawing_box) = svg::layout_with_geometry(&snapshot.document, &geometry);
         let (drawn, view_box) =
             match region_view_box(&region, &snapshot.document, &layout, drawing_box) {
                 Ok(resolved) => resolved,

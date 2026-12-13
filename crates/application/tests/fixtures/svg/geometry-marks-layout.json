@@ -1,0 +1,164 @@
+{
+  "geometry": [
+    {
+      "color": "#FF0000",
+      "geometry": "centroid",
+      "id": "s2",
+      "kind": "geometry",
+      "marks": [
+        {
+          "shape": "line",
+          "x1": 120.0,
+          "x2": 120.0,
+          "y1": 106.0,
+          "y2": 114.0
+        },
+        {
+          "shape": "line",
+          "x1": 116.54,
+          "x2": 123.46,
+          "y1": 108.0,
+          "y2": 112.0
+        },
+        {
+          "shape": "line",
+          "x1": 123.46,
+          "x2": 116.54,
+          "y1": 108.0,
+          "y2": 112.0
+        }
+      ],
+      "state": "ok"
+    },
+    {
+      "color": null,
+      "geometry": "point_at_fraction",
+      "id": "s3",
+      "kind": "geometry",
+      "marks": [
+        {
+          "shape": "line",
+          "x1": 110.0,
+          "x2": 110.0,
+          "y1": 96.0,
+          "y2": 104.0
+        },
+        {
+          "shape": "line",
+          "x1": 106.54,
+          "x2": 113.46,
+          "y1": 98.0,
+          "y2": 102.0
+        },
+        {
+          "shape": "line",
+          "x1": 113.46,
+          "x2": 106.54,
+          "y1": 98.0,
+          "y2": 102.0
+        }
+      ],
+      "state": "ok"
+    },
+    {
+      "color": null,
+      "geometry": "point_at_distance",
+      "id": "s4",
+      "kind": "geometry",
+      "marks": [
+        {
+          "shape": "line",
+          "x1": 121.52,
+          "x2": 121.52,
+          "y1": 96.0,
+          "y2": 104.0
+        },
+        {
+          "shape": "line",
+          "x1": 118.05,
+          "x2": 124.98,
+          "y1": 98.0,
+          "y2": 102.0
+        },
+        {
+          "shape": "line",
+          "x1": 124.98,
+          "x2": 118.05,
+          "y1": 98.0,
+          "y2": 102.0
+        }
+      ],
+      "state": "ok"
+    },
+    {
+      "color": null,
+      "geometry": "line",
+      "id": "s5",
+      "kind": "geometry",
+      "marks": [
+        {
+          "shape": "line",
+          "x1": 96.0,
+          "x2": 144.0,
+          "y1": 100.0,
+          "y2": 100.0
+        }
+      ],
+      "state": "ok"
+    },
+    {
+      "color": null,
+      "geometry": "plane",
+      "id": "s6",
+      "kind": "geometry",
+      "marks": [
+        {
+          "points": [
+            {
+              "x": 115.5,
+              "y": 106.0
+            },
+            {
+              "x": 127.5,
+              "y": 106.0
+            },
+            {
+              "x": 124.5,
+              "y": 114.0
+            },
+            {
+              "x": 112.5,
+              "y": 114.0
+            }
+          ],
+          "shape": "polygon"
+        }
+      ],
+      "state": "ok"
+    },
+    {
+      "color": null,
+      "geometry": "normal",
+      "id": "s7",
+      "kind": "geometry",
+      "marks": [
+        {
+          "shape": "line",
+          "x1": 95.0,
+          "x2": 105.0,
+          "y1": 100.0,
+          "y2": 100.0
+        },
+        {
+          "shape": "line",
+          "x1": 100.0,
+          "x2": 100.0,
+          "y1": 100.0,
+          "y2": 90.0
+        }
+      ],
+      "state": "ok"
+    }
+  ],
+  "model": "chemifree-scene-11"
+}

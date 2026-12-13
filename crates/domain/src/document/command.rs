@@ -248,7 +248,7 @@ pub enum Command {
     /// Adds a geometry object (P37 S2a1) under `parent` (a group, or the page when `None`) at
     /// `index` (the end when `None`). Its kind and ordered basis are fixed: atom entries name a
     /// placement, and object entries an existing geometry object or one created earlier in this
-    /// transaction (`$N`). It has no chemical meaning and is not drawn until S2a2.
+    /// transaction (`$N`). It has no chemical meaning and is drawn since S2a2.
     AddGeometry {
         geometry: GeometryKind,
         basis: Vec<GeometryBasisRef>,

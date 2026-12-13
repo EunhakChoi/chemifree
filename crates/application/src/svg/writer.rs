@@ -512,6 +512,18 @@ fn orbital_block(marks: &[OrbitalMark], color: Option<&str>) -> Vec<String> {
     lines
 }
 
+/// One geometry object (P37 S2a2) as a graphic group with round caps and joins: each mark
+/// stroked `GEOMETRY_STROKE_PT` wide in the object's colour, unfilled and undashed. A null
+/// colour draws the caption `DEFAULT_COLOR`.
+fn geometry_block(marks: &[GraphicMark], color: Option<&str>) -> Vec<String> {
+    let style = GraphicStyleDto {
+        color: color.map(str::to_owned),
+        dash: GraphicDashDto::Solid,
+        fill: None,
+    };
+    graphic_block(super::scene::GEOMETRY_STROKE_PT, Some(&style), marks)
+}
+
 /// Each instance of `instances` by its id, so that an object finds its instance in one lookup. An
 /// id that two instances hold keeps the first, as a search in layout order would find it.
 fn instance_index(instances: &[InstanceLayout]) -> BTreeMap<&str, &InstanceLayout> {
@@ -802,6 +814,9 @@ pub(super) fn document(view: &DocumentView, layout: &DrawingLayout, view_box: Vi
             }
             ObjectLayout::Orbital { marks, color, .. } => {
                 lines.extend(orbital_block(marks, color.as_deref()));
+            }
+            ObjectLayout::Geometry { marks, color, .. } => {
+                lines.extend(geometry_block(marks, color.as_deref()));
             }
         }
     }
