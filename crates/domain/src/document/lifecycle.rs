@@ -205,6 +205,11 @@ impl Document {
                             RestoreError(format!("invalid orbital history: {error}"))
                         })?;
                     }
+                    if let SceneObject::Geometry(geometry) = object {
+                        geometry.validate().map_err(|error| {
+                            RestoreError(format!("invalid geometry history: {error}"))
+                        })?;
+                    }
                 }
             }
             set.validate_fragment_display_changes().map_err(|error| {

@@ -1,6 +1,6 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
-  ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GraphicShape, GraphicStyle, Hydrogens,
+  ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GeometryBasis, GeometryKind, GraphicShape, GraphicStyle, Hydrogens,
   ImageCrop, OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
@@ -217,6 +217,10 @@ export type Command =
   | { op: 'add_orbital'; orbital: OrbitalKind; position: Position; size?: number; angle_deg?: number; fill?: OrbitalFill; color?: string | null; parent?: string; index?: number }
   /** Replaces size, angle, fill and colour together; the kind and position are kept. */
   | { op: 'update_orbital'; object: string; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
+  /** A geometry object (P37 S2a1); the basis is ordered and immutable, atoms and objects may be `$N`. No chemical meaning; not drawn until S2a2. */
+  | { op: 'add_geometry'; geometry: GeometryKind; basis: GeometryBasis[]; value?: number | null; color?: string | null; parent?: string; index?: number }
+  /** Replaces the value and/or colour; an absent key keeps it. */
+  | { op: 'update_geometry'; object: string; value?: number | null; color?: string | null }
   | { op: 'group'; objects: string[] }
   | { op: 'ungroup'; group: string }
   | { op: 'reorder'; object: string; index: number }

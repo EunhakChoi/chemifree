@@ -15,6 +15,7 @@ pub enum OperationId {
     DocumentSelectionScope,
     DocumentArrangementPlan,
     DocumentTransformPlan,
+    DocumentGeometryInspect,
     DocumentClipboardCopy,
     DocumentClipboardPaste,
     DocumentTemplateInspect,
@@ -57,13 +58,14 @@ pub enum OperationId {
 
 impl OperationId {
     /// Every operation, in catalog order.
-    pub const ALL: [Self; 44] = [
+    pub const ALL: [Self; 45] = [
         Self::CapabilitiesInspect,
         Self::DocumentCreate,
         Self::DocumentSnapshot,
         Self::DocumentSelectionScope,
         Self::DocumentArrangementPlan,
         Self::DocumentTransformPlan,
+        Self::DocumentGeometryInspect,
         Self::DocumentClipboardCopy,
         Self::DocumentClipboardPaste,
         Self::DocumentTemplateInspect,
@@ -112,6 +114,7 @@ impl OperationId {
             Self::DocumentSelectionScope => "document.selection_scope",
             Self::DocumentArrangementPlan => "document.arrangement_plan",
             Self::DocumentTransformPlan => "document.transform_plan",
+            Self::DocumentGeometryInspect => "document.geometry_inspect",
             Self::DocumentClipboardCopy => "document.clipboard_copy",
             Self::DocumentClipboardPaste => "document.clipboard_paste",
             Self::DocumentTemplateInspect => "document.template_inspect",

@@ -3,8 +3,8 @@
 use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
-    CaptionWeight, DistributionAxis, GraphicDash, GraphicStyle, ObjectArrangement, OrbitalFill,
-    OrbitalKind, SelectionTransform, SymbolKind,
+    CaptionWeight, DistributionAxis, GeometryBasis, GeometryKind, GraphicDash, GraphicStyle,
+    ObjectArrangement, OrbitalFill, OrbitalKind, SelectionTransform, SymbolKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -337,6 +337,100 @@ impl From<OrbitalFillDto> for OrbitalFill {
             OrbitalFillDto::Open => OrbitalFill::Open,
             OrbitalFillDto::Filled => OrbitalFill::Filled,
             OrbitalFillDto::Shaded => OrbitalFill::Shaded,
+        }
+    }
+}
+
+/// A geometry object's kind (P37 S2a1). No chemical meaning.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum GeometryKindDto {
+    Centroid,
+    PointAtDistance,
+    PointAtFraction,
+    Line,
+    Plane,
+    Normal,
+}
+
+impl GeometryKindDto {
+    /// The wire name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Centroid => "centroid",
+            Self::PointAtDistance => "point_at_distance",
+            Self::PointAtFraction => "point_at_fraction",
+            Self::Line => "line",
+            Self::Plane => "plane",
+            Self::Normal => "normal",
+        }
+    }
+}
+
+impl From<GeometryKind> for GeometryKindDto {
+    fn from(kind: GeometryKind) -> Self {
+        match kind {
+            GeometryKind::Centroid => GeometryKindDto::Centroid,
+            GeometryKind::PointAtDistance => GeometryKindDto::PointAtDistance,
+            GeometryKind::PointAtFraction => GeometryKindDto::PointAtFraction,
+            GeometryKind::Line => GeometryKindDto::Line,
+            GeometryKind::Plane => GeometryKindDto::Plane,
+            GeometryKind::Normal => GeometryKindDto::Normal,
+        }
+    }
+}
+
+impl From<GeometryKindDto> for GeometryKind {
+    fn from(kind: GeometryKindDto) -> Self {
+        match kind {
+            GeometryKindDto::Centroid => GeometryKind::Centroid,
+            GeometryKindDto::PointAtDistance => GeometryKind::PointAtDistance,
+            GeometryKindDto::PointAtFraction => GeometryKind::PointAtFraction,
+            GeometryKindDto::Line => GeometryKind::Line,
+            GeometryKindDto::Plane => GeometryKind::Plane,
+            GeometryKindDto::Normal => GeometryKind::Normal,
+        }
+    }
+}
+
+/// One atom placement of a geometry basis: a scene instance and an atom. The atom may be
+/// `$N` in commands.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct AtomBasisDto {
+    pub instance: String,
+    pub atom: String,
+}
+
+/// A geometry object of a geometry basis. It may be `$N` in commands.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct ObjectBasisDto {
+    pub object: String,
+}
+
+/// One ordered basis entry: `{instance, atom}` or `{object}`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(untagged)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum GeometryBasisDto {
+    Atom(AtomBasisDto),
+    Object(ObjectBasisDto),
+}
+
+impl From<GeometryBasis> for GeometryBasisDto {
+    fn from(basis: GeometryBasis) -> Self {
+        match basis {
+            GeometryBasis::Atom(key) => Self::Atom(AtomBasisDto {
+                instance: key.instance.to_string(),
+                atom: key.atom.to_string(),
+            }),
+            GeometryBasis::Object(object) => Self::Object(ObjectBasisDto {
+                object: object.to_string(),
+            }),
         }
     }
 }

@@ -1,5 +1,5 @@
-//! The version 38 shapes: document, history, scene objects, references, selection, groups and
-//! the fragment-display, display-label and Et maps.
+//! The version 39 shapes: document, history, scene objects, geometry, references, selection,
+//! groups and the fragment-display, display-label and Et maps.
 
 use chemifree_domain::image::ImageCrop;
 use serde::{Deserialize, Serialize};
@@ -12,8 +12,8 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v38 scene/history: groups, styled/aligned captions, Et display maps, symbols,
-/// orbitals, and stored 3D atom coordinates.
+/// Current v39 scene/history: groups, styled/aligned captions, Et display maps, symbols,
+/// orbitals, stored 3D atom coordinates, and geometry objects.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -120,16 +120,16 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–38: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–39: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34–38: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–39: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
     },
-    /// v35–38 (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// v35–39 (`check_symbol_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Symbol {
         symbol: StoredSymbolKind,
@@ -137,7 +137,7 @@ pub(super) enum SceneState {
         angle_deg: f64,
         color: Option<String>,
     },
-    /// v36–38 (`check_orbital_fields`): every key required, `color` as null or the colour.
+    /// v36–39 (`check_orbital_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Orbital {
         orbital: StoredOrbitalKind,
@@ -145,6 +145,15 @@ pub(super) enum SceneState {
         size: f64,
         angle_deg: f64,
         fill: StoredOrbitalFill,
+        color: Option<String>,
+    },
+    /// v39 (`check_geometry_fields`): every key required, `value` and `color` as null or the
+    /// value. Validation is left to Document::restore. Evaluations are never stored.
+    Geometry {
+        geometry: StoredGeometryKind,
+        basis: Vec<StoredGeometryBasis>,
+        #[serde(deserialize_with = "required_option")]
+        value: Option<f64>,
         color: Option<String>,
     },
 }
@@ -339,6 +348,40 @@ pub(super) enum StoredOrbitalFill {
     Open,
     Filled,
     Shaded,
+}
+
+/// The kind of a geometry object (v39); the snake_case names are the stored strings.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredGeometryKind {
+    Centroid,
+    PointAtDistance,
+    PointAtFraction,
+    Line,
+    Plane,
+    Normal,
+}
+
+/// One entry of a geometry object's basis (v39): an atom placement or an existing geometry
+/// object. Untagged, so the entry's keys decide; each struct refuses the other shape's keys.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+pub(super) enum StoredGeometryBasis {
+    Atom(StoredAtomBasis),
+    Object(StoredObjectBasis),
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredAtomBasis {
+    pub(super) instance: String,
+    pub(super) atom: String,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredObjectBasis {
+    pub(super) object: String,
 }
 
 #[derive(Deserialize, Serialize)]

@@ -24,6 +24,7 @@ mod draft;
 mod entities;
 mod error;
 mod fragment_display;
+mod geometry;
 mod history;
 mod lifecycle;
 mod persistence;

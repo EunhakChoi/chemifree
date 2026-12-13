@@ -1,28 +1,33 @@
-//! Page duplicate: copies a page cell's member units through the existing clipboard paste paths.
+//! Page duplicate: copies a page cell's member units through the existing clipboard paste paths,
+//! and the geometry objects that rest on the copied atoms.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use chemifree_domain::clipboard::{self as graph_clipboard, FragmentError};
-use chemifree_domain::document::{AtomId, Document, ObjectId, Vector};
-use chemifree_domain::scene::{Selection, SelectionRequest};
+use chemifree_domain::document::{AtomId, AtomRef, Command, Document, ObjectId, Vector};
+use chemifree_domain::scene::{
+    Geometry, GeometryBasis, GeometryBasisRef, GeometryKind, GeometryState, ObjectRef,
+    ReferenceTarget, SceneObject, SceneReference, Selection, SelectionRequest,
+};
 use chemifree_domain::scene_clipboard;
 
 use super::PagePlan;
 use crate::error::{ApplicationError, ErrorCode};
 use crate::svg::{PageCell, PageUnit};
 
-/// The commands that copy every member of `source` by `delta`, with the selection they leave.
+/// The commands that copy every member of `source` by `delta`, the geometry objects resting on the
+/// copied atoms with remapped bases, and the selection they leave.
 ///
 /// The chemistry is one graph paste and the graphics one scene paste, and the graph commands come
 /// first. The graph paste names the atoms and bonds it creates by their index from the start of
 /// the transaction, while the scene paste names its objects by the ids it predicts from the
-/// document's next object serial, which no graph command allocates. An empty `source` gives no
-/// commands and no selection.
+/// document's next object serial, which no graph command allocates. The geometry commands come
+/// last, so those predicted ids stay valid. An empty `source` gives no commands and no selection.
 ///
 /// # Errors
 /// Refuses what the graph or scene clipboard path refuses, with that path's reason code, such as
-/// abbreviation displays, images, captions, instances inside groups and several instances.
-/// Returns `InvalidCommand` for a unit whose identifier does not parse.
+/// abbreviation displays, images, captions, instances or geometry objects inside groups, and
+/// several instances. Returns `InvalidCommand` for a unit whose identifier does not parse.
 pub(super) fn commands(
     document: &Document,
     source: &PageCell,
@@ -53,6 +58,7 @@ pub(super) fn commands(
     }
     let mut commands = Vec::new();
     let mut after = SelectionRequest::default();
+    let mut atom_map: BTreeMap<AtomId, AtomId> = BTreeMap::new();
     if let Some(instance) = instance {
         let copied = graph_clipboard::copy_fragment(
             document,
@@ -67,6 +73,11 @@ pub(super) fn commands(
             .fragment
             .paste_commands(document, delta)
             .map_err(|error| graph_refusal(document, error))?;
+        atom_map = plan
+            .atoms
+            .iter()
+            .map(|mapping| (mapping.source, mapping.target))
+            .collect();
         commands.extend(plan.commands);
         after.atoms = plan.selection.atoms;
         after.bonds = plan.selection.bonds;
@@ -86,10 +97,103 @@ pub(super) fn commands(
         commands.extend(plan.commands);
         after.objects = plan.selection.objects;
     }
+    if let Some(instance) = instance {
+        copy_geometry(document, instance, &atom_map, &mut commands)?;
+    }
     Ok(PagePlan {
         after: (!commands.is_empty()).then_some(after),
         commands,
     })
+}
+
+/// Copies each geometry object, in ascending id order, whose every atom basis is a placement of
+/// `instance` on a copied atom and whose every object basis was copied before it; its bases point
+/// at the copies. A plane whose 3D state is `needs_3d` is skipped, because adding it would be
+/// refused (`geometry_needs_3d`), and so is everything resting on it. Copies are page roots and
+/// are not added to the selection.
+///
+/// # Errors
+/// Refuses a grouped geometry object that would be copied, with the scene clipboard's reference
+/// refusal, because a page root copy cannot keep its group.
+fn copy_geometry(
+    document: &Document,
+    instance: ObjectId,
+    atoms: &BTreeMap<AtomId, AtomId>,
+    commands: &mut Vec<Command>,
+) -> Result<(), ApplicationError> {
+    let evaluations = document
+        .geometry_evaluations(None)
+        .map_err(|error| ApplicationError {
+            current_revision: Some(document.revision()),
+            ..ApplicationError::new(ErrorCode::InvalidCommand, error.to_string())
+        })?;
+    let skipped: BTreeSet<ObjectId> = evaluations
+        .into_iter()
+        .filter(|evaluation| {
+            evaluation.geometry == GeometryKind::Plane
+                && evaluation.d3.state == GeometryState::Needs3d
+        })
+        .map(|evaluation| evaluation.object)
+        .collect();
+    let mut sources: Vec<(ObjectId, Option<ObjectId>, &Geometry)> = document
+        .scene_objects()
+        .into_iter()
+        .filter_map(|(id, parent, object)| match object {
+            SceneObject::Geometry(geometry) => Some((id, parent, geometry)),
+            _ => None,
+        })
+        .collect();
+    sources.sort_by_key(|(id, _, _)| *id);
+    let mut copied: BTreeMap<ObjectId, usize> = BTreeMap::new();
+    'objects: for (id, parent, source) in sources {
+        if skipped.contains(&id) {
+            continue;
+        }
+        let mut basis: Vec<GeometryBasisRef> = Vec::with_capacity(source.basis.len());
+        for entry in &source.basis {
+            basis.push(match *entry {
+                GeometryBasis::Atom(key) => match atoms.get(&key.atom) {
+                    Some(target) if key.instance == instance => GeometryBasisRef::Atom {
+                        instance,
+                        atom: AtomRef::Id(*target),
+                    },
+                    _ => continue 'objects,
+                },
+                GeometryBasis::Object(object) => match copied.get(&object) {
+                    Some(command) => GeometryBasisRef::Object(ObjectRef::Created(*command)),
+                    None => continue 'objects,
+                },
+            });
+        }
+        if parent.is_some() {
+            return Err(grouped_refusal(document, id, source));
+        }
+        copied.insert(id, commands.len());
+        commands.push(Command::AddGeometry {
+            geometry: source.geometry,
+            basis,
+            value: source.value,
+            color: source.color.clone(),
+            parent: None,
+            index: None,
+        });
+    }
+    Ok(())
+}
+
+/// The refusal of a grouped geometry object that a page copy would make a page root. It is the scene
+/// clipboard's refusal of a geometry object, which names the first basis entry.
+fn grouped_refusal(document: &Document, id: ObjectId, geometry: &Geometry) -> ApplicationError {
+    scene_refusal(
+        document,
+        scene_clipboard::SceneFragmentError::ReferenceUnsupported(SceneReference {
+            source: id,
+            target: geometry
+                .basis
+                .first()
+                .map_or(ReferenceTarget::Object(id), |entry| entry.target()),
+        }),
+    )
 }
 
 /// The object identifier a page unit names. `render.scene` writes canonical identifiers only.

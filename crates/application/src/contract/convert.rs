@@ -18,7 +18,7 @@ use super::page_setup::to_page_setup;
 use super::parse::{
     Refusal, atom_configuration, atom_id, atom_kind, atom_ref, atom_refs, attachment_points,
     bond_configuration, bond_id, bond_order, bond_ref, caption, coordinates_3d, exact_selection,
-    group_number, group_ref, instance_id, point, reference, to_hydrogens, vector,
+    geometry_basis, group_number, group_ref, instance_id, point, reference, to_hydrogens, vector,
 };
 use super::scene::{CaptionScriptDto, DeleteModeDto, GraphicShapeDto, ImageCropDto};
 use super::settings::{SettingsEditDto, to_settings_edit};
@@ -482,6 +482,30 @@ fn to_command(
             size: *size,
             angle_deg: *angle_deg,
             fill: (*fill).into(),
+            color: color.clone(),
+        },
+        CommandDto::AddGeometry {
+            geometry,
+            basis,
+            value,
+            color,
+            parent,
+            index,
+        } => Command::AddGeometry {
+            geometry: (*geometry).into(),
+            basis: basis.iter().map(geometry_basis).collect::<Result<_, _>>()?,
+            value: *value,
+            color: color.clone(),
+            parent: parent.as_deref().map(instance_id).transpose()?,
+            index: *index,
+        },
+        CommandDto::UpdateGeometry {
+            object,
+            value,
+            color,
+        } => Command::UpdateGeometry {
+            object: instance_id(object)?,
+            value: *value,
             color: color.clone(),
         },
         CommandDto::AddSpline {

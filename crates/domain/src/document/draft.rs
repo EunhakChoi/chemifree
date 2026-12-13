@@ -201,6 +201,18 @@ impl Draft {
         }
     }
 
+    /// The scene object an [`ObjectRef`] names: the id itself, or the object that the earlier
+    /// command `$N` created. `None` when `$N` names no command that creates a scene object.
+    pub(super) fn resolve_object(&self, object: ObjectRef) -> Option<ObjectId> {
+        match object {
+            ObjectRef::Id(id) => Some(id),
+            ObjectRef::Created(index) => match self.created.get(index) {
+                Some(Created::Object(id)) => Some(*id),
+                _ => None,
+            },
+        }
+    }
+
     fn resolve_group(&self, group: GroupRef) -> Result<GroupId, EditError> {
         match group {
             GroupRef::Id(id) => Ok(id),
@@ -420,16 +432,15 @@ impl Draft {
     ) -> Result<Selection, EditError> {
         let mut objects = BTreeSet::new();
         for object in &request.objects {
-            let id = match object {
-                ObjectRef::Id(id) => *id,
-                ObjectRef::Created(index) => match self.created.get(*index) {
-                    Some(Created::Object(id)) => *id,
-                    _ => {
-                        return Err(EditError::SelectionUnknown(format!(
-                            "${index}, which is not a command that creates a scene object"
-                        )));
-                    }
-                },
+            let id = match (self.resolve_object(*object), object) {
+                (Some(id), _) => id,
+                (None, ObjectRef::Created(index)) => {
+                    return Err(EditError::SelectionUnknown(format!(
+                        "${index}, which is not a command that creates a scene object"
+                    )));
+                }
+                // An id always resolves.
+                (None, ObjectRef::Id(id)) => *id,
             };
             objects.insert(id);
         }

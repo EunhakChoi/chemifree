@@ -196,11 +196,12 @@ fn drawing_losses(view: &DocumentView) -> Vec<Loss> {
             | SceneObjectView::Graphic { id, .. }
             | SceneObjectView::Image { id, .. }
             | SceneObjectView::Symbol { id, .. }
-            | SceneObjectView::Orbital { id, .. } => push(
+            | SceneObjectView::Orbital { id, .. }
+            | SceneObjectView::Geometry { id, .. } => push(
                 format!("document.scene.objects[{id}]"),
                 "scene_object",
                 SemanticImpact::Rendering,
-                "Scene groups, graphics, embedded images, symbols and orbitals are not written by this bounded export profile.",
+                "Scene groups, graphics, embedded images, symbols, orbitals and geometry objects are not written by this bounded export profile.",
             ),
             SceneObjectView::Instance { .. } => {}
         }

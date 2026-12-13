@@ -247,7 +247,7 @@ pub(super) fn check_page_setup_fields(bytes: &[u8], format: Version) -> Result<(
     Ok(())
 }
 
-/// v33–38 require a nullable `arrow` on every graphic state, current and history; v1–32
+/// v33–39 require a nullable `arrow` on every graphic state, current and history; v1–32
 /// forbid the key, even as null and even in a history-only state.
 pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     check_graphic_key(
@@ -255,11 +255,11 @@ pub(super) fn check_arrow_fields(bytes: &[u8], format: Version) -> Result<(), St
         "arrow",
         format.number() >= 33,
         serde_json::Value::is_object,
-        "Graphic arrow is required as null or an object in v33–38 and forbidden in v1–32, including history.",
+        "Graphic arrow is required as null or an object in v33–39 and forbidden in v1–32, including history.",
     )
 }
 
-/// v34–38 require a nullable `style` on every graphic state, current and history, as null or an
+/// v34–39 require a nullable `style` on every graphic state, current and history, as null or an
 /// object with the keys color, dash and fill; v1–33 forbid the key, even as null and even in a
 /// history-only state.
 pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), String> {
@@ -274,7 +274,7 @@ pub(super) fn check_style_fields(bytes: &[u8], format: Version) -> Result<(), St
                     .all(|key| fields.contains_key(*key))
             })
         },
-        "Graphic style is required as null or an object with color, dash and fill in v34–38 and forbidden in v1–33, including history.",
+        "Graphic style is required as null or an object with color, dash and fill in v34–39 and forbidden in v1–33, including history.",
     )
 }
 
@@ -359,31 +359,31 @@ fn check_colored_kind(bytes: &[u8], kind: &ColoredKind, allowed: bool) -> Result
     })
 }
 
-/// v35–38 require `color` (null or a string) on every symbol state, current and history; v1–34
+/// v35–39 require `color` (null or a string) on every symbol state, current and history; v1–34
 /// forbid symbol objects, even in a history-only state.
 pub(super) fn check_symbol_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const SYMBOL: ColoredKind = ColoredKind {
         tag: "symbol",
         name: "Symbol",
         forbidden: "v1–34",
-        required: "v35–38",
+        required: "v35–39",
     };
     check_colored_kind(bytes, &SYMBOL, format.number() >= 35)
 }
 
-/// v36–38 require `color` (null or a string) on every orbital state, current and history; v1–35
+/// v36–39 require `color` (null or a string) on every orbital state, current and history; v1–35
 /// forbid orbital objects, even in a history-only state.
 pub(super) fn check_orbital_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     const ORBITAL: ColoredKind = ColoredKind {
         tag: "orbital",
         name: "Orbital",
         forbidden: "v1–35",
-        required: "v36–38",
+        required: "v36–39",
     };
     check_colored_kind(bytes, &ORBITAL, format.number() >= 36)
 }
 
-/// v37–38 require `crop` on every image state, current and history: null or an object with
+/// v37–39 require `crop` on every image state, current and history: null or an object with
 /// exactly `x`, `y`, `width` and `height` (their values are checked by the stored shape and the
 /// domain). v1–36 forbid the key, even as null, including history.
 pub(super) fn check_image_crop_fields(bytes: &[u8], format: Version) -> Result<(), String> {
@@ -392,7 +392,7 @@ pub(super) fn check_image_crop_fields(bytes: &[u8], format: Version) -> Result<(
         match (required, object.get("crop")) {
             (true, Some(serde_json::Value::Null)) | (false, None) => Ok(()),
             (true, Some(serde_json::Value::Object(crop))) if has_crop_keys(crop) => Ok(()),
-            (true, _) => Err("Image crop is required as null or an object with exactly x, y, width and height in v37–38, including history.".into()),
+            (true, _) => Err("Image crop is required as null or an object with exactly x, y, width and height in v37–39, including history.".into()),
             (false, Some(_)) => Err("Image crop is forbidden in v1–36, including history.".into()),
         }
     })
@@ -404,11 +404,11 @@ fn has_crop_keys(crop: &serde_json::Map<String, serde_json::Value>) -> bool {
     crop.len() == keys.len() && keys.iter().all(|key| crop.contains_key(*key))
 }
 
-/// v38 allows `xyz` on a document position, as an object (its keys and values are checked by the
+/// v38–39 allow `xyz` on a document position, as an object (its keys and values are checked by the
 /// stored shape and the domain), and `coordinates_3d` in undo and redo entries; v1–37 forbid both.
 pub(super) fn check_coordinate_3d_fields(bytes: &[u8], format: Version) -> Result<(), String> {
     let raw: serde_json::Value = parse(bytes, "document or draft")?;
-    let allowed = format == Version::Current;
+    let allowed = format.number() >= 38;
     const FORBIDDEN: &str =
         "Stored 3D coordinates (position xyz, history coordinates_3d) are forbidden in v1–37.";
     if let Some(positions) = raw["document"]["positions"].as_array() {
@@ -418,7 +418,7 @@ pub(super) fn check_coordinate_3d_fields(bytes: &[u8], format: Version) -> Resul
                 Some(serde_json::Value::Object(_)) if allowed => {}
                 Some(_) if allowed => {
                     return Err(
-                        "Position xyz is required as an object with x, y and z in v38 when present."
+                        "Position xyz is required as an object with x, y and z in v38–39 when present."
                             .into(),
                     );
                 }
@@ -439,6 +439,18 @@ pub(super) fn check_coordinate_3d_fields(bytes: &[u8], format: Version) -> Resul
         }
     }
     Ok(())
+}
+
+/// v39 requires `color` (null or a string) on every geometry state, current and history; v1–38
+/// forbid geometry objects, even in a history-only state.
+pub(super) fn check_geometry_fields(bytes: &[u8], format: Version) -> Result<(), String> {
+    const GEOMETRY: ColoredKind = ColoredKind {
+        tag: "geometry",
+        name: "Geometry",
+        forbidden: "v1–38",
+        required: "v39",
+    };
+    check_colored_kind(bytes, &GEOMETRY, format.number() >= 39)
 }
 
 /// Required caption fields are versioned for every current and historical state.

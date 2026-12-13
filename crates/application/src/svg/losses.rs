@@ -6,7 +6,8 @@
 //! The table has 16 features. Scene graphics, images, symbols and orbitals are drawn, so they are
 //! not reported. A caption outside the drawn character set is not drawn and needs consent, and the
 //! underline of a drawn caption is not drawn and needs consent. A scene group has no ink of its
-//! own, and scene references are not drawn or kept; neither needs consent.
+//! own, and scene references are not drawn or kept; neither needs consent. Geometry objects
+//! (P37 S2a1) are not drawn until S2a2 and are not reported.
 //!
 //! The rules must agree with `render_drawing`, so this module calls the renderer's own rules and
 //! does not copy them: the mark rule (`mark_is_drawn` in `geometry.rs`), the bond counts
@@ -428,6 +429,7 @@ fn object_id(object: &SceneObjectView) -> &str {
         | SceneObjectView::Image { id, .. }
         | SceneObjectView::Symbol { id, .. }
         | SceneObjectView::Orbital { id, .. }
+        | SceneObjectView::Geometry { id, .. }
         | SceneObjectView::Graphic { id, .. } => id.as_str(),
     }
 }

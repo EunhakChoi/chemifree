@@ -382,7 +382,9 @@ pub(super) fn origin(target: &DocumentView) -> (f64, f64) {
         SceneObjectView::Caption { anchor, .. } => vec![*anchor],
         SceneObjectView::Symbol { position, .. } => vec![*position],
         SceneObjectView::Orbital { position, .. } => vec![*position],
-        SceneObjectView::Instance { .. } | SceneObjectView::Group { .. } => Vec::new(),
+        SceneObjectView::Instance { .. }
+        | SceneObjectView::Group { .. }
+        | SceneObjectView::Geometry { .. } => Vec::new(),
     });
     target
         .atoms

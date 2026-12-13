@@ -6,8 +6,8 @@ use chemifree_domain::document::{
 };
 use chemifree_domain::element::Element;
 use chemifree_domain::scene::{
-    Caption, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight, ObjectRef, ReferenceTarget,
-    SceneError, SceneReference, Selection, SelectionRequest, TransactionSelection,
+    Caption, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight, GeometryBasisRef, ObjectRef,
+    ReferenceTarget, SceneError, SceneReference, Selection, SelectionRequest, TransactionSelection,
 };
 use chemifree_domain::settings::LabelFont;
 use chemifree_domain::states::{
@@ -21,8 +21,8 @@ use super::chemistry::{BondOrderDto, BondQueryDto, HydrogensDto, QueryDto};
 use super::command::Coordinates3dDto;
 use super::request::{PointDto, SelectionDto, TransactionSelections};
 use super::scene::{
-    CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto,
-    ReferenceTargetDto,
+    AtomBasisDto, CaptionAlignmentDto, CaptionRunDto, CaptionScriptDto, CaptionStyleDto,
+    CaptionWeightDto, GeometryBasisDto, ObjectBasisDto, ReferenceTargetDto,
 };
 use super::settings::LabelFontDto;
 use super::stereo::{AtomConfigurationDto, BondConfigurationDto, IMPLICIT_HYDROGEN, LONE_PAIR};
@@ -322,6 +322,19 @@ fn object_ref(value: &str) -> Result<ObjectRef, String> {
         Some(_) => Err(format!("{value:?} is not a command reference")),
         None => instance_id(value).map(ObjectRef::Id),
     }
+}
+
+/// A command's basis entry: the instance is an id, the atom and the object an id or `$N`.
+pub(super) fn geometry_basis(entry: &GeometryBasisDto) -> Result<GeometryBasisRef, String> {
+    Ok(match entry {
+        GeometryBasisDto::Atom(AtomBasisDto { instance, atom }) => GeometryBasisRef::Atom {
+            instance: instance_id(instance)?,
+            atom: atom_ref(atom)?,
+        },
+        GeometryBasisDto::Object(ObjectBasisDto { object }) => {
+            GeometryBasisRef::Object(object_ref(object)?)
+        }
+    })
 }
 
 fn element(symbol: &str) -> Result<Element, String> {

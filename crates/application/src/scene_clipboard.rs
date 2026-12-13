@@ -348,6 +348,11 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                     "Molecule placements are outside the graphics clipboard profile",
                 ));
             }
+            SceneObject::Geometry(_) => {
+                return Err(invalid(
+                    "Geometry objects are outside the graphics clipboard profile",
+                ));
+            }
         });
     }
     let references = fragment

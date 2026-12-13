@@ -974,6 +974,23 @@ fn document_text(response: &DocumentResponse) -> String {
                     color.as_deref().unwrap_or("default")
                 ));
             }
+            SceneObjectView::Geometry {
+                id,
+                parent,
+                geometry,
+                basis,
+                value,
+                color,
+            } => {
+                lines.push(format!(
+                    "  {id}  {} geometry in {} on {} bases, value {}, colour {} (not drawn)",
+                    geometry.as_str(),
+                    parent.as_deref().unwrap_or("page"),
+                    basis.len(),
+                    value.map_or_else(|| "none".to_owned(), |value| value.to_string()),
+                    color.as_deref().unwrap_or("default")
+                ));
+            }
         }
     }
     for reference in &document.scene.references {

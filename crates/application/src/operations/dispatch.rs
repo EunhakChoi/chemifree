@@ -18,6 +18,7 @@ use super::chem_aromaticity::AromaticityParameters;
 use super::chem_properties::PropertiesParameters;
 use super::cip::CipParameters;
 use super::clipboard::{CopyParameters, PasteParameters};
+use super::geometry::GeometryInspectParameters;
 use super::inchi::InchiParameters;
 use super::layout::LayoutParameters;
 use super::molfile::{CtExportParameters, CtImportParameters, ct_format_alias};
@@ -262,6 +263,12 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 Ok(parameters) => self.resolve_transform_plan(known, parameters),
                 Err(error) => known.invalid(error),
             },
+            Op::DocumentGeometryInspect => {
+                match parameters::<GeometryInspectParameters>(parameters_value) {
+                    Ok(parameters) => self.resolve_geometry_inspect(known, parameters),
+                    Err(error) => known.invalid(error),
+                }
+            }
             Op::DocumentClipboardCopy => match parameters::<CopyParameters>(parameters_value) {
                 Ok(parameters) => self.resolve_clipboard_copy(known, parameters),
                 Err(error) => known.invalid(error),
