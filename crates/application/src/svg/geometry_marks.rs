@@ -1,5 +1,5 @@
 //! The marks of geometry objects (P37 S2a2). They follow the live evaluation
-//! (`Document::geometry_evaluations`, model chemifree-geometry-1) taken with the same snapshot;
+//! (`Document::geometry_evaluations`, model chemifree-geometry-2) taken with the same snapshot;
 //! nothing here evaluates geometry. Every size is fixed in pt (lead decision D1).
 
 use std::collections::{BTreeMap, BTreeSet};

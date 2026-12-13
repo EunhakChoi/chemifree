@@ -363,8 +363,8 @@ const REFUSALS = [
   ['a normal whose 2D state is ok with a 2D ray value', () => editedItems((items) => { items[3].d2 = { state: 'ok', value: { origin: { x: 0, y: 0 }, direction: { x: 0, y: 1 } } } })],
 ]
 
-test('geometry inspection reader names the chemifree-geometry-1 model', () => {
-  assert.equal(GEOMETRY_MODEL, 'chemifree-geometry-1')
+test('geometry inspection reader names the chemifree-geometry-2 model', () => {
+  assert.equal(GEOMETRY_MODEL, 'chemifree-geometry-2')
 })
 
 test('geometry inspection reader keeps the well-formed items in reply order with known keys', () => {

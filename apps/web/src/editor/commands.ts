@@ -62,6 +62,7 @@ function referencedIds(command: Command): string[] {
     case 'update_symbol':
     case 'update_orbital':
     case 'update_geometry':
+    case 'update_measurement':
       return [command.object]
     case 'add_image':
     case 'add_caption':
@@ -72,6 +73,7 @@ function referencedIds(command: Command): string[] {
     case 'add_orbital':
       return command.parent === undefined ? [] : [command.parent]
     case 'add_geometry':
+    case 'add_measurement':
       return [
         ...(command.parent === undefined ? [] : [command.parent]),
         ...command.basis.flatMap((entry) => ('object' in entry ? [entry.object] : [entry.instance, entry.atom])),

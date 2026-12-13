@@ -300,7 +300,8 @@ fn layout_drawing_with(view: &DocumentView, geometry: &[GeometryEvaluation]) -> 
 /// each caption that `caption::layout_caption` lays out, each symbol, each orbital and each
 /// geometry object with marks (P37 S2a2). A group has no entry, since it draws nothing, and a
 /// caption outside the drawn character set has none either. A graphic whose point count its shape
-/// does not admit draws nothing: the domain rejects it (`Graphic::validate`).
+/// does not admit draws nothing: the domain rejects it (`Graphic::validate`). A measurement has no
+/// entry either, since it is not drawn until P37 S3b.
 fn paint_list(
     view: &DocumentView,
     instances: &[InstanceLayout],
@@ -412,6 +413,8 @@ fn paint_list(
                     objects.push(entry);
                 }
             }
+            // A measurement is not drawn until P37 S3b: no ink, no unit, no loss row.
+            SceneObjectView::Measurement { .. } => {}
         }
     }
     objects

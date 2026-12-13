@@ -1,15 +1,16 @@
-//! Read-only resolution of live geometry evaluations (`document.geometry_inspect`).
+//! Read-only resolution of live geometry and measurement evaluations (`document.geometry_inspect`).
 
 use std::collections::BTreeSet;
 
 use chemifree_domain::document::ObjectId;
 use chemifree_domain::scene::{
-    GEOMETRY_MODEL_ID, GeometryEvaluation, GeometryValue, SpaceEvaluation,
+    GEOMETRY_MODEL_ID, GeometryEvaluation, GeometryValue, MeasurementEvaluation, MeasurementSpace,
+    MeasurementUnit, SpaceEvaluation,
 };
 use serde::Deserialize;
 
 use super::*;
-use crate::contract::GeometryKindDto;
+use crate::contract::{GeometryKindDto, MeasurementKindDto};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -122,15 +123,64 @@ impl From<&GeometryEvaluation> for GeometryInspectionItem {
     }
 }
 
-/// The evaluated geometry objects in drawing order, at the exact snapshot they were computed
-/// from. Nothing is stored; no revision, history, selection or dirty state changes.
+/// One space of a measurement: its state, its unrounded value only in state `ok`, and its unit,
+/// which follows the kind and is always present.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MeasurementSpaceView {
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    pub unit: &'static str,
+}
+
+impl MeasurementSpaceView {
+    fn new(space: MeasurementSpace, unit: MeasurementUnit) -> Self {
+        Self {
+            state: space.state.code(),
+            value: space.value,
+            unit: unit.code(),
+        }
+    }
+}
+
+/// One measurement's live evaluation: `d2` from scene positions, `d3` from stored coordinates;
+/// distances are in angstrom and angles in degrees.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct MeasurementInspectionItem {
+    pub id: String,
+    /// Always `"measurement"`, the kind of the scene object.
+    pub kind: &'static str,
+    pub measurement: MeasurementKindDto,
+    pub d2: MeasurementSpaceView,
+    pub d3: MeasurementSpaceView,
+}
+
+impl From<&MeasurementEvaluation> for MeasurementInspectionItem {
+    fn from(evaluation: &MeasurementEvaluation) -> Self {
+        let unit = evaluation.measurement.unit();
+        Self {
+            id: evaluation.object.to_string(),
+            kind: "measurement",
+            measurement: evaluation.measurement.into(),
+            d2: MeasurementSpaceView::new(evaluation.d2, unit),
+            d3: MeasurementSpaceView::new(evaluation.d3, unit),
+        }
+    }
+}
+
+/// The evaluated geometry objects and measurements, each list in drawing order, at the exact
+/// snapshot they were computed from. Nothing is stored; no revision, history, selection or dirty
+/// state changes.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct GeometryInspectionResult {
     pub snapshot: DocumentResult,
     pub objects: Vec<GeometryInspectionItem>,
+    /// Always present; empty when no measurement is evaluated.
+    pub measurements: Vec<MeasurementInspectionItem>,
 }
 
-/// Parses the optional `objects` filter: each entry is a scene instance identifier, listed once.
+/// Parses the optional `objects` filter: each entry is a scene object identifier (a geometry
+/// object or a measurement), listed once.
 fn geometry_filter(ids: &[String]) -> Result<BTreeSet<ObjectId>, String> {
     let mut objects = BTreeSet::new();
     for id in ids {
@@ -161,9 +211,9 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 return known.invalid(diagnostic("invalid_request", message, Map::new()));
             }
         };
-        let (snapshot, evaluations) = match self
+        let (snapshot, evaluations, measurements) = match self
             .documents
-            .geometry_inspection(&parameters.document_id, objects.as_ref())
+            .geometry_and_measurement_inspection(&parameters.document_id, objects.as_ref())
         {
             Ok(captured) => captured,
             Err(error) => {
@@ -180,6 +230,10 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             .iter()
             .map(GeometryInspectionItem::from)
             .collect();
+        let measurement_items: Vec<MeasurementInspectionItem> = measurements
+            .iter()
+            .map(MeasurementInspectionItem::from)
+            .collect();
         let mut reply = known.reply(
             Outcome::Ok,
             Some(revision),
@@ -187,6 +241,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 GeometryInspectionResult {
                     snapshot: snapshot.into(),
                     objects: items,
+                    measurements: measurement_items,
                 },
             ))),
             Vec::new(),

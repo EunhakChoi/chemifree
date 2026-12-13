@@ -353,6 +353,11 @@ pub(crate) fn encode(fragment: &Fragment) -> Result<String, ApplicationError> {
                     "Geometry objects are outside the graphics clipboard profile",
                 ));
             }
+            SceneObject::Measurement(_) => {
+                return Err(invalid(
+                    "Measurements are outside the graphics clipboard profile",
+                ));
+            }
         });
     }
     let references = fragment

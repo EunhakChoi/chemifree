@@ -8,8 +8,8 @@ use super::page_setup::PageSetupView;
 use super::request::SelectionDto;
 use super::scene::{
     ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, FragmentDisplayRunDto, GeometryBasisDto,
-    GeometryKindDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto, OrbitalKindDto,
-    ReferenceDto, SymbolKindDto,
+    GeometryKindDto, GraphicShapeDto, GraphicStyleDto, LabelOffsetDto, MeasurementKindDto,
+    OrbitalFillDto, OrbitalKindDto, ReferenceDto, SymbolKindDto,
 };
 use super::settings::SettingsDto;
 use super::stereo::{MarkDto, StereoView};
@@ -192,6 +192,17 @@ pub enum SceneObjectView {
         geometry: GeometryKindDto,
         basis: Vec<GeometryBasisDto>,
         value: Option<f64>,
+        color: Option<String>,
+    },
+    /// A measurement (P37 S3a): its kind, ordered basis, label offset in pt and colour (null is
+    /// the default). No measured values: see `document.geometry_inspect`. Not drawn until S3b.
+    /// Always all keys.
+    Measurement {
+        id: String,
+        parent: Option<String>,
+        measurement: MeasurementKindDto,
+        basis: Vec<GeometryBasisDto>,
+        label_offset: LabelOffsetDto,
         color: Option<String>,
     },
 }

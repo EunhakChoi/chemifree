@@ -73,6 +73,12 @@ const COORDINATE_3D: usize = 160;
 // activates the shared byte budgets.
 const GEOMETRY: usize = 256;
 const GEOMETRY_BASIS: usize = 64;
+// v40: one measurement state reserves 384 bytes. Its longest JSON,
+// `{"id":"s1000000000","state":{"kind":"measurement","measurement":"dihedral","basis":[E,E,E,E],"label_offset":{"dx":X,"dy":Y},"color":"#RRGGBB"}}`
+// with four 47-byte entries `{"instance":"s4294967295","atom":"a4294967295"}` and two 24-byte f64
+// lexemes, is 373 bytes; 384 is the next multiple of 32. A measurement has at most four basis
+// entries, so it is fixed-size and not a variable-size object.
+const MEASUREMENT: usize = 384;
 
 fn text_weight(text: &str) -> usize {
     128_usize.saturating_add(text.len().saturating_mul(2))
@@ -133,6 +139,7 @@ fn object_weight_with(object: &SceneObject, admission: bool) -> usize {
         SceneObject::Symbol(_) => SYMBOL,
         SceneObject::Orbital(_) => ORBITAL,
         SceneObject::Geometry(geometry) => GEOMETRY + GEOMETRY_BASIS * geometry.basis.len(),
+        SceneObject::Measurement(_) => MEASUREMENT,
         SceneObject::Caption(caption) => caption.runs.iter().fold(256_usize, |total, run| {
             total
                 .saturating_add(if admission {
@@ -217,6 +224,8 @@ fn changed_weight<K, T>(changes: &[(K, Change<Option<T>>)], weight: impl Fn(&T) 
 // v38 adds stored 3D coordinates at COORDINATE_3D; their admission and physical weights are
 // equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
 // v39 adds geometry objects at GEOMETRY + GEOMETRY_BASIS per entry; admission and physical weights
+// are equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
+// v40 adds measurement objects at a fixed MEASUREMENT reservation; admission and physical weights
 // are equal, so they add no reserve over admission and the 61,537,754-byte bound is unchanged.
 pub(super) fn history_weight<'a>(sets: impl IntoIterator<Item = &'a ChangeSet>) -> usize {
     sets.into_iter().fold(0_usize, |total, set| {

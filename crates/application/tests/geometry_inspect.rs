@@ -543,7 +543,7 @@ fn an_inspection_changes_nothing_and_an_unchanged_request_id_is_computed_again()
     assert_eq!(first["envelope"], "operation_result", "{first}");
     assert_eq!(first["operation"], "document.geometry_inspect", "{first}");
     assert_eq!(first["outcome"], "ok", "{first}");
-    assert_eq!(first["model_id"], "chemifree-geometry-1", "{first}");
+    assert_eq!(first["model_id"], "chemifree-geometry-2", "{first}");
     assert_eq!(first["loss_report"], json!([]), "{first}");
     assert_eq!(
         first["document_revision"], before["document"]["revision"],
@@ -597,7 +597,11 @@ fn the_reply_has_the_documented_keys_and_a_value_only_in_state_ok() -> TestResul
     let kitchen = kitchen()?;
     let reply = inspect_all(&kitchen.app, "shape", &kitchen.id)?;
     assert_eq!(reply["outcome"], "ok", "{reply}");
-    assert_eq!(keys(&reply["result"]), ["objects", "snapshot"], "{reply}");
+    assert_eq!(
+        keys(&reply["result"]),
+        ["measurements", "objects", "snapshot"],
+        "{reply}"
+    );
     let view = serde_json::to_value(kitchen.app.document(&kitchen.id)?)?;
     assert_eq!(
         reply["result"]["snapshot"]["document"], view["document"],

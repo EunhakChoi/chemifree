@@ -1,8 +1,8 @@
-//! Native version 39 geometry objects. Every geometry state of a document or draft, the current
+//! Native version 40 geometry objects. Every geometry state of a document or draft, the current
 //! objects and both sides of each undo and redo entry, holds exactly the keys `kind`, `geometry`,
 //! `basis`, `value` and `color`; each basis entry is an atom placement or an object; and no
 //! evaluation is stored. Versions 38 and earlier refuse geometry in every state, including history,
-//! and version 40 is refused untouched and cannot be saved over. Malformed geometry, chains deeper
+//! and version 41 is refused untouched and cannot be saved over. Malformed geometry, chains deeper
 //! than eight, and a history change that alters a geometry object's basis or kind are refused
 //! untouched. A basis of 64 entries fits the persistence weight, and a recovery draft restores
 //! geometry added after the last save.
@@ -51,7 +51,7 @@ const WORST_CENTROID: u32 = 3;
 /// The refusal of a version 38 or earlier file that holds a geometry object in any state.
 const FORBIDDEN: &str = "Geometry objects are forbidden in v1–38";
 /// The refusal of a geometry state without its `color` key.
-const MISSING_COLOR: &str = "Geometry color is required as null or a string in v39.";
+const MISSING_COLOR: &str = "Geometry color is required as null or a string in v39–40.";
 /// The refusal of a geometry object whose arity, roles, value or colour the domain does not accept.
 const INVALID: &str = "A geometry object needs the basis arity of its kind";
 /// The refusal of a basis that names an atom or an object that does not exist.
@@ -59,7 +59,7 @@ const DANGLING: [&str; 2] = ["reference from", "is not valid"];
 /// The refusal of a history change that changes an object's kind, which a basis change does too.
 const KIND_CHANGE: &str = "changes an object's kind";
 /// The refusal of a file in a version that this build cannot read.
-const VERSION_40: &str = "version 40";
+const VERSION_41: &str = "version 41";
 
 /// Which stored file a case reads or writes: the document file or the recovery draft.
 #[derive(Clone, Copy, Debug)]
@@ -810,7 +810,7 @@ fn assert_no_evaluation_keys(value: &Value) {
     }
 }
 
-/// A stored geometry state that version 39 refuses: its name, the edit that makes it from a
+/// A stored geometry state that version 40 refuses: its name, the edit that makes it from a
 /// stored file, and the words its refusal must name.
 struct Malformed {
     name: &'static str,
@@ -962,15 +962,15 @@ fn two_cycle(value: &mut Value) -> TestResult {
 }
 
 #[test]
-fn v39_round_trips_every_geometry_kind_in_current_state_and_history() -> TestResult {
+fn v40_round_trips_every_geometry_kind_in_current_state_and_history() -> TestResult {
     let store = Store::new()?;
     let document = geometry_document()?;
     store.save_with_draft(&document)?;
     for kind in KINDS {
         assert_eq!(
             store.read(kind)?["format_version"],
-            39,
-            "{kind:?}: the written file must be version 39"
+            40,
+            "{kind:?}: the written file must be version 40"
         );
     }
     let mut loaded = store
@@ -1062,7 +1062,7 @@ fn v38_and_earlier_forbid_geometry_in_every_state() -> TestResult {
 }
 
 #[test]
-fn v38_without_geometry_reads_and_is_archived_before_the_first_v39_save() -> TestResult {
+fn v38_without_geometry_reads_and_is_archived_before_the_first_v40_save() -> TestResult {
     let store = Store::new()?;
     let document = atoms_document("Version 38", 2)?;
     store.repo.save(&document, None)?;
@@ -1087,7 +1087,7 @@ fn v38_without_geometry_reads_and_is_archived_before_the_first_v39_save() -> Tes
     let archived = store.repo.migrated_path(&store.id, 38);
     assert!(
         archived.is_file(),
-        "the version 38 bytes must be archived before the first version 39 write, at {}",
+        "the version 38 bytes must be archived before the first version 40 write, at {}",
         archived.display()
     );
     assert_eq!(
@@ -1097,8 +1097,8 @@ fn v38_without_geometry_reads_and_is_archived_before_the_first_v39_save() -> Tes
     );
     assert_eq!(
         store.read(Kind::Document)?["format_version"],
-        39,
-        "the first save after reading must write version 39"
+        40,
+        "the first save after reading must write version 40"
     );
 
     store.repo.write_draft(&draft_of(&loaded))?;
@@ -1126,36 +1126,36 @@ fn v38_without_geometry_reads_and_is_archived_before_the_first_v39_save() -> Tes
 }
 
 #[test]
-fn version_40_is_refused_untouched_and_cannot_be_saved_over() -> TestResult {
+fn version_41_is_refused_untouched_and_cannot_be_saved_over() -> TestResult {
     let store = Store::new()?;
     let document = geometry_document()?;
     store.save_with_draft(&document)?;
     for kind in KINDS {
         let mut value = store.read(kind)?;
-        value["format_version"] = json!(40);
+        value["format_version"] = json!(41);
         store.assert_refused(
-            &format!("{kind:?} as version 40"),
+            &format!("{kind:?} as version 41"),
             kind,
             &value,
-            &[VERSION_40],
+            &[VERSION_41],
         )?;
     }
     let refused = fs::read(store.path(Kind::Document))?;
     assert!(
         store.repo.save(&document, None).is_err(),
-        "a save without a base revision must not replace a version 40 file"
+        "a save without a base revision must not replace a version 41 file"
     );
     assert!(
         store
             .repo
             .save(&document, Some(document.revision()))
             .is_err(),
-        "a save over the matching revision must not replace a version 40 file"
+        "a save over the matching revision must not replace a version 41 file"
     );
     assert_eq!(
         fs::read(store.path(Kind::Document))?,
         refused,
-        "a refused save must keep the version 40 bytes"
+        "a refused save must keep the version 41 bytes"
     );
     Ok(())
 }

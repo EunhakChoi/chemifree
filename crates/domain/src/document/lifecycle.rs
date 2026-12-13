@@ -210,6 +210,11 @@ impl Document {
                             RestoreError(format!("invalid geometry history: {error}"))
                         })?;
                     }
+                    if let SceneObject::Measurement(measurement) = object {
+                        measurement.validate().map_err(|error| {
+                            RestoreError(format!("invalid measurement history: {error}"))
+                        })?;
+                    }
                 }
             }
             set.validate_fragment_display_changes().map_err(|error| {

@@ -10,7 +10,7 @@ use super::{
 use crate::scene;
 use crate::scene::{
     DeleteMode, Geometry, GeometryBasis, GeometryBasisRef, Graphic, GraphicShape, GraphicStyle,
-    MAX_REFERENCES, ObjectKind, Orbital, SceneObject, Symbol,
+    MAX_REFERENCES, Measurement, ObjectKind, Orbital, SceneObject, Symbol,
 };
 use crate::states::AtomKind;
 use crate::stereo::{
@@ -52,6 +52,29 @@ fn ring_offsets(length: f64, size: RingSize) -> Vec<(f64, f64)> {
 }
 
 impl Draft {
+    /// Resolves the basis references of a geometry object or measurement to atom placements and
+    /// object ids. An entry that does not resolve, such as a self or forward `$N` that names no
+    /// earlier command, is refused with `error`.
+    fn resolve_basis(
+        &self,
+        basis: &[GeometryBasisRef],
+        error: EditError,
+    ) -> Result<Vec<GeometryBasis>, EditError> {
+        basis
+            .iter()
+            .map(|entry| match *entry {
+                GeometryBasisRef::Atom { instance, atom } => self
+                    .resolve(atom)
+                    .map(|atom| GeometryBasis::Atom(PositionKey { instance, atom }))
+                    .map_err(|_| error.clone()),
+                GeometryBasisRef::Object(object) => self
+                    .resolve_object(object)
+                    .map(GeometryBasis::Object)
+                    .ok_or_else(|| error.clone()),
+            })
+            .collect()
+    }
+
     /// Applies one command and records what, if anything, it created.
     pub(super) fn apply(&mut self, command: &Command) -> Result<(), EditError> {
         let display_before = (!self.content.abbreviations.is_empty()
@@ -714,23 +737,7 @@ impl Draft {
                 parent,
                 index,
             } => {
-                let mut resolved = Vec::with_capacity(basis.len());
-                for entry in basis {
-                    resolved.push(match *entry {
-                        GeometryBasisRef::Atom { instance, atom } => {
-                            let atom =
-                                self.resolve(atom).map_err(|_| EditError::GeometryInvalid)?;
-                            GeometryBasis::Atom(PositionKey { instance, atom })
-                        }
-                        GeometryBasisRef::Object(object) => {
-                            // A self or forward `$N` names no earlier command, so it is refused.
-                            GeometryBasis::Object(
-                                self.resolve_object(object)
-                                    .ok_or(EditError::GeometryInvalid)?,
-                            )
-                        }
-                    });
-                }
+                let resolved = self.resolve_basis(basis, EditError::GeometryInvalid)?;
                 let geometry = Geometry {
                     geometry: *kind,
                     basis: resolved,
@@ -768,6 +775,56 @@ impl Draft {
                     .scene
                     .objects
                     .insert(*object, SceneObject::Geometry(updated));
+            }
+            Command::AddMeasurement {
+                measurement: kind,
+                basis,
+                label_offset,
+                color,
+                parent,
+                index,
+            } => {
+                let resolved = self.resolve_basis(basis, EditError::MeasurementInvalid)?;
+                let measurement = Measurement {
+                    measurement: *kind,
+                    basis: resolved,
+                    label_offset: *label_offset,
+                    color: color.clone(),
+                };
+                measurement.validate()?;
+                self.content.check_measurement_bases(&measurement)?;
+                let id = self.allocate_object()?;
+                self.content.scene.insert(
+                    id,
+                    SceneObject::Measurement(measurement),
+                    *parent,
+                    *index,
+                )?;
+                created = Created::Object(id);
+            }
+            Command::UpdateMeasurement {
+                object,
+                label_offset,
+                color,
+            } => {
+                let SceneObject::Measurement(current) = self.content.scene.get(*object)? else {
+                    return Err(EditError::ObjectKindMismatch {
+                        object: *object,
+                        expected: ObjectKind::Measurement,
+                    });
+                };
+                // An absent field keeps the stored one, so an unchanged update equals the stored
+                // state and the change set is empty.
+                let updated = Measurement {
+                    label_offset: label_offset.unwrap_or(current.label_offset),
+                    color: color.clone().unwrap_or_else(|| current.color.clone()),
+                    ..current.clone()
+                };
+                updated.validate()?;
+                self.content
+                    .scene
+                    .objects
+                    .insert(*object, SceneObject::Measurement(updated));
             }
             Command::UpdateGraphicPoints { object, points } => {
                 self.content.scene.require(*object, ObjectKind::Graphic)?;

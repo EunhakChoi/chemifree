@@ -13,8 +13,8 @@ use super::request::{PointDto, SelectionDto};
 use super::scene::{
     ArrangementModeDto, ArrowStyleDto, CaptionAlignmentDto, CaptionRunDto, DeleteModeDto,
     FragmentDisplayRunDto, GeometryBasisDto, GeometryKindDto, GraphicShapeDto, GraphicStyleDto,
-    ImageCropDto, OrbitalFillDto, OrbitalKindDto, ReferenceTargetDto, SelectionTransformDto,
-    SymbolKindDto,
+    ImageCropDto, LabelOffsetDto, MeasurementKindDto, OrbitalFillDto, OrbitalKindDto,
+    ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
 };
 use super::settings::{
     CarbonLabelsDto, DisplayUnitDto, LabelFontDto, LabelStyleDto, LabelWeightDto,
@@ -38,9 +38,9 @@ pub struct TransactionRequest {
 /// the atom added by the `add_atom` command at index `N` earlier in the same transaction.
 /// Graphic style colours and fills are canonical opaque `#RRGGBB` with uppercase hex digits, the
 /// dash is solid, dashed or dotted, and a fill is allowed only on a rectangle, ellipse or polygon
-/// (`set_graphic_style`). Symbol, orbital and geometry colours (`add_symbol`, `update_symbol`,
-/// `add_orbital`, `update_orbital`, `add_geometry`, `update_geometry`) follow the same canonical
-/// `#RRGGBB` rule.
+/// (`set_graphic_style`). Symbol, orbital, geometry and measurement colours (`add_symbol`,
+/// `update_symbol`, `add_orbital`, `update_orbital`, `add_geometry`, `update_geometry`,
+/// `add_measurement`, `update_measurement`) follow the same canonical `#RRGGBB` rule.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -438,6 +438,43 @@ pub enum CommandDto {
         #[serde(default, deserialize_with = "present")]
         color: Option<Option<String>>,
     },
+    /// Adds a measurement (P37 S3a): `measurement` is distance, angle or dihedral; `basis` is the
+    /// ordered, immutable list of `{instance, atom}` placements and `{object}` geometry objects
+    /// (`$N` allowed for atom and object); `label_offset` is `{dx, dy}` in pt (default 0, 0; null
+    /// is malformed); `color` is null (default) or canonical opaque #RRGGBB. Evaluated live by
+    /// `document.geometry_inspect`, never stored; not drawn until S3b. Added within v1.
+    AddMeasurement {
+        measurement: MeasurementKindDto,
+        basis: Vec<GeometryBasisDto>,
+        #[serde(default)]
+        label_offset: LabelOffsetDto,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        parent: Option<String>,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    /// Replaces a measurement's `label_offset` and/or `color`; an absent key keeps it, and an
+    /// identical update is a no-op. The kind and basis are kept. Added within v1.
+    UpdateMeasurement {
+        object: String,
+        /// Absent keeps the offset; `null` is malformed.
+        // The schemars note on `value` in `UpdateGeometry` applies. `with` makes the schema show
+        // the offset object alone, since `null` is not a valid value.
+        #[cfg_attr(
+            feature = "schema",
+            serde(skip_serializing_if = "Option::is_none"),
+            schemars(with = "LabelOffsetDto")
+        )]
+        #[serde(default, deserialize_with = "given")]
+        label_offset: Option<LabelOffsetDto>,
+        /// Absent keeps the colour; `null` restores the default colour.
+        // The schemars note on `value` applies: absence keeps the stored colour.
+        #[cfg_attr(feature = "schema", serde(skip_serializing_if = "Option::is_none"))]
+        #[serde(default, deserialize_with = "present")]
+        color: Option<Option<String>>,
+    },
     Group {
         objects: Vec<String>,
     },
@@ -670,6 +707,14 @@ fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Option<Option<T>>, D::Error> {
     Option::<T>::deserialize(deserializer).map(Some)
+}
+
+/// A key that may be absent but never `null`: absence keeps the stored value, and `null` is
+/// malformed.
+fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 // Missing size keeps the original six-ring recipe; explicit null is malformed.

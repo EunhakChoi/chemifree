@@ -153,6 +153,17 @@ fn walk(
                     .map_or(ReferenceTarget::Object(id), |entry| entry.target()),
             }));
         }
+        // A measurement rests on atoms and geometry objects, which a copied forest cannot keep,
+        // so the clipboard refuses it like geometry, naming its first basis entry.
+        SceneObject::Measurement(measurement) => {
+            return Err(SceneFragmentError::ReferenceUnsupported(SceneReference {
+                source: id,
+                target: measurement
+                    .basis
+                    .first()
+                    .map_or(ReferenceTarget::Object(id), |entry| entry.target()),
+            }));
+        }
         SceneObject::Graphic(graphic) => graphic.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Symbol(symbol) => symbol.validate().map_err(SceneFragmentError::Invalid)?,
         SceneObject::Orbital(orbital) => orbital.validate().map_err(SceneFragmentError::Invalid)?,
@@ -404,9 +415,9 @@ fn target_of(
 /// Outgoing references must stay wholly inside the copied forest; incoming owners are excluded.
 ///
 /// # Errors
-/// Refuses graph/mixed/empty/unknown selections, any contained instance or geometry object,
-/// undersized groups and outgoing graph/external references, plus the validation/size limits of
-/// [`Fragment::validate`].
+/// Refuses graph/mixed/empty/unknown selections, any contained instance, geometry object or
+/// measurement, undersized groups and outgoing graph/external references, plus the
+/// validation/size limits of [`Fragment::validate`].
 pub fn copy_fragment(
     document: &Document,
     selection: &Selection,

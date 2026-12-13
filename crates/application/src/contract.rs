@@ -44,8 +44,9 @@ pub use response::{
 pub use scene::{
     ArrangementModeDto, ArrowHeadDto, ArrowStyleDto, ArrowVariantDto, CaptionAlignmentDto,
     CaptionRunDto, CaptionScriptDto, CaptionStyleDto, CaptionWeightDto, DeleteModeDto,
-    GeometryKindDto, GraphicDashDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto,
-    OrbitalKindDto, ReferenceDto, ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
+    GeometryKindDto, GraphicDashDto, GraphicShapeDto, GraphicStyleDto, MeasurementKindDto,
+    OrbitalFillDto, OrbitalKindDto, ReferenceDto, ReferenceTargetDto, SelectionTransformDto,
+    SymbolKindDto,
 };
 pub(crate) use scene::{AtomBasisDto, GeometryBasisDto, ObjectBasisDto};
 pub use settings::{

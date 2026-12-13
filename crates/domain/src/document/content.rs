@@ -164,6 +164,7 @@ impl Content {
                 | SceneObject::Symbol(_)
                 | SceneObject::Orbital(_)
                 | SceneObject::Geometry(_)
+                | SceneObject::Measurement(_)
                 | SceneObject::Group { .. } => {}
             }
         }
@@ -189,8 +190,12 @@ impl Content {
         let roots = self.scene.outermost(objects)?;
         let mut units = Vec::with_capacity(roots.len());
         for object in roots {
-            // A geometry object owns no points, so alignment and distribution skip it.
-            if matches!(self.scene.get(object)?, SceneObject::Geometry(_)) {
+            // Geometry objects and measurements own no points, so alignment and distribution
+            // skip them.
+            if matches!(
+                self.scene.get(object)?,
+                SceneObject::Geometry(_) | SceneObject::Measurement(_)
+            ) {
                 continue;
             }
             let scope = self.selection_scope(

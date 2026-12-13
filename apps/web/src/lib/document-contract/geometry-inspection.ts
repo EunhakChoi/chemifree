@@ -3,7 +3,7 @@ import { GEOMETRY_STATES, type GeometryState } from '@/lib/document-contract/ren
 import { isFiniteNumber, isRecord } from '@/lib/document-contract/guards'
 
 /** The model of `document.geometry_inspect` replies (CONTRACT.md, Evaluation and Inspection). */
-export const GEOMETRY_MODEL = 'chemifree-geometry-1'
+export const GEOMETRY_MODEL = 'chemifree-geometry-2'
 
 /** A point in pt (2D, no `z`) or in angstrom (3D, `z` present). */
 export interface GeometryPoint {
@@ -28,6 +28,10 @@ export interface GeometryInspectionItem {
   d3: GeometrySpace
 }
 
+/**
+ * A `document.geometry_inspect` reply as this reader returns it. The reply's `measurements` (P37 S3a) are not
+ * read here until S3c.
+ */
 export interface GeometryInspection {
   model: typeof GEOMETRY_MODEL
   /** The snapshot the values were evaluated against. */

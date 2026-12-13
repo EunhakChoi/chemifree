@@ -193,6 +193,12 @@ export type GeometryKind = 'centroid' | 'point_at_distance' | 'point_at_fraction
 export const GEOMETRY_KINDS: readonly GeometryKind[] = ['centroid', 'point_at_distance', 'point_at_fraction', 'line', 'plane', 'normal']
 /** One ordered basis entry: an atom placement or a geometry object. */
 export type GeometryBasis = { instance: string; atom: string } | { object: string }
+/** A measurement's kind (P37 S3a). Not drawn until S3b. */
+export type MeasurementKind = 'distance' | 'angle' | 'dihedral'
+export const MEASUREMENT_KINDS: readonly MeasurementKind[] = ['distance', 'angle', 'dihedral']
+/** A measurement label's offset in pt (CONTRACT add_measurement): each value finite with |value| <= LABEL_OFFSET_LIMIT. */
+export interface LabelOffset { dx: number; dy: number }
+export const LABEL_OFFSET_LIMIT = 1000
 
 export type SceneObject =
   | { kind: 'instance'; id: string; parent: string | null; molecule: string }
@@ -205,6 +211,7 @@ export type SceneObject =
   | { kind: 'symbol'; id: string; parent: string | null; symbol: SymbolKind; position: Position; angle_deg: number; color: string | null }
   | { kind: 'orbital'; id: string; parent: string | null; orbital: OrbitalKind; position: Position; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
   | { kind: 'geometry'; id: string; parent: string | null; geometry: GeometryKind; basis: GeometryBasis[]; value: number | null; color: string | null }
+  | { kind: 'measurement'; id: string; parent: string | null; measurement: MeasurementKind; basis: GeometryBasis[]; label_offset: LabelOffset; color: string | null }
 
 export interface ReferenceTarget {
   kind: 'object' | 'atom' | 'bond'

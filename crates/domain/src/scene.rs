@@ -4,8 +4,10 @@
 //! draws the document's chemical graph with one position per atom), groups (which contain other
 //! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), scientific
 //! symbols (free-floating glyphs with no chemical meaning), orbitals (free-floating outlines
-//! with no chemical meaning), and geometry objects (points, lines, planes and normals derived
-//! live from atom placements and other geometry objects, with no chemical meaning, drawn since P37 S2a2). Each object has exactly one parent, the page or a group, and its place among
+//! with no chemical meaning), geometry objects (points, lines, planes and normals derived live
+//! from atom placements and other geometry objects, with no chemical meaning, drawn since P37
+//! S2a2), and measurements (distance, angle and dihedral annotations evaluated live, not drawn
+//! until P37 S3b). Each object has exactly one parent, the page or a group, and its place among
 //! that parent's children is its drawing order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
@@ -17,6 +19,7 @@ mod arrangement;
 pub mod arrow;
 pub(crate) mod geometry;
 pub mod graphic_style;
+pub(crate) mod measurement;
 mod orbital;
 mod symbol;
 mod transform;
@@ -34,6 +37,10 @@ pub use geometry::{
     SpaceEvaluation,
 };
 pub use graphic_style::{GraphicDash, GraphicStyle};
+pub use measurement::{
+    LabelOffset, MAX_LABEL_OFFSET, Measurement, MeasurementEvaluation, MeasurementKind,
+    MeasurementSpace, MeasurementUnit,
+};
 pub use orbital::{DEFAULT_ORBITAL_SIZE, ORBITAL_SIZE_RANGE, Orbital, OrbitalFill, OrbitalKind};
 pub use symbol::{Symbol, SymbolKind};
 pub(crate) use transform::PreparedTransform;
@@ -316,6 +323,9 @@ pub enum SceneObject {
     /// A geometry object (P37 S2a1): a point, line, plane or normal derived live from atom
     /// placements and other geometry objects. No chemical meaning; drawn since S2a2.
     Geometry(Geometry),
+    /// A measurement (P37 S3a): a distance, angle or dihedral annotation on atom placements and
+    /// geometry objects, evaluated live. No chemical meaning; not drawn until S3b; never a basis.
+    Measurement(Measurement),
 }
 
 impl SceneObject {
@@ -329,12 +339,13 @@ impl SceneObject {
             Self::Symbol(_) => ObjectKind::Symbol,
             Self::Orbital(_) => ObjectKind::Orbital,
             Self::Geometry(_) => ObjectKind::Geometry,
+            Self::Measurement(_) => ObjectKind::Measurement,
         }
     }
 
     /// Whether `other` is the same object in another state: no command changes an object's
-    /// kind, a graphic's shape, a symbol's glyph, an orbital's kind, or a geometry object's kind
-    /// and basis.
+    /// kind, a graphic's shape, a symbol's glyph, an orbital's kind, a geometry object's kind
+    /// and basis, or a measurement's kind and basis.
     pub(crate) fn same_kind(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Graphic(a), Self::Graphic(b)) => a.shape == b.shape,
@@ -343,6 +354,9 @@ impl SceneObject {
             (Self::Orbital(a), Self::Orbital(b)) => a.orbital == b.orbital,
             (Self::Geometry(a), Self::Geometry(b)) => {
                 a.geometry == b.geometry && a.basis == b.basis
+            }
+            (Self::Measurement(a), Self::Measurement(b)) => {
+                a.measurement == b.measurement && a.basis == b.basis
             }
             _ => self.kind() == other.kind(),
         }
@@ -359,6 +373,7 @@ pub enum ObjectKind {
     Symbol,
     Orbital,
     Geometry,
+    Measurement,
 }
 
 impl fmt::Display for ObjectKind {
@@ -372,6 +387,7 @@ impl fmt::Display for ObjectKind {
             Self::Symbol => "a symbol",
             Self::Orbital => "an orbital",
             Self::Geometry => "a geometry object",
+            Self::Measurement => "a measurement",
         })
     }
 }
@@ -417,10 +433,14 @@ pub enum SceneError {
     /// A geometry object's kind, arity, basis entry, value or colour is invalid, or its depth
     /// exceeds [`MAX_GEOMETRY_DEPTH`].
     GeometryInvalid,
-    /// A plane, or a normal's plane, rests on an atom without stored xyz when it is added.
+    /// A plane, a normal's plane, a dihedral or a measurement with a plane basis rests on an atom
+    /// without stored xyz when it is added.
     GeometryNeeds3d,
-    /// A plane or a normal rests on atoms of more than one molecule scene instance.
+    /// A plane, a normal, a dihedral or a measurement with a plane basis rests on atoms of more
+    /// than one molecule scene instance.
     GeometryMixedInstances,
+    /// A measurement's kind, arity, basis role or entry, label offset or colour is invalid.
+    MeasurementInvalid,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -476,7 +496,7 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 43] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
@@ -488,6 +508,7 @@ impl SceneError {
         Self::GeometryInvalid,
         Self::GeometryNeeds3d,
         Self::GeometryMixedInstances,
+        Self::MeasurementInvalid,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -535,6 +556,7 @@ impl SceneError {
             Self::GeometryInvalid => "geometry_invalid",
             Self::GeometryNeeds3d => "geometry_needs_3d",
             Self::GeometryMixedInstances => "geometry_mixed_instances",
+            Self::MeasurementInvalid => "measurement_invalid",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",
@@ -595,8 +617,8 @@ pub struct SelectionScope {
 pub enum ObjectRef {
     Id(ObjectId),
     /// The object created by the command at this index: any command that creates a scene object
-    /// (`add_instance`, `add_graphic`, `group`, and so on). An `add_geometry` basis entry may
-    /// name it too.
+    /// (`add_instance`, `add_graphic`, `group`, and so on). An `add_geometry` or `add_measurement`
+    /// basis entry may name it too.
     Created(usize),
 }
 
@@ -796,6 +818,7 @@ impl SceneTree {
                 SceneObject::Symbol(symbol) => symbol.validate()?,
                 SceneObject::Orbital(orbital) => orbital.validate()?,
                 SceneObject::Geometry(geometry) => geometry.validate()?,
+                SceneObject::Measurement(measurement) => measurement.validate()?,
                 _ => {}
             }
             if !seen.insert(id) {
@@ -994,8 +1017,14 @@ impl SceneTree {
                 Some(SceneObject::Caption(caption)) => {
                     caption.anchor = caption.anchor.translated(delta)?
                 }
-                // Geometry owns no points: its positions are derived from its basis.
-                Some(SceneObject::Group { .. } | SceneObject::Geometry(_)) | None => {}
+                // Geometry and measurements own no points: their positions are derived from
+                // their basis.
+                Some(
+                    SceneObject::Group { .. }
+                    | SceneObject::Geometry(_)
+                    | SceneObject::Measurement(_),
+                )
+                | None => {}
             }
         }
         Ok(instances)

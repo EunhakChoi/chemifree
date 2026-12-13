@@ -3,7 +3,7 @@ import { embeddedPngMetadata, MAX_DOCUMENT_IMAGE_PIXELS } from '@/lib/png-image'
 import { isStereoNotes, isStereoView } from '@/lib/stereo-contract'
 import {
   ARROW_HEADS, ARROW_VARIANTS, type ArrowStyle, type AtomView, type BondView, CARBON_LABELS, type CaptionRun, DISPLAY_UNITS, type DocumentSettings,
-  type FragmentDisplayRun, GEOMETRY_KINDS, type GeometryBasis, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_STYLES, LABEL_WEIGHTS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
+  type FragmentDisplayRun, GEOMETRY_KINDS, type GeometryBasis, GRAPHIC_DASHES, type GraphicStyle, type InstanceView, LABEL_FONTS, LABEL_OFFSET_LIMIT, type LabelOffset, LABEL_STYLES, LABEL_WEIGHTS, MEASUREMENT_KINDS, ORBITAL_SIZE_RANGE, type PageSetupView, SETTING_RANGES,
   type OrbitalFill, type OrbitalKind, SHADED_ORBITAL_KINDS, type SceneObject, type SceneReference, type SelectionView, type SettingsEdit, graphicPointCountValid,
   type SymbolKind, isImageOrientation, isImageCrop, imageCropFits, isOrbitalFill, isOrbitalKind, isSymbolKind, isSceneGraphicShape,
 } from '@/lib/document-contract/model'
@@ -324,6 +324,22 @@ function isGeometryFields(value: Record<string, unknown>): boolean {
     (value.color === null || isCaptionColor(value.color))
 }
 
+/** A label offset (P37 S3a): exactly the keys dx and dy, each finite with |value| <= LABEL_OFFSET_LIMIT. */
+function isLabelOffset(value: unknown): value is LabelOffset {
+  return isRecord(value) && Object.keys(value).sort().join(',') === 'dx,dy' && isFiniteNumber(value.dx) && isFiniteNumber(value.dy) &&
+    Math.abs(value.dx) <= LABEL_OFFSET_LIMIT && Math.abs(value.dy) <= LABEL_OFFSET_LIMIT
+}
+
+/**
+ * The fields of a measurement (P37 S3a), read by the snapshot reader: a known kind, a basis of 2 to 4 entries, a label offset,
+ * and a colour that is null or canonical `#RRGGBB`. Per-kind arity and basis roles are not checked here.
+ */
+function isMeasurementFields(value: Record<string, unknown>): boolean {
+  return MEASUREMENT_KINDS.some((kind) => kind === value.measurement) &&
+    Array.isArray(value.basis) && value.basis.length >= 2 && value.basis.length <= 4 && value.basis.every(isGeometryBasisEntry) &&
+    isLabelOffset(value.label_offset) && (value.color === null || isCaptionColor(value.color))
+}
+
 function isSceneObject(value: unknown): value is SceneObject {
   if (!isRecord(value) || typeof value.id !== 'string' || (value.parent !== null && typeof value.parent !== 'string')) return false
   switch (value.kind) {
@@ -357,6 +373,8 @@ function isSceneObject(value: unknown): value is SceneObject {
       return isOrbitalFields(value)
     case 'geometry':
       return isGeometryFields(value)
+    case 'measurement':
+      return isMeasurementFields(value)
     default:
       return false
   }

@@ -14,8 +14,8 @@ use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     ArrowStyle, Caption, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle, CaptionWeight,
     Geometry, GeometryBasis, GeometryKind, Graphic, GraphicDash, GraphicShape, GraphicStyle,
-    Orbital, OrbitalFill, OrbitalKind, ReferenceTarget, SceneObject, SceneReference, Selection,
-    Symbol, SymbolKind,
+    LabelOffset, Measurement, MeasurementKind, Orbital, OrbitalFill, OrbitalKind, ReferenceTarget,
+    SceneObject, SceneReference, Selection, Symbol, SymbolKind,
 };
 
 use super::graph::{atom_id, bond_id, instance_id, parents, point, stored_point};
@@ -24,9 +24,10 @@ use super::scene::{
     SceneState, StoredArrow, StoredArrowHead, StoredArrowVariant, StoredAtomBasis,
     StoredCaptionAlignment, StoredCaptionRun, StoredCaptionScript, StoredCaptionStyle,
     StoredCaptionWeight, StoredDash, StoredFragmentDisplayRun, StoredFragmentDisplayState,
-    StoredGeometryBasis, StoredGeometryKind, StoredImageOrientation, StoredObjectBasis,
-    StoredOrbitalFill, StoredOrbitalKind, StoredReference, StoredReferenceTarget, StoredSelection,
-    StoredShape, StoredStyle, StoredSymbolKind,
+    StoredGeometryBasis, StoredGeometryKind, StoredImageOrientation, StoredLabelOffset,
+    StoredMeasurementKind, StoredObjectBasis, StoredOrbitalFill, StoredOrbitalKind,
+    StoredReference, StoredReferenceTarget, StoredSelection, StoredShape, StoredStyle,
+    StoredSymbolKind,
 };
 
 pub(super) fn stored_fragment_display(display: &FragmentDisplay) -> StoredFragmentDisplayState {
@@ -176,6 +177,19 @@ pub(super) fn stored_scene_state(object: &SceneObject) -> SceneState {
                 .collect(),
             value: geometry.value,
             color: geometry.color.clone(),
+        },
+        SceneObject::Measurement(measurement) => SceneState::Measurement {
+            measurement: stored_measurement_kind(measurement.measurement),
+            basis: measurement
+                .basis
+                .iter()
+                .map(|entry| stored_geometry_basis(*entry))
+                .collect(),
+            label_offset: StoredLabelOffset {
+                dx: measurement.label_offset.dx,
+                dy: measurement.label_offset.dy,
+            },
+            color: measurement.color.clone(),
         },
     }
 }
@@ -354,6 +368,23 @@ pub(super) fn read_scene_state(
                 .map(read_geometry_basis)
                 .collect::<Result<_, _>>()?,
             value,
+            color,
+        }),
+        SceneState::Measurement {
+            measurement,
+            basis,
+            label_offset,
+            color,
+        } => SceneObject::Measurement(Measurement {
+            measurement: read_measurement_kind(measurement),
+            basis: basis
+                .into_iter()
+                .map(read_geometry_basis)
+                .collect::<Result<_, _>>()?,
+            label_offset: LabelOffset {
+                dx: label_offset.dx,
+                dy: label_offset.dy,
+            },
             color,
         }),
     })
@@ -544,6 +575,23 @@ fn read_geometry_basis(basis: StoredGeometryBasis) -> Result<GeometryBasis, Stri
         }),
         StoredGeometryBasis::Object(object) => GeometryBasis::Object(instance_id(&object.object)?),
     })
+}
+
+/// The kind is stored under the `measurement` key; the object's own `kind` tag is `measurement`.
+fn stored_measurement_kind(kind: MeasurementKind) -> StoredMeasurementKind {
+    match kind {
+        MeasurementKind::Distance => StoredMeasurementKind::Distance,
+        MeasurementKind::Angle => StoredMeasurementKind::Angle,
+        MeasurementKind::Dihedral => StoredMeasurementKind::Dihedral,
+    }
+}
+
+fn read_measurement_kind(kind: StoredMeasurementKind) -> MeasurementKind {
+    match kind {
+        StoredMeasurementKind::Distance => MeasurementKind::Distance,
+        StoredMeasurementKind::Angle => MeasurementKind::Angle,
+        StoredMeasurementKind::Dihedral => MeasurementKind::Dihedral,
+    }
 }
 
 pub(super) fn stored_selection(selection: &Selection) -> StoredSelection {

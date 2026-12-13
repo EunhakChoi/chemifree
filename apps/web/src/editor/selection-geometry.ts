@@ -49,7 +49,8 @@ export function selectionGeometry(document: DocumentView, selected: ReadonlySet<
       case 'caption':
       case 'symbol':
       case 'orbital':
-      case 'geometry': break
+      case 'geometry':
+      case 'measurement': break
       case 'graphic': scope.graphics.add(id); break
       case 'instance': {
         const placement = instances.find((item) => item.id === id)

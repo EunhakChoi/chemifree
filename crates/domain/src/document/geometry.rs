@@ -1,14 +1,16 @@
 //! Geometry basis rules: the add-time checks of a new geometry object, the restore checks of
-//! stored ones, the references a basis holds, and the live evaluation entry point.
+//! stored ones, the references a basis holds, the basis rules of measurements, and the live
+//! evaluation entry point.
 
 mod evaluate;
+mod measurement;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Content, Document, EditError, ObjectId, PositionKey};
 use crate::scene::{
-    Geometry, GeometryBasis, GeometryEvaluation, GeometryKind, MAX_GEOMETRY_DEPTH, ObjectKind,
-    ReferenceTarget, SceneObject, SceneReference,
+    Geometry, GeometryBasis, GeometryEvaluation, GeometryKind, GeometryState, MAX_GEOMETRY_DEPTH,
+    ObjectKind, ReferenceTarget, SceneObject, SceneReference,
 };
 
 impl Content {
@@ -49,16 +51,18 @@ impl Content {
         Ok(())
     }
 
-    /// The reference that names the first basis entry that no longer resolves, if any: an atom
-    /// placement whose instance is gone or is not an instance, an atom that is gone, or a geometry
-    /// object that is gone or is not a geometry object. Deleting such a target is refused, and a
-    /// restored state that holds one is rejected.
+    /// The reference that names the first geometry or measurement basis entry that no longer
+    /// resolves, if any: an atom placement whose instance is gone or is not an instance, an atom
+    /// that is gone, or a geometry object that is gone or is not a geometry object. Deleting such
+    /// a target is refused, and a restored state that holds one is rejected.
     pub(super) fn invalid_geometry_basis(&self) -> Option<SceneReference> {
         for (id, object) in &self.scene.objects {
-            let SceneObject::Geometry(geometry) = object else {
-                continue;
+            let basis = match object {
+                SceneObject::Geometry(geometry) => &geometry.basis,
+                SceneObject::Measurement(measurement) => &measurement.basis,
+                _ => continue,
             };
-            for entry in &geometry.basis {
+            for entry in basis {
                 if let Some(target) = self.dangling_basis_target(*entry) {
                     return Some(SceneReference {
                         source: *id,
@@ -70,9 +74,10 @@ impl Content {
         None
     }
 
-    /// Checks every stored geometry object on restore or replay: the roles of its basis and its
-    /// chain depth. The add-time rules for stored 3D coordinates and instances are not repeated,
-    /// because clearing a basis atom's coordinates is a state, not an invalid object.
+    /// Checks every stored geometry object and measurement on restore or replay: the roles of
+    /// their bases, and the chain depth of each geometry object. The add-time rules for stored 3D
+    /// coordinates and instances are not repeated, because clearing a basis atom's coordinates is
+    /// a state, not an invalid object.
     pub(super) fn validate_geometry(&self) -> Result<(), EditError> {
         let mut memo = BTreeMap::new();
         for (id, object) in &self.scene.objects {
@@ -82,6 +87,11 @@ impl Content {
             self.check_geometry_roles(geometry)?;
             if self.geometry_depth(*id, 1, &mut memo)? > MAX_GEOMETRY_DEPTH {
                 return Err(EditError::GeometryInvalid);
+            }
+        }
+        for object in self.scene.objects.values() {
+            if let SceneObject::Measurement(measurement) = object {
+                self.check_measurement_roles(measurement)?;
             }
         }
         Ok(())
@@ -170,6 +180,26 @@ impl Content {
             return Err(EditError::GeometryMixedInstances);
         }
         Ok(())
+    }
+
+    /// The state that stops a 3D evaluation of `basis`: `Needs3d` when a transitive atom has no
+    /// stored coordinates, and `MixedInstances` when the atoms span more than one instance;
+    /// `None` when neither applies.
+    ///
+    /// # Errors
+    /// Returns the error of `transitive_placements` for a basis object that is not a geometry
+    /// object.
+    fn placement_state(&self, basis: &[GeometryBasis]) -> Result<Option<GeometryState>, EditError> {
+        let mut placements = BTreeSet::new();
+        self.transitive_placements(basis, &mut placements, &mut BTreeSet::new())?;
+        if placements
+            .iter()
+            .any(|key| !self.coordinates_3d.contains_key(key))
+        {
+            return Ok(Some(GeometryState::Needs3d));
+        }
+        let instances: BTreeSet<ObjectId> = placements.iter().map(|key| key.instance).collect();
+        Ok((instances.len() > 1).then_some(GeometryState::MixedInstances))
     }
 
     /// Adds the atom placements that `basis` rests on, directly or through geometry objects.

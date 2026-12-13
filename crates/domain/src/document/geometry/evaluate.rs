@@ -1,8 +1,9 @@
-//! Live evaluation of geometry objects (P37 S2a1). Values are derived from the current content on
-//! every call and never stored: 2D values are scene positions in points, and 3D values are stored
-//! coordinates in angstrom in the stored frame.
+//! Live evaluation of geometry objects (P37 S2a1) and of measurements (P37 S3a, see `measure`).
+//! Values are derived from the current content on every call and never stored: 2D geometry values
+//! are scene positions in points, 3D values are stored coordinates in angstrom in the stored frame,
+//! and a measurement reports angstrom or degrees.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::document::{Content, ObjectId, PositionKey};
 use crate::scene::geometry::math::{self, Vec3};
@@ -10,6 +11,8 @@ use crate::scene::{
     ANGSTROM_PER_BOND_LENGTH, GEOMETRY_TOLERANCE, Geometry, GeometryBasis, GeometryEvaluation,
     GeometryKind, GeometryState, GeometryValue, SceneObject, SpaceEvaluation,
 };
+
+mod measure;
 
 /// The two spaces that a geometry object is evaluated in.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -78,22 +81,9 @@ impl Evaluator<'_> {
             return without_value(GeometryState::NotApplicable);
         }
         if space == Space::ThreeD {
-            let mut keys = BTreeSet::new();
-            let reached = self.content.transitive_placements(
-                &geometry.basis,
-                &mut keys,
-                &mut BTreeSet::new(),
-            );
-            if reached.is_err()
-                || keys
-                    .iter()
-                    .any(|key| !self.content.coordinates_3d.contains_key(key))
-            {
-                return without_value(GeometryState::Needs3d);
-            }
-            let instances: BTreeSet<ObjectId> = keys.iter().map(|key| key.instance).collect();
-            if instances.len() > 1 {
-                return without_value(GeometryState::MixedInstances);
+            let state = self.content.placement_state(&geometry.basis);
+            if let Some(state) = state.unwrap_or(Some(GeometryState::Needs3d)) {
+                return without_value(state);
             }
         }
         let Some(points) = self.points(geometry, space) else {

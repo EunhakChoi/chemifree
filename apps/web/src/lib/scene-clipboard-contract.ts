@@ -198,7 +198,7 @@ export function sceneClipboardCopyMatches(
     if (!included && selected) expectedRoots.push(id)
     // Expected objects carry only the fields payloadOf reads; a reply may hold others.
     if (selected) {
-      if (object.kind === 'instance' || object.kind === 'caption' || object.kind === 'image' || object.kind === 'geometry') return false
+      if (object.kind === 'instance' || object.kind === 'caption' || object.kind === 'image' || object.kind === 'geometry' || object.kind === 'measurement') return false
       if (object.kind === 'group') objects.push({ kind: object.kind, id, children: object.children })
       else if (object.kind === 'symbol') objects.push({ kind: object.kind, id, symbol: object.symbol, position: { x: object.position.x, y: object.position.y }, angle_deg: object.angle_deg, color: object.color })
       else if (object.kind === 'orbital') objects.push({ kind: object.kind, id, orbital: object.orbital, position: { x: object.position.x, y: object.position.y }, size: object.size, angle_deg: object.angle_deg, fill: object.fill, color: object.color })
