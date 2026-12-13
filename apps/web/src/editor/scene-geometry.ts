@@ -1,5 +1,5 @@
 import { imageCorners } from '@/editor/image'
-import type { ArrangementMode, Command, DocumentView, Position, SelectionTransform } from '@/lib/document-contract'
+import type { ArrangementMode, Command, DocumentView, Position, SceneObject, SelectionTransform } from '@/lib/document-contract'
 import { selectionTransform } from '@/editor/selection-geometry'
 
 interface GeometryBounds {
@@ -38,11 +38,15 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
     }
     return true
   })
+  // A geometry object owns no points and arrangement skips it (CONTRACT 'Geometry objects (P37 S2a1)'): a selected geometry root is
+  // neither an empty unit nor counted toward the two or three units alignment and distribution need.
+  const units = roots.filter((object) => object.kind !== 'geometry')
   let bounds: GeometryBounds | null = null
   let hasEmptyUnits = false
   let hasCaptions = false
-  for (const root of roots) {
-    const pending = [root]
+  for (const root of units) {
+    // Typed as every scene kind: a group's children may be geometry objects even though units holds none.
+    const pending: SceneObject[] = [root]
     const points: Position[] = []
     while (pending.length > 0) {
       const object = pending.pop()
@@ -73,7 +77,7 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
           }
           break
         case 'geometry':
-          // A geometry object owns no stored points: it is drawn from render.scene (P37 S2a2), but arrangement skips it, so its unit stays empty until S2b.
+          // A geometry object inside a group owns no points; a group holding only geometry objects stays an empty unit, which the service refuses.
           break
         default: {
           const unexpected: never = object
@@ -93,7 +97,7 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
       }
     }
   }
-  return { objects: roots.map((object) => object.id), bounds, hasGraphTargets, hasEmptyUnits, hasMissingTargets, hasCaptions }
+  return { objects: units.map((object) => object.id), bounds, hasGraphTargets, hasEmptyUnits, hasMissingTargets, hasCaptions }
 }
 
 /** Rebuild a captured action against the queued document; missing targets lapse as a whole. */

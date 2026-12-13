@@ -1,6 +1,8 @@
 import { imageCorners } from '@/editor/image'
 import { compactDisplaysIn, abbreviationTargets } from '@/editor/abbreviation'
+import { geometryMarksTouchBox } from '@/editor/geometry-marks'
 import type { Command, DocumentView, Position, SelectionTransform } from '@/lib/document-contract'
+import type { GeometryMark } from '@/lib/document-contract/render-scene'
 import { selectionSnapshot } from '@/editor/scene-selection'
 
 /** Unique scene and per-placement geometry targeted by a selection. */
@@ -69,14 +71,15 @@ export function sceneOnlySelection(document: DocumentView, selected: ReadonlySet
   return new Set(document.scene?.objects?.filter((object) => selected.has(object.id)).map((object) => object.id) ?? [])
 }
 
-/** Inclusive containment of active-placement atom centers, complete graphic vertex geometry and symbol and orbital centers. */
-export function marqueeSelection(document: DocumentView, instance: string | null, start: Position, end: Position, pressed: ReadonlySet<string>, additive: boolean, dragged: boolean): Set<string> {
+/** Inclusive containment of active-placement atom centers, complete graphic vertex geometry and symbol and orbital centers; a geometry object joins when one of its painted marks touches the box (P37 S2b). */
+export function marqueeSelection(document: DocumentView, instance: string | null, start: Position, end: Position, pressed: ReadonlySet<string>, additive: boolean, dragged: boolean, geometryLayouts?: ReadonlyMap<string, { marks: readonly GeometryMark[] }>): Set<string> {
   const selected = additive ? new Set(pressed) : new Set<string>()
   if (!dragged) return selected
   const left = Math.min(start.x, end.x)
   const right = Math.max(start.x, end.x)
   const top = Math.min(start.y, end.y)
   const bottom = Math.max(start.y, end.y)
+  const box = { left, top, right, bottom }
   const inside = (point: Position) => point.x >= left && point.x <= right && point.y >= top && point.y <= bottom
   const positions = document.scene
     ? document.scene.instances.find((placement) => placement.id === instance)?.positions ?? []
@@ -87,8 +90,9 @@ export function marqueeSelection(document: DocumentView, instance: string | null
     if (hidden.has(position.atom)) continue
     if (inside(position)) for (const target of abbreviationTargets(document, instance, position.atom)) selected.add(target)
   }
+  // Geometry objects join only when the caller supplies their painted marks; without geometryLayouts they are not marquee targets.
   for (const object of document.scene?.objects ?? []) {
-    if ((object.kind === 'graphic' && object.points.every((point) => inside(point))) || (object.kind === 'image' && imageCorners(object).every((point) => inside(point))) || (object.kind === 'symbol' && inside(object.position)) || (object.kind === 'orbital' && inside(object.position))) selected.add(object.id)
+    if ((object.kind === 'graphic' && object.points.every((point) => inside(point))) || (object.kind === 'image' && imageCorners(object).every((point) => inside(point))) || (object.kind === 'symbol' && inside(object.position)) || (object.kind === 'orbital' && inside(object.position)) || (object.kind === 'geometry' && geometryLayouts !== undefined && geometryMarksTouchBox(geometryLayouts.get(object.id)?.marks ?? [], box))) selected.add(object.id)
   }
   return selected
 }

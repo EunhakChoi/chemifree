@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { ChoiceSelect } from '@/components/choice-select'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { GraphicColorField } from '@/components/graphic-color-field'
 import { Input } from '@/components/ui/input'
 import { parseGraphicColor } from '@/editor/graphic-style'
 import { ORBITAL_FILL_LABELS, ORBITAL_KIND_LABELS, orbitalFillChoices } from '@/editor/orbital-creation'
@@ -63,13 +64,9 @@ function OrbitalForm({ document, orbital, editor }: { document: DocumentView; or
         <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => submit(rotatedOrbitalAppearance(orbital, -90))}>-90</Button>
       </div>
       <ChoiceSelect id={`${id}-fill`} label="Fill" labels={ORBITAL_FILL_LABELS} choices={orbitalFillChoices(orbital.orbital)} value={fill} disabled={editor.busy} onChoose={setFill} />
-      <Field data-invalid={color === undefined}>
-        <FieldLabel htmlFor={`${id}-color`}>Color</FieldLabel>
-        <Input id={`${id}-color`} value={colorText} placeholder="Theme foreground" disabled={editor.busy} aria-invalid={color === undefined} aria-describedby={`${id}-color-help`}
-          {...composition} onChange={(event) => setColorText(event.target.value)} />
-        <FieldDescription id={`${id}-color-help`}>Blank follows the theme foreground (black in exports). Use opaque sRGB #RRGGBB with uppercase hex digits.</FieldDescription>
-        {color === undefined && <FieldError role="alert">Enter #RRGGBB with uppercase hex digits, or leave the colour blank.</FieldError>}
-      </Field>
+      <GraphicColorField id={id} text={colorText} onChange={setColorText} disabled={editor.busy} composition={composition}
+        description="Blank follows the theme foreground (black in exports). Use opaque sRGB #RRGGBB with uppercase hex digits."
+        error="Enter #RRGGBB with uppercase hex digits, or leave the colour blank." />
     </FieldGroup>
     <FieldDescription>Appearance only: an orbital has no chemical meaning and is not attached to an atom.</FieldDescription>
     <div className="flex flex-wrap gap-2">

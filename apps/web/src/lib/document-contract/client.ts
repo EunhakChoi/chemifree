@@ -36,6 +36,7 @@ import {
   type LayoutApplied, type LayoutPreview, type LayoutRequest,
 } from '@/lib/document-contract/layout'
 import { readRenderScene, type RenderScene } from '@/lib/document-contract/render-scene'
+import { GEOMETRY_MODEL, readGeometryInspectionItems, type GeometryInspection } from '@/lib/document-contract/geometry-inspection'
 import {
   pageEditOperation, readPageCommitReply, readPagePlanReply, type PageEditCommit, type PageEditInput, type PageEditKind,
   type PageEditPlan,
@@ -1405,6 +1406,29 @@ export class DocumentClient {
       throw new ApiError('analysis_unavailable', 'The local service returned an incompatible aromaticity inspection.', 200)
     }
     return { model: value.model_id, snapshot, systems }
+  }
+
+  /**
+   * `document.geometry_inspect`: live 2D and 3D values of geometry objects at one exact snapshot (model
+   * chemifree-geometry-1). Read-only and never stored; the service gives it no time limit. A reply that does not fit
+   * the contract is refused as a whole.
+   */
+  async inspectGeometry(documentId: string, objects?: readonly string[]): Promise<GeometryInspection> {
+    const value = await this.write('/api/v1/operations', {
+      contract: 1, request_id: requestId(), profile: 'preserve-semantics', operation: 'document.geometry_inspect',
+      parameters: { document_id: documentId, ...(objects === undefined ? {} : { objects: [...objects] }) },
+    }, 'reload')
+    const { code, message } = firstDiagnostic(value)
+    if (!isRecord(value) || value.outcome !== 'ok' || value.model_id !== GEOMETRY_MODEL ||
+        !isRecord(value.result) || !isRecord(value.result.snapshot)) {
+      throw new ApiError(code ?? 'analysis_unavailable', message ?? 'The local service could not inspect geometry.', 200)
+    }
+    const snapshot = DocumentClient.document({ api_version: API_VERSION, ...value.result.snapshot }).document
+    const items = snapshot.id === documentId && snapshot.revision === value.document_revision
+      ? readGeometryInspectionItems(value.result.objects, snapshot)
+      : null
+    if (items === null) throw new ApiError('incompatible_response', 'The local service returned an incompatible geometry inspection.', 200)
+    return { model: GEOMETRY_MODEL, snapshot, objects: items }
   }
 
   /**

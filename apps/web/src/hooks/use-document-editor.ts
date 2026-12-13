@@ -1025,6 +1025,7 @@ export function useDocumentEditor() {
       }
     }, [clipboardTask, finishClipboardMutation]),
     inspectAromaticity: useCallback((id: string) => client.inspectAromaticity(id), []),
+    inspectGeometry: useCallback((id: string, objects?: readonly string[]) => client.inspectGeometry(id, objects), []),
     convertAromaticity: useCallback((to: 'aromatic' | 'kekule', inspected: DocumentView, generation: number) => {
       const pressed = new Set(selectionRef.current)
       return mutate((document, restartedFrom) => {

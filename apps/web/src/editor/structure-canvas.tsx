@@ -10,6 +10,7 @@ import { SceneOrbital } from '@/editor/scene-orbital'
 import { orbitalFitCorners } from '@/editor/orbital-geometry'
 import { SceneSymbol } from '@/editor/scene-symbol'
 import { SceneGeometryMarks } from '@/editor/scene-geometry-marks'
+import { geometryMarkPoints } from '@/editor/geometry-marks'
 import { symbolFitCorners } from '@/editor/symbol-geometry'
 import { heldPreviewActive, layoutPartsOf, paintedLayout, sceneLayoutFailureText, settledRevision, shownFailure, translatedGraphicLayout, translatedImageLayout, translatedSymbolLayout, type HeldPreview, type ImageLayout, type OrbitalLayout, type SceneLayoutState, type SymbolLayout } from '@/editor/scene-layout'
 import { graphicCreationCurrent, type GraphicCreation } from '@/editor/graphic-creation'
@@ -466,6 +467,8 @@ export function StructureCanvas({
         [
           ...drawings.flatMap((drawing) => drawing.view.atoms.map((atom) => atom.position)),
           ...(document.scene?.objects?.flatMap((object) => object.kind === 'graphic' ? object.points : object.kind === 'caption' ? [object.anchor] : object.kind === 'image' ? imageCorners(object) : object.kind === 'symbol' ? symbolFitCorners(object.position) : object.kind === 'orbital' ? orbitalFitCorners(object.position, object.size) : []) ?? []),
+          // Geometry marks exist only in the render.scene layout (P37 S2b): every line end and outline vertex counts once that layout is painted.
+          ...(laidOut ? [...laidOut.geometries.values()].flatMap((layout) => geometryMarkPoints(layout.marks)) : []),
         ],
         [...(pageGrid?.cells.map((cell) => cell.rect) ?? []), ...captionBoxes.values(), ...drawings.flatMap((drawing) => [
           ...drawing.view.atoms.flatMap((atom) => labelBox(drawing.labels, atom.id, atom.position) ?? []),
@@ -475,7 +478,7 @@ export function StructureCanvas({
         ])],
         drawings[0]?.reach ?? 0,
       ),
-    [document.scene, document.bonds, drawings, groupLabels, captionBoxes, pageGrid],
+    [document.scene, document.bonds, drawings, groupLabels, captionBoxes, pageGrid, laidOut],
   )
 
   const captionCount = document.scene?.objects?.filter((object) => object.kind === 'caption').length ?? 0
@@ -669,6 +672,16 @@ export function StructureCanvas({
     onSelectionChange(next)
     const moving = selectionGeometry(document, next, instance)
     if (!deselected && moving) setDrag({ kind: 'move', start: point, selected: new Set(next), instance, scope: moving })
+  }
+
+  /** The press handler of a scene object that is selected like a graphic: select it and let the capture below start the drag. */
+  function scenePress(id: string) {
+    return (event: PointerEvent<SVGGElement>) => {
+      if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
+      event.stopPropagation()
+      const point = toDocument(event)
+      if (point) selectTarget(id, 'graphic', activePlacement, point, event.shiftKey)
+    }
   }
 
   function onPointerDown(event: PointerEvent<SVGSVGElement>) {
@@ -883,7 +896,7 @@ export function StructureCanvas({
         return selectionMove(document, gesture.selected, gesture.instance, delta) ?? []
       }
       case 'marquee': {
-        onSelectionChange(marqueeSelection(document, gesture.instance, gesture.start, point, gesture.pressed, gesture.additive, dragged))
+        onSelectionChange(marqueeSelection(document, gesture.instance, gesture.start, point, gesture.pressed, gesture.additive, dragged, laidOut?.geometries))
         return []
       }
       case 'attach':
@@ -1186,22 +1199,12 @@ export function StructureCanvas({
         if (object.kind === 'group') return null
         if (object.kind === 'image') return (
           <SceneImage key={object.id} object={object} box={imageBox(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
-            onPointerDown={(event) => {
-              if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-              event.stopPropagation()
-              const point = toDocument(event)
-              if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-            }} />
+            onPointerDown={scenePress(object.id)} />
         )
         if (object.kind === 'caption') return (
           <SceneCaption key={object.id} object={object} box={captionBoxes.get(object.id)} settings={settingsOf(document)} selected={sceneSelected(object)}
             delta={preview?.kind === 'move' && preview.scope.objects.has(object.id) ? preview.delta : undefined}
-            onPointerDown={(event) => {
-              if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-              event.stopPropagation()
-              const point = toDocument(event)
-              if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-            }} />
+            onPointerDown={scenePress(object.id)} />
         )
         if (object.kind === 'symbol') {
           // A moved symbol's centre follows its marks: the same move delta that translates its layout.
@@ -1209,33 +1212,23 @@ export function StructureCanvas({
           return (
             <SceneSymbol key={object.id} id={object.id} layout={symbolInk(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
               center={delta ? { x: object.position.x + delta.x, y: object.position.y + delta.y } : object.position}
-              onPointerDown={(event) => {
-                if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-                event.stopPropagation()
-                const point = toDocument(event)
-                if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-              }} />
+              onPointerDown={scenePress(object.id)} />
           )
         }
         if (object.kind === 'orbital') return (
           <SceneOrbital key={object.id} id={object.id} layout={orbitalInk(object.id)} delta={moveDelta(object.id, false)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
-            onPointerDown={(event) => {
-              if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-              event.stopPropagation()
-              const point = toDocument(event)
-              if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-            }} />
+            onPointerDown={scenePress(object.id)} />
         )
-        if (object.kind === 'geometry') return <SceneGeometryMarks key={object.id} id={object.id} layout={laidOut?.geometries.get(object.id) ?? null} />
+        // A geometry object is selected like the other scene objects but owns no points: a drag moves the rest of the captured
+        // selection, never the geometry, and its marks stay where the last layout put them until the edit lands (P37 S2b).
+        if (object.kind === 'geometry') return (
+          <SceneGeometryMarks key={object.id} id={object.id} layout={laidOut?.geometries.get(object.id) ?? null} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
+            onPointerDown={scenePress(object.id)} />
+        )
         if (object.kind === 'graphic') {
           const ink = graphicInk(object)
           return (
-            <SceneGraphic key={object.id} id={object.id} width={ink.width} marks={ink.marks} style={ink.style} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={(event) => {
-              if (tool !== 'select' || disabled || event.button !== 0 || pointer.current?.id !== event.pointerId) return
-              event.stopPropagation()
-              const point = toDocument(event)
-              if (point) selectTarget(object.id, 'graphic', activePlacement, point, event.shiftKey)
-            }} />
+            <SceneGraphic key={object.id} id={object.id} width={ink.width} marks={ink.marks} style={ink.style} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={scenePress(object.id)} />
           )
         }
         const drawing = drawings.find((item) => item.id === object.id)

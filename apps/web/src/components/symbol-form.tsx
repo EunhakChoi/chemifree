@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { GraphicColorField } from '@/components/graphic-color-field'
 import { Input } from '@/components/ui/input'
 import { parseGraphicColor } from '@/editor/graphic-style'
 import { parseRotationDegrees } from '@/editor/selection-rotation'
@@ -50,13 +51,9 @@ function SymbolForm({ document, symbol, editor }: { document: DocumentView; symb
         <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => submit(rotatedSymbolAngle(symbol, 90), symbol.color)}>+90</Button>
         <Button type="button" variant="outline" size="sm" disabled={locked} onClick={() => submit(rotatedSymbolAngle(symbol, -90), symbol.color)}>-90</Button>
       </div>
-      <Field data-invalid={color === undefined}>
-        <FieldLabel htmlFor={`${id}-color`}>Color</FieldLabel>
-        <Input id={`${id}-color`} value={colorText} placeholder="Theme foreground" disabled={editor.busy} aria-invalid={color === undefined} aria-describedby={`${id}-color-help`}
-          {...composition} onChange={(event) => setColorText(event.target.value)} />
-        <FieldDescription id={`${id}-color-help`}>Blank follows the theme foreground (black in exports). Use opaque sRGB #RRGGBB with uppercase hex digits.</FieldDescription>
-        {color === undefined && <FieldError role="alert">Enter #RRGGBB with uppercase hex digits, or leave the colour blank.</FieldError>}
-      </Field>
+      <GraphicColorField id={id} text={colorText} onChange={setColorText} disabled={editor.busy} composition={composition}
+        description="Blank follows the theme foreground (black in exports). Use opaque sRGB #RRGGBB with uppercase hex digits."
+        error="Enter #RRGGBB with uppercase hex digits, or leave the colour blank." />
     </FieldGroup>
     <FieldDescription>Appearance only: a symbol has no chemical meaning. A plus never changes a charge and a dot never adds a radical.</FieldDescription>
     <div className="flex flex-wrap gap-2">
