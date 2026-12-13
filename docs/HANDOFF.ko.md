@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S2b: 웹 기하 도구
+
+웹만 바뀌었다. Inspector의 Geometry 카드(`geometry-add-card.tsx`, 논리 `editor/geometry-creation.ts`)가 선택 순서대로 바탕을 잡아 `add_geometry` 하나를 보낸다(REA처럼 선택에서 추가). 맞지 않는 버튼은 꺼지고 이유를 목록으로 보인다. 기하 하나를 고르면 `geometry-form.tsx`가 색·값을 `update_geometry`(바뀐 키만, restart-refused)로 고치고 `document.geometry_inspect` 결과를 보인다(`use-geometry-inspection.ts`). 캔버스는 표시를 클릭·marquee로 고르고 fit에 넣으며, 정렬·변환은 기하 루트를 건너뛴다. 끌기 중 표시는 편집이 끝날 때까지 그대로다. 시험: `scripts/web-geometry-edit-client-check.mjs`, `test:browser:geometry-edit`. 다음: S3(측정).
+
 ## P37 S2a2: 기하 객체 그리기
 
 점·centroid는 별표(8 pt 세 획), 선은 맞춘 방향의 선분(양끝 +10%), 평면은 바탕 원자 2D 중심의 12×8 pt 평행사변형, 법선은 점 위치의 ⊥ 표시(0.8 pt, 객체 색). 점·선은 2D 상태 ok일 때만, 평면·법선은 3D 상태와 상관없이 그린다. `svg/geometry_marks.rs`, 모델 `chemifree-svg-12`/`chemifree-scene-11`. 그린 기하 객체만 페이지 단위이고 그리지 않은 객체는 off_grid·`pdf_off_grid`를 만들지 않는다. 웹은 render.scene 표시를 그리기만 한다(`scene-geometry-marks.tsx`). S2b로 남긴 것: 캔버스 선택·fit box·원자 끌기 미리보기에서 표시가 따라가기, 도구와 폼, 기하 루트를 빈 단위로 보는 정렬 판정. 시험: `crates/application/tests/geometry_draw.rs`(골든 `fixtures/svg/geometry-marks*`), `scripts/web-geometry-client-check.mjs`, `test:browser:geometry-draw`. 다음: S2b(웹).

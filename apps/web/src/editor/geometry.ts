@@ -30,6 +30,44 @@ function distanceToSegment(p: Position, a: Position, b: Position) {
   return distance(p, { x: a.x + t * dx, y: a.y + t * dy })
 }
 
+/** A box in pt for marquee and hit tests; its edges belong to the box. */
+export interface EdgeBox {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** Liang-Barsky clipping: whether the segment a-b meets the inclusive box. */
+export function segmentTouchesBox(a: Position, b: Position, box: EdgeBox): boolean {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  // Each [p, q] keeps the point a + t * (dx, dy) on the inner side of one box edge while p * t <= q.
+  const sides: [number, number][] = [
+    [-dx, a.x - box.left],
+    [dx, box.right - a.x],
+    [-dy, a.y - box.top],
+    [dy, box.bottom - a.y],
+  ]
+  let enter = 0
+  let leave = 1
+  for (const [p, q] of sides) {
+    if (p === 0) {
+      if (q < 0) return false
+      continue
+    }
+    const r = q / p
+    if (p < 0) {
+      if (r > leave) return false
+      enter = Math.max(enter, r)
+    } else {
+      if (r < enter) return false
+      leave = Math.min(leave, r)
+    }
+  }
+  return true
+}
+
 /** The filled polygon or stroked path, in document units; wave flattening is below 0.05px. */
 function distanceToStroke(point: Position, stroke: Stroke, unitsPerPixel: number): number {
   const segment = (a: Position, b: Position) => distanceToSegment(point, a, b)
