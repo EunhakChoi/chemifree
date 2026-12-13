@@ -1,13 +1,16 @@
-//! Bounded SVG drawing of a document's atoms, bonds, graphics, images, captions, symbols and
-//! orbitals (P38a1, P38b1, P38b2, P36 S3a, P36 S4a). This is a pure text renderer over a
-//! `DocumentView`, with no font engine and no I/O. `document.export` with format `svg`
-//! (operations/svg.rs) serves it over HTTP and the CLI, so its markup is public output: a change
-//! to it needs `SVG_MODEL`, the goldens, the conformance cases and the loss table checked.
+//! Bounded SVG drawing of a document's atoms, bonds, graphics, images, captions, symbols,
+//! orbitals and geometry marks (P38a1, P38b1, P38b2, P36 S3a, P36 S4a, P37 S2a2). This is a pure
+//! text renderer over a `DocumentView`, with no font engine and no I/O. `document.export` with
+//! format `svg` (operations/svg.rs) serves it over HTTP and the CLI, so its markup is public
+//! output: a change to it needs `SVG_MODEL`, the goldens, the conformance cases and the loss table
+//! checked.
 //!
 //! The geometry and the label layout follow `apps/web/src/editor/geometry.ts` and `label.ts`, and
 //! the drawing order follows `structure-canvas.tsx`. `layout_drawing` exposes that layout as data,
 //! which the parity fixture compares with the web code. `render.scene` returns it, with its view
-//! box, through `layout_and_view_box`.
+//! box, through `layout_with_geometry`. Geometry objects (`geometry_marks.rs`) are drawn only from
+//! the live evaluations that `layout_with_geometry` takes; `layout_drawing` and
+//! `layout_and_view_box` draw none.
 //!
 //! `text_runs` lists the drawn text for the PNG export's font checks (P39 S1).
 //!
@@ -22,6 +25,7 @@
 mod caption;
 mod font;
 mod geometry;
+mod geometry_marks;
 mod label;
 mod losses;
 mod orbital;
@@ -35,6 +39,7 @@ mod writer;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
+use chemifree_domain::scene::GeometryEvaluation;
 use serde::Serialize;
 
 use crate::{AbbreviationView, BondView, DocumentView, SceneObjectView};
@@ -52,12 +57,12 @@ pub use symbol::SymbolMark;
 pub(crate) use text_runs::{DrawnText, TextOwner, drawn_text};
 
 /// The version of the drawing's markup and geometry. A change to either changes it.
-pub const SVG_MODEL: &str = "chemifree-svg-11";
+pub const SVG_MODEL: &str = "chemifree-svg-12";
 
-/// The version of the layout data that `render.scene` returns (`layout_and_view_box`). It is
+/// The version of the layout data that `render.scene` returns (`layout_with_geometry`). It is
 /// separate from `SVG_MODEL`, which versions the markup; a change to the layout's fields or
 /// geometry changes it.
-pub const SCENE_MODEL: &str = "chemifree-scene-10";
+pub const SCENE_MODEL: &str = "chemifree-scene-11";
 
 /// How far a label box reaches past its label on each side, in pt, in the view box (`LABEL_MARGIN`).
 const LABEL_MARGIN: f64 = 4.0;
@@ -177,8 +182,15 @@ fn draws_abbreviation(view: &DocumentView, display: &AbbreviationView) -> bool {
     display.display_label == label::ETHYL_TEXT && label::plain_type(&view.settings)
 }
 
-/// The layout of `view`: what `render_drawing` draws, and what the parity fixture stores.
+/// The layout of `view` with no geometry evaluations, so no geometry object is drawn: a view
+/// carries no computed values. Operations lay out with `layout_with_geometry`.
 pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
+    layout_drawing_with(view, &[])
+}
+
+/// The layout of `view` with each geometry object drawn from `geometry` (P37 S2a2).
+/// `layout_drawing` passes no evaluations, and `layout_with_geometry` passes the live ones.
+fn layout_drawing_with(view: &DocumentView, geometry: &[GeometryEvaluation]) -> DrawingLayout {
     let line_width = view.settings.line_width_pt;
     let lines = geometry::Lines {
         spacing: geometry::bond_spacing(line_width),
@@ -274,7 +286,7 @@ pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
             }
         })
         .collect();
-    let objects = paint_list(view, &instances);
+    let objects = paint_list(view, &instances, geometry);
     DrawingLayout {
         table: ADVANCE_TABLE_ID,
         instances,
@@ -285,11 +297,16 @@ pub fn layout_drawing(view: &DocumentView) -> DrawingLayout {
 /// The paint list of `view`, in the order the web paints it (`structure-canvas.tsx:1056-1088`).
 /// An instance without a scene object comes first, as `placements` orders it. Then come the
 /// objects of `scene.objects` in order: each instance with a placement, each graphic, each image,
-/// each caption that `caption::layout_caption` lays out, each symbol and each orbital. A group has
-/// no entry, since it draws nothing, and a caption outside the drawn character set has none either.
-/// A graphic whose point count its shape does not admit draws nothing: the domain rejects it
-/// (`Graphic::validate`).
-fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLayout> {
+/// each caption that `caption::layout_caption` lays out, each symbol, each orbital and each
+/// geometry object with marks (P37 S2a2). A group has no entry, since it draws nothing, and a
+/// caption outside the drawn character set has none either. A graphic whose point count its shape
+/// does not admit draws nothing: the domain rejects it (`Graphic::validate`).
+fn paint_list(
+    view: &DocumentView,
+    instances: &[InstanceLayout],
+    geometry: &[GeometryEvaluation],
+) -> Vec<ObjectLayout> {
+    let mut drawn_geometry = geometry_marks::geometry_layouts(view, geometry);
     let listed: BTreeSet<&str> = instance_object_ids(view).into_iter().collect();
     let placed: BTreeSet<&str> = instances
         .iter()
@@ -390,8 +407,11 @@ fn paint_list(view: &DocumentView, instances: &[InstanceLayout]) -> Vec<ObjectLa
                 });
             }
             SceneObjectView::Group { .. } => {}
-            // Geometry objects are not drawn until S2a2 (P37 S2a1).
-            SceneObjectView::Geometry { .. } => {}
+            SceneObjectView::Geometry { id, .. } => {
+                if let Some(entry) = drawn_geometry.remove(id.as_str()) {
+                    objects.push(entry);
+                }
+            }
         }
     }
     objects
@@ -405,18 +425,30 @@ fn label_box(labels: &BTreeMap<String, AtomLabel>, id: &str, at: Point) -> Optio
         .map(|label| geometry::placed(label.bounds, at))
 }
 
-/// The layout of `view` and the rectangle it occupies, from one call of `layout_drawing`. Both
-/// `render_drawing` and `render.scene` (operations/render_scene.rs) take them from here, so the
-/// scene returns exactly the layout the SVG export draws.
+/// The layout of `view` and the rectangle it occupies, from one call of `layout_drawing`, so it
+/// draws no geometry object. `render_drawing` takes them from here. A caller that draws geometry
+/// uses `layout_with_geometry`, which takes the same route with the evaluations added.
 pub fn layout_and_view_box(view: &DocumentView) -> (DrawingLayout, ViewBox) {
     let layout = layout_drawing(view);
     let view_box = view_box_of(view, &layout);
     (layout, view_box)
 }
 
+/// The layout of `view` and its view box, with each geometry object drawn from `geometry`, the
+/// live evaluations taken under the same session lock as `view` (P37 S2a2). `render.scene`,
+/// the SVG, PNG and PDF exports and the page edits lay out with it.
+pub(crate) fn layout_with_geometry(
+    view: &DocumentView,
+    geometry: &[GeometryEvaluation],
+) -> (DrawingLayout, ViewBox) {
+    let layout = layout_drawing_with(view, geometry);
+    let view_box = view_box_of(view, &layout);
+    (layout, view_box)
+}
+
 /// Draws `view` as SVG text, with no error path: every instance of the scene is drawn. It panics
 /// only if `view` holds a non-finite number, which a view built from a document never does; see
-/// `number` in `svg/writer.rs`.
+/// `number` in `svg/writer.rs`. It draws no geometry object, as `layout_drawing` takes none.
 pub fn render_drawing(view: &DocumentView) -> SvgDrawing {
     let (layout, view_box) = layout_and_view_box(view);
     SvgDrawing {
@@ -459,10 +491,11 @@ fn atom_ink(instance: &InstanceLayout, id: &str, reach: f64) -> Option<(f64, f64
 }
 
 /// The view box of a drawing (`viewBox`): the union of every drawn atom's point grown by the reach
-/// of a bond's ink, of every label box grown by `LABEL_MARGIN`, of every graphic's, symbol's and
-/// orbital's ink and every image's rectangle, each as the writer rounds it, and of every caption's
-/// reserved box. Each edge is moved outward to the hundredth. A drawing with no atom, graphic,
-/// image, caption, symbol or orbital has the empty box at the origin.
+/// of a bond's ink, of every label box grown by `LABEL_MARGIN`, of every graphic's, symbol's,
+/// orbital's and geometry object's ink and every image's rectangle, each as the writer rounds it,
+/// and of every caption's reserved box. Each edge is moved outward to the hundredth. A drawing with
+/// no atom, graphic, image, caption, symbol, orbital or drawn geometry has the empty box at the
+/// origin.
 fn view_box_of(view: &DocumentView, layout: &DrawingLayout) -> ViewBox {
     let reach = bond_reach(view);
     let mut edges: Option<(f64, f64, f64, f64)> = None;

@@ -13,8 +13,8 @@ use serde_json::{Value, json};
 mod image_wire;
 
 use image_wire::{
-    App, PNG_SIGNATURE, TestResult, app, assert_point, call, content_bytes, content_of, create,
-    history, id_of, line_command, point_of, revision_of, snapshot, transact,
+    App, TestResult, app, assert_point, call, create, history, id_of, line_command, point_of,
+    revision_of, snapshot, transact,
 };
 
 /// The coordinates that the tests store. They are exact binary fractions, so a stored value reads back
@@ -1514,7 +1514,11 @@ fn page_duplicate_copies_geometry_resting_on_copied_atoms_only() -> TestResult {
     accepted(
         &application,
         &id,
-        json!([{"op": "add_atom", "element": "C", "position": {"x": 460, "y": 100}}]),
+        json!([
+            // Far right, so the centroid of a1 and a4, now a page unit with ink (P37 S2a2), lies in
+            // cell 2, not in the target cell 1.
+            {"op": "add_atom", "element": "C", "position": {"x": 860, "y": 100}}
+        ]),
     )?;
     accepted(
         &application,
@@ -1646,8 +1650,10 @@ fn page_duplicate_skips_a_plane_whose_atom_lost_its_coordinate() -> TestResult {
 }
 
 /// A page of three cells, where cell 0 holds the molecule of `cell_molecule`. Cell 1 holds a line, two
-/// carbons a4 and a5 and a centroid on `atoms`, which is grouped with the line. The group's ink lies in
-/// cell 1, so the group is not a unit of cell 0. Returns the document ID.
+/// carbons a4 and a5 and a centroid on `atoms`, which is grouped with the line. The group's ink lies
+/// mostly in cell 1, so the group is not a unit of cell 0. The line reaches far into cell 1, so the
+/// group's ink, which now includes the centroid's marks (P37 S2a2), still overlaps cell 1 most.
+/// Returns the document ID.
 fn grouped_centroid_beside_cell_zero(application: &App, atoms: &[&str]) -> TestResult<String> {
     let id = create(application)?;
     accepted(application, &id, json!([page_grid(3)]))?;
@@ -1658,7 +1664,7 @@ fn grouped_centroid_beside_cell_zero(application: &App, atoms: &[&str]) -> TestR
         json!([
             {"op": "add_atom", "element": "C", "position": {"x": 260, "y": 100}},
             {"op": "add_atom", "element": "C", "position": {"x": 300, "y": 130}},
-            line_command((240.0, 100.0), (300.0, 100.0)),
+            line_command((240.0, 100.0), (390.0, 100.0)),
         ]),
     )?;
     accepted(
@@ -1791,21 +1797,6 @@ fn export_accepting_losses(application: &App, parameters: Value) -> TestResult<V
     call(application, "document.export", consented)
 }
 
-/// `document.export` of `format` for document `id`, drawing `region` when one is given. A refusal that asks
-/// for consent to the losses it reports is repeated with that consent, so the reply is the drawing itself.
-fn drawing_export(
-    application: &App,
-    id: &str,
-    format: &str,
-    region: Option<Value>,
-) -> TestResult<Value> {
-    let mut parameters = json!({"format": format, "document_id": id});
-    if let Some(region) = region {
-        parameters["region"] = region;
-    }
-    export_accepting_losses(application, parameters)
-}
-
 /// Whether a reply's loss report names a scene_object loss at `path`.
 fn reports_scene_object(reply: &Value, path: &str) -> bool {
     reply["loss_report"].as_array().is_some_and(|losses| {
@@ -1813,133 +1804,6 @@ fn reports_scene_object(reply: &Value, path: &str) -> bool {
             .iter()
             .any(|loss| loss["feature"] == "scene_object" && loss["source_path"] == path)
     })
-}
-
-/// A render reply's result without its snapshot, which carries the revision.
-fn without_snapshot(result: &Value) -> Value {
-    let mut trimmed = result.clone();
-    if let Some(map) = trimmed.as_object_mut() {
-        map.remove("snapshot");
-    }
-    trimmed
-}
-
-#[test]
-fn exports_and_render_are_unchanged_by_geometry_objects() -> TestResult {
-    let directory = tempfile::tempdir()?;
-    let application = app(directory.path());
-    let id = create(&application)?;
-    accepted(&application, &id, json!([page_grid(2)]))?;
-    accepted(&application, &id, cell_molecule())?;
-    accepted(
-        &application,
-        &id,
-        json!([line_command((20.0, 170.0), (120.0, 170.0))]),
-    )?;
-    let svg = drawing_export(&application, &id, "svg", None)?;
-    let png = drawing_export(&application, &id, "png", None)?;
-    let pdf = drawing_export(&application, &id, "pdf", None)?;
-    let scene = call(&application, "render.scene", json!({"document_id": id}))?;
-    for reply in [&svg, &png, &pdf] {
-        assert_ne!(
-            reply["outcome"], "error",
-            "the reference drawing export succeeds: {reply}"
-        );
-    }
-    assert_eq!(scene["outcome"], "ok", "{scene}");
-    assert!(
-        content_of(&svg)?.contains("<svg"),
-        "the reference is an SVG document"
-    );
-    assert!(
-        content_bytes(&png)?.starts_with(&PNG_SIGNATURE),
-        "the reference is a PNG file"
-    );
-    assert!(
-        content_bytes(&pdf)?.starts_with(b"%PDF"),
-        "the reference is a PDF file"
-    );
-    assert_eq!(svg["model_id"], "chemifree-svg-11", "{svg}");
-    assert_eq!(scene["result"]["model"], "chemifree-scene-10", "{scene}");
-
-    accepted(
-        &application,
-        &id,
-        json!([
-            geometry("centroid", on_atoms(&["a1", "a2"])),
-            with(
-                geometry(
-                    "point_at_fraction",
-                    json!([object_entry("$0"), placed("s1", "a2")])
-                ),
-                "value",
-                json!(0.5),
-            ),
-            geometry("line", on_atoms(&["a1", "a3"])),
-        ]),
-    )?;
-    let view = snapshot(&application, &id)?;
-    let centroid = geometry_id(&view, "centroid")?;
-    let svg_after = drawing_export(&application, &id, "svg", None)?;
-    let png_after = drawing_export(&application, &id, "png", None)?;
-    let pdf_after = drawing_export(&application, &id, "pdf", None)?;
-    let scene_after = call(&application, "render.scene", json!({"document_id": id}))?;
-    assert_eq!(
-        content_of(&svg_after)?,
-        content_of(&svg)?,
-        "the SVG text is unchanged by geometry"
-    );
-    assert_eq!(
-        content_bytes(&png_after)?,
-        content_bytes(&png)?,
-        "the PNG bytes are unchanged by geometry"
-    );
-    assert_eq!(
-        content_bytes(&pdf_after)?,
-        content_bytes(&pdf)?,
-        "the PDF bytes are unchanged by geometry"
-    );
-    assert_eq!(
-        svg_after["outcome"], svg["outcome"],
-        "geometry does not change the SVG outcome"
-    );
-    assert_eq!(
-        png_after["outcome"], png["outcome"],
-        "geometry does not change the PNG outcome"
-    );
-    assert_eq!(
-        pdf_after["outcome"], pdf["outcome"],
-        "geometry does not change the PDF outcome"
-    );
-    assert_eq!(
-        svg_after["loss_report"], svg["loss_report"],
-        "geometry adds no SVG loss"
-    );
-    assert_eq!(
-        without_snapshot(&scene_after["result"]),
-        without_snapshot(&scene["result"]),
-        "the layout, the page cells, the off-grid units and not_laid_out are unchanged: {scene_after}"
-    );
-    assert_eq!(svg_after["model_id"], "chemifree-svg-11", "{svg_after}");
-    assert_eq!(
-        scene_after["result"]["model"], "chemifree-scene-10",
-        "{scene_after}"
-    );
-
-    let region = drawing_export(
-        &application,
-        &id,
-        "svg",
-        Some(
-            json!({"kind": "selection", "selection": {"objects": [centroid], "atoms": [], "bonds": []}}),
-        ),
-    )?;
-    assert_eq!(region["outcome"], "error", "{region}");
-    assert_eq!(
-        region["diagnostics"][0]["code"], "region_empty",
-        "a selection of only geometry has no ink to export: {region}"
-    );
-    Ok(())
 }
 
 #[test]

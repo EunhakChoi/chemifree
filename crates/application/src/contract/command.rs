@@ -408,7 +408,7 @@ pub enum CommandDto {
     /// `{instance, atom}` placements and `{object}` geometry objects (`$N` allowed for atom and
     /// object); `value` is the distance in angstrom (point_at_distance) or the fraction
     /// (point_at_fraction) and null or absent otherwise; `color` is null (default) or canonical
-    /// opaque #RRGGBB. No chemical meaning; not drawn until S2a2. Added within v1.
+    /// opaque #RRGGBB. No chemical meaning; drawn since S2a2. Added within v1.
     AddGeometry {
         geometry: GeometryKindDto,
         basis: Vec<GeometryBasisDto>,

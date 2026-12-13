@@ -97,8 +97,8 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
                 Map::new(),
             ));
         };
-        let snapshot = match self.documents.get(&p.document_id) {
-            Ok(response) => response,
+        let (snapshot, geometry) = match self.documents.geometry_inspection(&p.document_id, None) {
+            Ok(captured) => captured,
             Err(error) => {
                 return known.reply(
                     Outcome::Error,
@@ -110,7 +110,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         };
         let region = p.region.unwrap_or_default();
         // The layout is taken once: the region, the SVG text and the drawn text all come from it.
-        let (layout, drawing_box) = svg::layout_and_view_box(&snapshot.document);
+        let (layout, drawing_box) = svg::layout_with_geometry(&snapshot.document, &geometry);
         let (drawn, view_box) =
             match region_view_box(&region, &snapshot.document, &layout, drawing_box) {
                 Ok(resolved) => resolved,

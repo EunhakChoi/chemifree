@@ -176,6 +176,8 @@ jobs:
         run: npm run test:browser:pages
       - name: Stored 3D coordinates status line and one-atom form
         run: npm run test:browser:coordinates-3d
+      - name: Geometry object marks on the canvas
+        run: npm run test:browser:geometry-draw
       # Reuses the debug build this job compiles, not a release build, to stay within its 30-minute budget.
       - name: Build the web app and debug binaries for the product and MCP checks
         run: npm run build:web && cargo build --locked --package chemifree-api --package chemifree-cli --package chemifree-mcp

@@ -73,7 +73,7 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
           }
           break
         case 'geometry':
-          // A geometry object owns no points; it is not drawn until S2a2.
+          // A geometry object owns no stored points: it is drawn from render.scene (P37 S2a2), but arrangement skips it, so its unit stays empty until S2b.
           break
         default: {
           const unexpected: never = object

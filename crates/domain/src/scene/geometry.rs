@@ -1,7 +1,7 @@
 //! Geometry objects (P37 S2a1): points, lines, planes and normals derived live from atom
 //! placements and other geometry objects. A geometry object stores only its kind, its ordered
 //! basis, its value and its colour; its positions are never stored. Geometry has no chemical
-//! meaning and is not drawn until P37 S2a2.
+//! meaning and is drawn since P37 S2a2.
 
 pub(crate) mod math;
 

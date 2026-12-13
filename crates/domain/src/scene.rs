@@ -5,8 +5,7 @@
 //! objects), simple graphics (a line, rectangle, ellipse, arrow, polygon, or spline), scientific
 //! symbols (free-floating glyphs with no chemical meaning), orbitals (free-floating outlines
 //! with no chemical meaning), and geometry objects (points, lines, planes and normals derived
-//! live from atom placements and other geometry objects, with no chemical meaning and not drawn
-//! until P37 S2a2). Each object has exactly one parent, the page or a group, and its place among
+//! live from atom placements and other geometry objects, with no chemical meaning, drawn since P37 S2a2). Each object has exactly one parent, the page or a group, and its place among
 //! that parent's children is its drawing order.
 //! All kinds share one identifier space (`s1`, `s2`, …) that is never reused.
 //!
@@ -315,7 +314,7 @@ pub enum SceneObject {
     /// An orbital (P36 S4a): a drawn orbital outline with no chemical meaning.
     Orbital(Orbital),
     /// A geometry object (P37 S2a1): a point, line, plane or normal derived live from atom
-    /// placements and other geometry objects. No chemical meaning; not drawn until S2a2.
+    /// placements and other geometry objects. No chemical meaning; drawn since S2a2.
     Geometry(Geometry),
 }
 

@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S2a2: 기하 객체 그리기
+
+점·centroid는 별표(8 pt 세 획), 선은 맞춘 방향의 선분(양끝 +10%), 평면은 바탕 원자 2D 중심의 12×8 pt 평행사변형, 법선은 점 위치의 ⊥ 표시(0.8 pt, 객체 색). 점·선은 2D 상태 ok일 때만, 평면·법선은 3D 상태와 상관없이 그린다. `svg/geometry_marks.rs`, 모델 `chemifree-svg-12`/`chemifree-scene-11`. 그린 기하 객체만 페이지 단위이고 그리지 않은 객체는 off_grid·`pdf_off_grid`를 만들지 않는다. 웹은 render.scene 표시를 그리기만 한다(`scene-geometry-marks.tsx`). S2b로 남긴 것: 캔버스 선택·fit box·원자 끌기 미리보기에서 표시가 따라가기, 도구와 폼, 기하 루트를 빈 단위로 보는 정렬 판정. 시험: `crates/application/tests/geometry_draw.rs`(골든 `fixtures/svg/geometry-marks*`), `scripts/web-geometry-client-check.mjs`, `test:browser:geometry-draw`. 다음: S2b(웹).
+
 ## P37 S2a1: 기하 객체 모델
 
 사용자 결정(2026-12-13): 장면 종류 `geometry` 하나, 2D·3D 둘 다 평가, 평면·법선은 2D에서 작은 표시(그리기는 S2a2), 바탕 원자의 xyz를 지우면 상태만 바뀜, 장면 클립보드는 거절. REA에서 종류, 법선=[점, 평면], 1.523 Å/결합 길이를 따랐다. 명령 `add_geometry`·`update_geometry`, 거절 `geometry_invalid`·`geometry_needs_3d`·`geometry_mixed_instances`, 삭제는 `reference_in_use`, 조회 `document.geometry_inspect`(MCP 도구 아님), 네이티브 v39. 계산은 `crates/domain/src/document/geometry*`·`scene/geometry*`. 그리지 않으므로 SVG·PNG·PDF·`render.scene` 모델은 그대로다. 남긴 것: history 복원에서 geometry 종류·basis가 바뀐 change를 거절하는 검사(이미지 asset 검사와 비슷)는 넣지 않았다; 웹은 geometry 루트를 빈 단위로 보아 섞인 선택의 정렬을 막는다(S2b에서 결정). 시험: `crates/application/tests/geometry_*.rs`. 다음: S2a2(그리기), S2b(웹).

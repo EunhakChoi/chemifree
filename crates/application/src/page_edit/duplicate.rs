@@ -16,7 +16,8 @@ use crate::error::{ApplicationError, ErrorCode};
 use crate::svg::{PageCell, PageUnit};
 
 /// The commands that copy every member of `source` by `delta`, the geometry objects resting on the
-/// copied atoms with remapped bases, and the selection they leave.
+/// copied atoms with remapped bases, and the selection they leave. A geometry unit is not pasted:
+/// `copy_geometry` copies it with the atoms it rests on.
 ///
 /// The chemistry is one graph paste and the graphics one scene paste, and the graph commands come
 /// first. The graph paste names the atoms and bonds it creates by their index from the start of
@@ -52,7 +53,12 @@ pub(super) fn commands(
                 }
             }
             PageUnit::Object { object } => {
-                objects.insert(object_id(object)?);
+                let id = object_id(object)?;
+                // A geometry unit (P37 S2a2) is copied by `copy_geometry` with the atoms it rests
+                // on; the scene clipboard refuses geometry.
+                if !matches!(document.object(id), Some(SceneObject::Geometry(_))) {
+                    objects.insert(id);
+                }
             }
         }
     }

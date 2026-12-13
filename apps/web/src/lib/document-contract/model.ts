@@ -188,7 +188,7 @@ export const SHADED_ORBITAL_KINDS: readonly OrbitalKind[] = ['s', 'oval', 'lobe'
 /** An orbital's size, the lobe length in pt, inclusive at both ends (CONTRACT.md add_orbital). */
 export const ORBITAL_SIZE_RANGE: readonly [number, number] = [4, 200]
 
-/** A geometry object's kind (P37 S2a1). Not drawn until S2a2. */
+/** A geometry object's kind (P37 S2a1). Drawn since S2a2. */
 export type GeometryKind = 'centroid' | 'point_at_distance' | 'point_at_fraction' | 'line' | 'plane' | 'normal'
 export const GEOMETRY_KINDS: readonly GeometryKind[] = ['centroid', 'point_at_distance', 'point_at_fraction', 'line', 'plane', 'normal']
 /** One ordered basis entry: an atom placement or a geometry object. */

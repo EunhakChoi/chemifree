@@ -172,7 +172,7 @@ const TRANSACTION_PARTS: [Entry; 76] = [
     runs("update_symbol", "Replaces a symbol's angle_deg and color together; its glyph, position, identity, hierarchy and references are kept. An identical update is a no-op. Appearance only."),
     runs("add_orbital", "Adds a free-floating orbital outline (s, oval, lobe, p, hybrid_plus, hybrid_minus, dz2_plus, dz2_minus or dxy) at a nucleus position, with a lobe length size in pt (default 20, 4–200), a clockwise angle_deg (default 0, stored in [0, 360)), a fill (open by default, filled, or shaded for s, oval, lobe and p only) and a color (canonical opaque #RRGGBB with uppercase hex, or null for the theme foreground). Appearance only: no electron, bonding or reaction meaning, and never anchored to an atom."),
     runs("update_orbital", "Replaces an orbital's size, angle_deg, fill and color together; its kind, position, identity, hierarchy and references are kept. An identical update is a no-op. Appearance only."),
-    runs("add_geometry", "Adds a geometry object (centroid, point_at_distance, point_at_fraction, line, plane or normal) on an ordered, immutable basis of atom placements {instance, atom} and earlier geometry objects {object}, with a value (distance in angstrom for point_at_distance, fraction for point_at_fraction, null otherwise) and a color (canonical opaque #RRGGBB or null). Its points, lines, planes and normals are evaluated live by document.geometry_inspect and never stored. No chemical meaning; not drawn until S2a2."),
+    runs("add_geometry", "Adds a geometry object (centroid, point_at_distance, point_at_fraction, line, plane or normal) on an ordered, immutable basis of atom placements {instance, atom} and earlier geometry objects {object}, with a value (distance in angstrom for point_at_distance, fraction for point_at_fraction, null otherwise) and a color (canonical opaque #RRGGBB or null). Its points, lines, planes and normals are evaluated live by document.geometry_inspect and never stored. No chemical meaning; drawn since P37 S2a2."),
     runs("update_geometry", "Replaces a geometry object's value and/or color; an absent key keeps it. Its kind, basis, identity, hierarchy and references are kept. An identical update is a no-op."),
     runs("group", "Groups sibling scene objects in drawing order."),
     runs("ungroup", "Removes a group and keeps its children."),
@@ -448,7 +448,7 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
         Op::DocumentGeometryInspect => (
             runs(
                 id,
-                "Read-only live evaluation of geometry objects (centroid, point_at_distance, point_at_fraction, line, plane, normal) at the current snapshot, optionally limited to named objects: per object a 2D state and value in pt from scene positions and a 3D state and value in angstrom from stored xyz. Nothing is stored or changed; geometry is not drawn until S2a2.",
+                "Read-only live evaluation of geometry objects (centroid, point_at_distance, point_at_fraction, line, plane, normal) at the current snapshot, optionally limited to named objects: per object a 2D state and value in pt from scene positions and a 3D state and value in angstrom from stored xyz. Nothing is stored or changed.",
             ),
             &[],
         ),

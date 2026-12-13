@@ -47,6 +47,7 @@ pub use scene::{
     GeometryKindDto, GraphicDashDto, GraphicShapeDto, GraphicStyleDto, OrbitalFillDto,
     OrbitalKindDto, ReferenceDto, ReferenceTargetDto, SelectionTransformDto, SymbolKindDto,
 };
+pub(crate) use scene::{AtomBasisDto, GeometryBasisDto, ObjectBasisDto};
 pub use settings::{
     CarbonLabelsDto, DisplayUnitDto, ImportSettingsRequest, LabelFontDto, LabelStyleDto,
     LabelWeightDto, ResetSettingsRequest, SettingsDto, SettingsEditDto, SettingsSource,

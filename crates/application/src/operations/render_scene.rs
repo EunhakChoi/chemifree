@@ -56,8 +56,9 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
         known: &Known,
         p: RenderSceneParameters,
     ) -> OperationResponse {
-        let snapshot = match self.documents.get(&p.document_id) {
-            Ok(response) => response,
+        // The geometry evaluations are taken under the same session lock as the snapshot.
+        let (snapshot, geometry) = match self.documents.geometry_inspection(&p.document_id, None) {
+            Ok(captured) => captured,
             Err(error) => {
                 return known.reply(
                     Outcome::Error,
@@ -68,7 +69,7 @@ impl<C: CapabilityCatalog, R: DocumentRepository> Application<C, R> {
             }
         };
         let view = &snapshot.document;
-        let (layout, view_box) = svg::layout_and_view_box(view);
+        let (layout, view_box) = svg::layout_with_geometry(view, &geometry);
         let pages = svg::page_units(view, &layout);
         // The page grid is laid out in `pages`, so it is not listed here. The SVG and PNG exports
         // draw no pages and still report it.
