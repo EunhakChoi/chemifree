@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S3c: 웹 측정 도구
+
+S2b 기하 도구를 그대로 따라 인스펙터에 Measurement 카드(`measurement-creation.ts`, Add distance·angle·dihedral, 선택 순서, 역할 정렬: 점 먼저·선 먼저·가운데 점이 꼭짓점)와 측정 폼(라벨 오프셋 dx·dy pt, 색, `update_measurement`, 2D/3D 값)을 붙였다. 검사 일정은 `useGeometryInspectionOutcome`로 나눠 함께 쓴다. 캔버스는 연결선과 라벨 상자를 맞힘 대상으로 쓰고(형제 hit 그룹, S3b 잉크 그룹은 그대로), 측정은 움직이지 않는다. 남긴 것: 편집 뒤 선택이 문서 순서로 다시 잡혀 클릭 순서가 사라지는 기존 동작, JS `toFixed`와 Rust 반올림이 정확한 이진 동점에서 끝자리가 다를 수 있음. 기하 행도 계약대로 `Checking…`로 맞췄고, 추가 버튼 그룹(`add-action-group.tsx`), 검사 보기(`inspectionView`), 편집 확인(`object-edit.ts`)은 기하와 측정이 함께 쓴다. 시험: `scripts/web-measurement-edit-client-check.mjs`(140), `test:browser:measurement-edit`. 다음: S4.
+
 ## P37 S3b: 측정 그리기
 
 바탕 2D 점을 잇는 0.8 pt 점선(3 2)과 값 라벨(3D ok면 3D, 아니면 2D 값에 " (2D)", 둘 다 없으면 "n/a"; Å은 소수 2자리, 각은 1자리)을 `svg/measurement_marks.rs`가 배치한다. 라벨 상자는 캡션 예약(`caption::centred_reservation`)을 쓰되, 공유 글자 폭 표에 없는 `.`·공백·`-`·괄호·`°`·`Å`·`/`는 측정 전용 상한(번들 글꼴 실측 이상)을 쓴다(1.1 em 대체 폭이면 라벨이 1.6배 넓어 페이지 경계를 넘었다). 모델 `chemifree-svg-13`/`chemifree-scene-12`. 웹은 그리기만 한다(`scene-measurement.tsx`, 기준선 0.3 em 상수는 Rust 골든으로 검사). 남긴 것: 측정만 있는 그림의 배치 실패 문구가 여전히 "Graphics and images"라고 한다. 시험: `crates/application/tests/measurement_draw.rs`(골든 `fixtures/svg/measurement-marks-*`), `scripts/web-measurement-client-check.mjs`, `test:browser:measurement-draw`. 다음: S3c(웹 도구).

@@ -1,6 +1,7 @@
 import { imageCorners } from '@/editor/image'
 import { compactDisplaysIn, abbreviationTargets } from '@/editor/abbreviation'
 import { geometryMarksTouchBox } from '@/editor/geometry-marks'
+import { measurementTouchesBox, type MeasurementTouchLayout } from '@/editor/measurement-hit'
 import type { Command, DocumentView, Position, SelectionTransform } from '@/lib/document-contract'
 import type { GeometryMark } from '@/lib/document-contract/render-scene'
 import { selectionSnapshot } from '@/editor/scene-selection'
@@ -72,8 +73,8 @@ export function sceneOnlySelection(document: DocumentView, selected: ReadonlySet
   return new Set(document.scene?.objects?.filter((object) => selected.has(object.id)).map((object) => object.id) ?? [])
 }
 
-/** Inclusive containment of active-placement atom centers, complete graphic vertex geometry and symbol and orbital centers; a geometry object joins when one of its painted marks touches the box (P37 S2b). */
-export function marqueeSelection(document: DocumentView, instance: string | null, start: Position, end: Position, pressed: ReadonlySet<string>, additive: boolean, dragged: boolean, geometryLayouts?: ReadonlyMap<string, { marks: readonly GeometryMark[] }>): Set<string> {
+/** Inclusive containment of active-placement atom centers, complete graphic vertex geometry and symbol and orbital centers; a geometry object joins when one of its painted marks touches the box (P37 S2b); a measurement joins when a connector segment or its label box touches the box (P37 S3c). */
+export function marqueeSelection(document: DocumentView, instance: string | null, start: Position, end: Position, pressed: ReadonlySet<string>, additive: boolean, dragged: boolean, geometryLayouts?: ReadonlyMap<string, { marks: readonly GeometryMark[] }>, measurementLayouts?: ReadonlyMap<string, MeasurementTouchLayout>): Set<string> {
   const selected = additive ? new Set(pressed) : new Set<string>()
   if (!dragged) return selected
   const left = Math.min(start.x, end.x)
@@ -94,6 +95,9 @@ export function marqueeSelection(document: DocumentView, instance: string | null
   // Geometry objects join only when the caller supplies their painted marks; without geometryLayouts they are not marquee targets.
   for (const object of document.scene?.objects ?? []) {
     if ((object.kind === 'graphic' && object.points.every((point) => inside(point))) || (object.kind === 'image' && imageCorners(object).every((point) => inside(point))) || (object.kind === 'symbol' && inside(object.position)) || (object.kind === 'orbital' && inside(object.position)) || (object.kind === 'geometry' && geometryLayouts !== undefined && geometryMarksTouchBox(geometryLayouts.get(object.id)?.marks ?? [], box))) selected.add(object.id)
+    // Measurements join only when the caller supplies their layouts: a connector segment or the label box touching the box (P37 S3c).
+    const measured = object.kind === 'measurement' ? measurementLayouts?.get(object.id) : undefined
+    if (measured !== undefined && measurementTouchesBox(measured, box)) selected.add(object.id)
   }
   return selected
 }

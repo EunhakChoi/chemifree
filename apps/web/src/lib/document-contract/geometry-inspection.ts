@@ -1,4 +1,4 @@
-import { GEOMETRY_KINDS, type DocumentView, type GeometryKind } from '@/lib/document-contract/model'
+import { GEOMETRY_KINDS, MEASUREMENT_KINDS, type DocumentView, type GeometryKind, type MeasurementKind } from '@/lib/document-contract/model'
 import { GEOMETRY_STATES, type GeometryState } from '@/lib/document-contract/render-scene'
 import { isFiniteNumber, isRecord } from '@/lib/document-contract/guards'
 
@@ -29,8 +29,8 @@ export interface GeometryInspectionItem {
 }
 
 /**
- * A `document.geometry_inspect` reply as this reader returns it. The reply's `measurements` (P37 S3a) are not
- * read here until S3c.
+ * A `document.geometry_inspect` reply as this reader returns it. Its `measurements` (P37 S3a) are read by
+ * readMeasurementInspectionItems.
  */
 export interface GeometryInspection {
   model: typeof GEOMETRY_MODEL
@@ -38,6 +38,8 @@ export interface GeometryInspection {
   snapshot: DocumentView
   /** In the reply's order, which is drawing order. */
   objects: GeometryInspectionItem[]
+  /** In the reply's order, which is drawing order. */
+  measurements: MeasurementInspectionItem[]
 }
 
 /**
@@ -120,4 +122,79 @@ function readGeometryPoint(value: unknown, three: boolean): GeometryPoint | null
   if (!isFiniteNumber(x) || !isFiniteNumber(y)) return null
   if (!three) return z === undefined ? { x, y } : null
   return isFiniteNumber(z) ? { x, y, z } : null
+}
+
+/** A measurement's unit (CONTRACT.md, Measurements): angstrom for a distance, degree for an angle or a dihedral. */
+export type MeasurementUnit = 'angstrom' | 'degree'
+
+/** One space of a measurement. The reply reports a value only for state `ok`, so `value` is null for every other state. */
+export interface MeasurementSpace {
+  state: GeometryState
+  value: number | null
+  unit: MeasurementUnit
+}
+
+export interface MeasurementInspectionItem {
+  id: string
+  measurement: MeasurementKind
+  d2: MeasurementSpace
+  d3: MeasurementSpace
+}
+
+/** The unit in which a measurement kind reports its values (CONTRACT.md, Measurements). */
+export function measurementUnit(kind: MeasurementKind): MeasurementUnit {
+  switch (kind) {
+    case 'distance':
+      return 'angstrom'
+    case 'angle':
+    case 'dihedral':
+      return 'degree'
+    default: {
+      // Unreachable: the kind was matched against MEASUREMENT_KINDS. A new kind must be handled here.
+      const unhandled: never = kind
+      throw new Error(`Unknown measurement kind: ${JSON.stringify(unhandled)}`)
+    }
+  }
+}
+
+/**
+ * Reads the `measurements` of a geometry inspection reply against that reply's own snapshot. Returns null when any
+ * item does not fit the contract or a repeated id appears, so the caller refuses the whole reply. Unknown fields
+ * are ignored; every item returned is a new object holding only the known keys.
+ */
+export function readMeasurementInspectionItems(measurements: unknown, snapshot: DocumentView): MeasurementInspectionItem[] | null {
+  if (!Array.isArray(measurements)) return null
+  const ids = new Set<string>()
+  const items: MeasurementInspectionItem[] = []
+  for (const value of measurements) {
+    const item = readMeasurementItem(value, snapshot)
+    if (item === null || ids.has(item.id)) return null
+    ids.add(item.id)
+    items.push(item)
+  }
+  return items
+}
+
+/** One item, which must name a measurement object of the snapshot with the same kind. */
+function readMeasurementItem(value: unknown, snapshot: DocumentView): MeasurementInspectionItem | null {
+  if (!isRecord(value)) return null
+  const { id, kind, measurement, d2, d3 } = value
+  if (typeof id !== 'string' || kind !== 'measurement') return null
+  const known = MEASUREMENT_KINDS.find((candidate) => candidate === measurement)
+  const shown = snapshot.scene?.objects?.find((object) => object.id === id)
+  if (known === undefined || shown?.kind !== 'measurement' || shown.measurement !== known) return null
+  const twoD = readMeasurementSpace(d2, measurementUnit(known))
+  const threeD = readMeasurementSpace(d3, measurementUnit(known))
+  if (twoD === null || threeD === null) return null
+  return { id, measurement: known, d2: twoD, d3: threeD }
+}
+
+/** One space. State `ok` needs a finite value; every other state must leave the value key out. The unit is always required. */
+function readMeasurementSpace(value: unknown, unit: MeasurementUnit): MeasurementSpace | null {
+  if (!isRecord(value)) return null
+  const { state: code, value: reported, unit: reportedUnit } = value
+  const state = GEOMETRY_STATES.find((known) => known === code)
+  if (state === undefined || reportedUnit !== unit) return null
+  if (state !== 'ok') return reported === undefined ? { state, value: null, unit } : null
+  return isFiniteNumber(reported) ? { state, value: reported, unit } : null
 }

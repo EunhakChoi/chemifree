@@ -8,11 +8,14 @@ import { graphicPointsCommands } from '@/editor/graphic-points'
 import { DEFAULT_SYMBOL_KIND } from '@/editor/symbol-creation'
 import { DEFAULT_ORBITAL_FILL, DEFAULT_ORBITAL_KIND } from '@/editor/orbital-creation'
 import { GEOMETRY_KIND_LABELS, geometryAddVisible } from '@/editor/geometry-creation'
+import { MEASUREMENT_KIND_LABELS } from '@/editor/measurement-creation'
 import { GraphicPointsPanel } from '@/components/graphic-points-panel'
 import { SymbolPanel } from '@/components/symbol-form'
 import { OrbitalPanel } from '@/components/orbital-form'
 import { GeometryAddCard } from '@/components/geometry-add-card'
 import { GeometryPanel } from '@/components/geometry-form'
+import { MeasurementAddCard } from '@/components/measurement-add-card'
+import { MeasurementPanel } from '@/components/measurement-form'
 import { Coordinates3dPanel, Coordinates3dStatus } from '@/components/coordinates-3d-panel'
 import { FragmentDisplayPanel } from '@/components/fragment-display-panel'
 import { AbbreviationPanel } from '@/components/abbreviation-panel'
@@ -1470,7 +1473,7 @@ function SceneControls({ document, editor, activePlacement }: { document: Docume
                 })
               }}
             >
-              {object.kind === 'geometry' ? `${GEOMETRY_KIND_LABELS[object.geometry]} ${object.id}` : `${object.id} ${object.kind === 'graphic' ? object.shape : object.kind}`}
+              {object.kind === 'geometry' ? `${GEOMETRY_KIND_LABELS[object.geometry]} ${object.id}` : object.kind === 'measurement' ? `${MEASUREMENT_KIND_LABELS[object.measurement]} ${object.id}` : `${object.id} ${object.kind === 'graphic' ? object.shape : object.kind}`}
               {object.parent ? ` in ${object.parent}` : ''}
             </Toggle>
           </li>
@@ -1528,6 +1531,7 @@ function SceneControls({ document, editor, activePlacement }: { document: Docume
         {geometry.hasGraphTargets && <p className="text-xs text-muted-foreground">Alignment and distribution need scene objects only. Atom and bond targets can still be rotated or reflected.</p>}
         {geometry.hasEmptyUnits && <p className="text-xs text-muted-foreground">An empty scene unit cannot be aligned or distributed. Transforms need some selected geometry.</p>}
         {chosen.some((object) => object.kind === 'geometry') && <p className="text-xs text-muted-foreground">Geometry objects own no points: arrange, rotate and reflect skip them, and they do not count toward the objects to align or distribute.</p>}
+        {chosen.some((object) => object.kind === 'measurement') && <p className="text-xs text-muted-foreground">Measurements own no points: arrange, rotate and reflect skip them, and they do not count toward the objects to align or distribute.</p>}
         <div className="flex flex-wrap gap-1">
           {SCENE_GEOMETRY_ACTIONS.map(({ label, action, minimum }) => (
             <Button key={label} size="sm" variant="outline"
@@ -1633,7 +1637,7 @@ function Inspector({
   return (
     <aside aria-label="Selection" className="flex min-w-0 flex-col gap-3 rounded-lg border p-3">
       <h3 className="text-sm font-medium">
-        {atom ? `Atom ${atom.id}` : bond ? `Bond ${bond.id}` : object ? (object.kind === 'geometry' ? `Geometry ${object.id}` : `Scene object ${object.id}`) : selected.length > 1 ? `${selected.length} selected` : 'Selection'}
+        {atom ? `Atom ${atom.id}` : bond ? `Bond ${bond.id}` : object ? (object.kind === 'geometry' ? `Geometry ${object.id}` : object.kind === 'measurement' ? `Measurement ${object.id}` : `Scene object ${object.id}`) : selected.length > 1 ? `${selected.length} selected` : 'Selection'}
       </h3>
       <Coordinates3dStatus document={document} />
       {selected.length === 0 && (
@@ -1645,7 +1649,13 @@ function Inspector({
       {atom && <Coordinates3dPanel document={document} atom={atom} editor={editor} />}
       {bond && <BondInspector bond={bond} editor={editor} />}
       <GeometryPanel document={document} editor={editor} />
-      {geometryAddVisible(document, selected) && <GeometryAddCard document={document} editor={editor} selected={selected} activePlacement={activePlacement} />}
+      <MeasurementPanel document={document} editor={editor} />
+      {geometryAddVisible(document, selected) && (
+        <>
+          <GeometryAddCard document={document} editor={editor} selected={selected} activePlacement={activePlacement} />
+          <MeasurementAddCard document={document} editor={editor} selected={selected} activePlacement={activePlacement} />
+        </>
+      )}
       {selected.length > 0 && (
         <Button size="sm" variant="outline" onClick={onDelete}>
           <Trash2Icon data-icon="inline-start" aria-hidden="true" />Delete

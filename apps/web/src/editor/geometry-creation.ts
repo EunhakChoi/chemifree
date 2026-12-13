@@ -81,12 +81,16 @@ function geometryValueAccepted(kind: GeometryKind, value: number | null): boolea
 
 export type GeometryBasisPlan = { basis: GeometryBasis[] } | { reason: string }
 
-/** The atom ids and the geometry objects of a document, read once per call. */
-function geometryIndex(document: DocumentView): { atoms: Set<string>; geometry: Map<string, GeometryObject> } {
+/** The atom ids, the geometry objects and the measurement ids of a document, read once per call. */
+export function geometryIndex(document: DocumentView): { atoms: Set<string>; geometry: Map<string, GeometryObject>; measurements: Set<string> } {
   const atoms = new Set(document.atoms.map((atom) => atom.id))
   const geometry = new Map<string, GeometryObject>()
-  for (const object of document.scene?.objects ?? []) if (object.kind === 'geometry') geometry.set(object.id, object)
-  return { atoms, geometry }
+  const measurements = new Set<string>()
+  for (const object of document.scene?.objects ?? []) {
+    if (object.kind === 'geometry') geometry.set(object.id, object)
+    else if (object.kind === 'measurement') measurements.add(object.id)
+  }
+  return { atoms, geometry, measurements }
 }
 
 /**

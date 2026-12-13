@@ -81,23 +81,31 @@ export type GeometryInspectionOutcome =
   | { kind: 'ok'; generation: number; objectId: string; inspection: GeometryInspection }
   | { kind: 'failed'; generation: number; objectId: string; documentId: string; revision: number; message: string }
 
-/** What the inspector shows for one object: nothing accepted yet, the accepted item, or the accepted failure. */
-export type GeometryInspectionView =
+/** What an inspector shows for one object: nothing accepted yet, the accepted item, or the accepted failure. */
+export type InspectionView<T> =
   | { kind: 'checking' }
-  | { kind: 'ready'; item: GeometryInspectionItem }
+  | { kind: 'ready'; item: T }
   | { kind: 'failed'; message: string }
+
+export type GeometryInspectionView = InspectionView<GeometryInspectionItem>
+
+/** The text of a row while no reply is accepted (U+2026, as docs/CONTRACT.md writes it). */
+export const INSPECTION_CHECKING_TEXT = 'Checking…'
+export const INSPECTION_UNAVAILABLE_TEXT = 'Unavailable'
 
 /**
  * The inspection to show for one object. A reply is used only when it is for this object, from this service process and
  * for exactly the drawing on screen (id, revision, atoms with xyz, bonds, stereo, scene); otherwise the view is checking.
- * A failure is used only for the drawing on screen.
+ * A failure is used only for the drawing on screen. `pick` reads the object's item from the reply (`objects` for geometry,
+ * `measurements` for measurements).
  */
-export function geometryInspectionView(
+export function inspectionView<T extends { id: string }>(
   document: DocumentView,
   objectId: string,
   generation: number,
   outcome: GeometryInspectionOutcome | null,
-): GeometryInspectionView {
+  pick: (inspection: GeometryInspection) => readonly T[],
+): InspectionView<T> {
   if (outcome === null || outcome.generation !== generation || outcome.objectId !== objectId) {
     return { kind: 'checking' }
   }
@@ -106,16 +114,28 @@ export function geometryInspectionView(
     return sameDrawing ? { kind: 'failed', message: outcome.message } : { kind: 'checking' }
   }
   if (!samePropertySnapshot(document, outcome.inspection.snapshot)) return { kind: 'checking' }
-  const item = outcome.inspection.objects.find((entry) => entry.id === objectId)
+  const item = pick(outcome.inspection).find((entry) => entry.id === objectId)
   return item ? { kind: 'ready', item } : { kind: 'checking' }
 }
 
-/**
- * The text of one read-only row: "Checking..." while no reply is accepted, "Unavailable" after a failure, and otherwise
- * the state with its value.
- */
+/** The inspection to show for one geometry object (see inspectionView). */
+export function geometryInspectionView(
+  document: DocumentView,
+  objectId: string,
+  generation: number,
+  outcome: GeometryInspectionOutcome | null,
+): GeometryInspectionView {
+  return inspectionView(document, objectId, generation, outcome, (inspection) => inspection.objects)
+}
+
+/** The text of one read-only row: "Checking…" while no reply is accepted, "Unavailable" after a failure, else `ready(item)`. */
+export function inspectionRowText<T>(view: InspectionView<T>, ready: (item: T) => string): string {
+  if (view.kind === 'checking') return INSPECTION_CHECKING_TEXT
+  if (view.kind === 'failed') return INSPECTION_UNAVAILABLE_TEXT
+  return ready(view.item)
+}
+
+/** The row text of a geometry object: the state with its value in 2D or 3D. */
 export function geometryRowText(view: GeometryInspectionView, space: 'd2' | 'd3'): string {
-  if (view.kind === 'checking') return 'Checking...'
-  if (view.kind === 'failed') return 'Unavailable'
-  return geometrySpaceText(view.item[space], space === 'd2' ? GEOMETRY_2D_UNIT : GEOMETRY_3D_UNIT)
+  return inspectionRowText(view, (item) => geometrySpaceText(item[space], space === 'd2' ? GEOMETRY_2D_UNIT : GEOMETRY_3D_UNIT))
 }
