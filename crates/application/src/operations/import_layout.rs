@@ -384,7 +384,8 @@ pub(super) fn origin(target: &DocumentView) -> (f64, f64) {
         SceneObjectView::Orbital { position, .. } => vec![*position],
         SceneObjectView::Instance { .. }
         | SceneObjectView::Group { .. }
-        | SceneObjectView::Geometry { .. } => Vec::new(),
+        | SceneObjectView::Geometry { .. }
+        | SceneObjectView::Measurement { .. } => Vec::new(),
     });
     target
         .atoms

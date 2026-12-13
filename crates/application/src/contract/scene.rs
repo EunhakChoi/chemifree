@@ -4,7 +4,8 @@ use chemifree_domain::scene::arrow::{Head, Variant};
 use chemifree_domain::scene::{
     AlignMode, ArrowStyle, CaptionAlignment, CaptionRun, CaptionScript, CaptionStyle,
     CaptionWeight, DistributionAxis, GeometryBasis, GeometryKind, GraphicDash, GraphicStyle,
-    ObjectArrangement, OrbitalFill, OrbitalKind, SelectionTransform, SymbolKind,
+    LabelOffset, MeasurementKind, ObjectArrangement, OrbitalFill, OrbitalKind, SelectionTransform,
+    SymbolKind,
 };
 use serde::{Deserialize, Serialize};
 
@@ -431,6 +432,75 @@ impl From<GeometryBasis> for GeometryBasisDto {
             GeometryBasis::Object(object) => Self::Object(ObjectBasisDto {
                 object: object.to_string(),
             }),
+        }
+    }
+}
+
+/// A measurement's kind (P37 S3a). Not drawn until S3b.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum MeasurementKindDto {
+    Distance,
+    Angle,
+    Dihedral,
+}
+
+impl MeasurementKindDto {
+    /// The wire name.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Distance => "distance",
+            Self::Angle => "angle",
+            Self::Dihedral => "dihedral",
+        }
+    }
+}
+
+impl From<MeasurementKind> for MeasurementKindDto {
+    fn from(kind: MeasurementKind) -> Self {
+        match kind {
+            MeasurementKind::Distance => MeasurementKindDto::Distance,
+            MeasurementKind::Angle => MeasurementKindDto::Angle,
+            MeasurementKind::Dihedral => MeasurementKindDto::Dihedral,
+        }
+    }
+}
+
+impl From<MeasurementKindDto> for MeasurementKind {
+    fn from(kind: MeasurementKindDto) -> Self {
+        match kind {
+            MeasurementKindDto::Distance => MeasurementKind::Distance,
+            MeasurementKindDto::Angle => MeasurementKind::Angle,
+            MeasurementKindDto::Dihedral => MeasurementKind::Dihedral,
+        }
+    }
+}
+
+/// A measurement label's offset in pt (P37 S3a). Each value must be finite with |value| <= 1000;
+/// the domain refuses others with `measurement_invalid`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct LabelOffsetDto {
+    pub dx: f64,
+    pub dy: f64,
+}
+
+impl From<LabelOffset> for LabelOffsetDto {
+    fn from(offset: LabelOffset) -> Self {
+        Self {
+            dx: offset.dx,
+            dy: offset.dy,
+        }
+    }
+}
+
+impl From<LabelOffsetDto> for LabelOffset {
+    fn from(offset: LabelOffsetDto) -> Self {
+        Self {
+            dx: offset.dx,
+            dy: offset.dy,
         }
     }
 }

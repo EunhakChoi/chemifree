@@ -991,6 +991,24 @@ fn document_text(response: &DocumentResponse) -> String {
                     color.as_deref().unwrap_or("default")
                 ));
             }
+            SceneObjectView::Measurement {
+                id,
+                parent,
+                measurement,
+                basis,
+                label_offset,
+                color,
+            } => {
+                lines.push(format!(
+                    "  {id}  {} measurement in {} on {} bases, label offset ({}, {}) pt, colour {} (not drawn)",
+                    measurement.as_str(),
+                    parent.as_deref().unwrap_or("page"),
+                    basis.len(),
+                    label_offset.dx,
+                    label_offset.dy,
+                    color.as_deref().unwrap_or("default")
+                ));
+            }
         }
     }
     for reference in &document.scene.references {

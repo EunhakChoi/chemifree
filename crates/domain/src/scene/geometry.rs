@@ -24,8 +24,9 @@ pub const MAX_GEOMETRY_FRACTION: f64 = 100.0;
 pub const GEOMETRY_TOLERANCE: f64 = 1e-6;
 /// One document bond length is this many angstrom (2D point_at_distance without 3D ends).
 pub const ANGSTROM_PER_BOND_LENGTH: f64 = 1.523;
-/// The model identifier of geometry evaluations. An inspection that reports values names it.
-pub const GEOMETRY_MODEL_ID: &str = "chemifree-geometry-1";
+/// The model identifier of geometry and measurement evaluations (chemifree-geometry-2 adds
+/// measurements, P37 S3a).
+pub const GEOMETRY_MODEL_ID: &str = "chemifree-geometry-2";
 
 /// What a geometry object computes. The kind is fixed at creation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

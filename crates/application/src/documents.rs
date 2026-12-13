@@ -14,8 +14,8 @@ use chemifree_domain::document::{
     validated_title,
 };
 use chemifree_domain::scene::{
-    ArrangementPlan, GeometryEvaluation, ObjectArrangement, Selection, SelectionScope,
-    SelectionTransform, TransactionSelection, TransformPlan,
+    ArrangementPlan, GeometryEvaluation, MeasurementEvaluation, ObjectArrangement, Selection,
+    SelectionScope, SelectionTransform, TransactionSelection, TransformPlan,
 };
 use chemifree_domain::settings::Settings;
 use chemifree_domain::stereo::StereoKey;
@@ -862,6 +862,33 @@ impl<R: DocumentRepository> Documents<R> {
                 ..rejected_edit(TransactionError { index: None, error })
             })?;
         Ok((self.respond(session), evaluations))
+    }
+
+    /// Evaluates geometry objects and measurements live under the session lock and captures the
+    /// exact snapshot they describe. Nothing is stored; no revision, history, selection or dirty
+    /// state changes.
+    pub(crate) fn geometry_and_measurement_inspection(
+        &self,
+        id: &str,
+        objects: Option<&BTreeSet<ObjectId>>,
+    ) -> Result<
+        (
+            DocumentResponse,
+            Vec<GeometryEvaluation>,
+            Vec<MeasurementEvaluation>,
+        ),
+        ApplicationError,
+    > {
+        let mut sessions = self.lock();
+        let session = self.session(&mut sessions, id)?;
+        let (geometry, measurements) = session
+            .document
+            .geometry_and_measurement_evaluations(objects)
+            .map_err(|error| ApplicationError {
+                current_revision: Some(session.document.revision()),
+                ..rejected_edit(TransactionError { index: None, error })
+            })?;
+        Ok((self.respond(session), geometry, measurements))
     }
 
     /// Captures a checked rigid arrangement and its exact view without editing or copying history.

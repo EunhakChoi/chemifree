@@ -179,7 +179,7 @@ createRoot(document.getElementById('root')).render(<Harness/>)
   await button('Save arrows').click()
   await page.waitForFunction(() => JSON.parse(document.querySelector('[aria-label="Arrow snapshot"]').textContent).session.unsaved_changes === false)
   const native = JSON.parse(readFileSync(join(work, 'documents', `${id}.json`), 'utf8'))
-  assert.equal(native.format_version, 39)
+  assert.equal(native.format_version, 40)
   const stored = (await snapshot()).document
   await page.reload(); await button('Select arrow').click()
   assert.deepEqual((await snapshot()).document.scene, stored.scene)

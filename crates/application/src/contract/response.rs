@@ -336,6 +336,20 @@ impl DocumentResponse {
                                     value: geometry.value,
                                     color: geometry.color.clone(),
                                 },
+                                SceneObject::Measurement(measurement) => {
+                                    SceneObjectView::Measurement {
+                                        id,
+                                        parent,
+                                        measurement: measurement.measurement.into(),
+                                        basis: measurement
+                                            .basis
+                                            .iter()
+                                            .map(|entry| GeometryBasisDto::from(*entry))
+                                            .collect(),
+                                        label_offset: measurement.label_offset.into(),
+                                        color: measurement.color.clone(),
+                                    }
+                                }
                             }
                         })
                         .collect(),

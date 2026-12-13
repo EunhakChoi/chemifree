@@ -38,9 +38,9 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
     }
     return true
   })
-  // A geometry object owns no points and arrangement skips it (CONTRACT 'Geometry objects (P37 S2a1)'): a selected geometry root is
-  // neither an empty unit nor counted toward the two or three units alignment and distribution need.
-  const units = roots.filter((object) => object.kind !== 'geometry')
+  // Geometry objects and measurements own no points and arrangement skips them (CONTRACT 'Geometry objects (P37 S2a1)'): a selected
+  // geometry root or measurement is neither an empty unit nor counted toward the two or three units alignment and distribution need.
+  const units = roots.filter((object) => object.kind !== 'geometry' && object.kind !== 'measurement')
   let bounds: GeometryBounds | null = null
   let hasEmptyUnits = false
   let hasCaptions = false
@@ -76,8 +76,10 @@ export function sceneGeometry(document: DocumentView, selected: ReadonlySet<stri
             if (descendant) pending.push(descendant)
           }
           break
+        case 'measurement':
         case 'geometry':
-          // A geometry object inside a group owns no points; a group holding only geometry objects stays an empty unit, which the service refuses.
+          // A geometry object or measurement inside a group owns no points; a group holding only such objects stays an empty unit,
+          // which the service refuses.
           break
         default: {
           const unexpected: never = object

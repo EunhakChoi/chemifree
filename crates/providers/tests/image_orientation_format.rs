@@ -1,7 +1,7 @@
 //! Native version 31 image orientation. Every stored image state, in the current, undo and redo
 //! lists of documents and drafts, carries its orientation. A version 30 image reads with the
-//! identity orientation and is archived before the first version 39 write. Versions 1 to 30
-//! refuse the key, including history, and a version 40 file is refused untouched.
+//! identity orientation and is archived before the first version 40 write. Versions 1 to 30
+//! refuse the key, including history, and a version 41 file is refused untouched.
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{Command, Document, DocumentId, ObjectId, Point};
 use chemifree_domain::image::{Image, ImageOrientation, ImageSize, PngCache};
@@ -24,7 +24,7 @@ type Change = (String, &'static str, Orientation);
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DQAAAEgQGALFXOsAAAAABJRU5ErkJggg==";
 const ORIENTATION_REQUIRED: &str = "Image orientation";
 const EMBEDDED_IMAGES_V30: &str = "Embedded images require native v30";
-const VERSION_40: &str = "version 40";
+const VERSION_41: &str = "version 41";
 
 /// The eight orientations, one per image object s2 to s9, as (quarter turns, reflected).
 const ORIENTATIONS: [(u8, bool); 8] = [
@@ -497,13 +497,13 @@ fn v37_writes_orientation_on_every_current_and_history_image_state() -> TestResu
     let document = eight_orientation_document()?;
     repo.save(&document, None)?;
     let raw = read_json(&document_path(root.path()))?;
-    assert_eq!(raw["format_version"], 39);
+    assert_eq!(raw["format_version"], 40);
     assert_orientations("document", &raw)?;
     assert_eq!(repo.load(document.id())?, Some(document.clone()));
 
     write_draft_of(&repo, &document)?;
     let raw_draft = read_json(&draft_path(root.path()))?;
-    assert_eq!(raw_draft["format_version"], 39);
+    assert_eq!(raw_draft["format_version"], 40);
     assert_orientations("draft", &raw_draft)?;
     assert_eq!(
         repo.claim_draft(document.id())?,
@@ -646,10 +646,10 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v37_write() -> 
     assert_eq!(
         fs::read(repo.migrated_path(document.id(), 30))?,
         original,
-        "the version 30 bytes must be archived before the first version 39 write"
+        "the version 30 bytes must be archived before the first version 40 write"
     );
     let migrated = read_json(&document_path(root.path()))?;
-    assert_eq!(migrated["format_version"], 39);
+    assert_eq!(migrated["format_version"], 40);
     let states = image_states(&migrated);
     assert!(
         !states.is_empty(),
@@ -693,7 +693,7 @@ fn v30_images_read_as_identity_and_are_archived_before_the_first_v37_write() -> 
 }
 
 #[test]
-fn v1_to_30_forbid_the_orientation_key_and_v40_is_refused_untouched() -> TestResult {
+fn v1_to_30_forbid_the_orientation_key_and_v41_is_refused_untouched() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let document = eight_orientation_document()?;
@@ -702,12 +702,12 @@ fn v1_to_30_forbid_the_orientation_key_and_v40_is_refused_untouched() -> TestRes
     let saved = read_json(&document_path(root.path()))?;
     let saved_draft = read_json(&draft_path(root.path()))?;
     // Version 30 keeps the key in current and history states, version 29 keeps its image refusal,
-    // and version 40 is a future file. Downgrades below 32 drop the page setup key first,
+    // and version 41 is a future file. Downgrades below 32 drop the page setup key first,
     // downgrades below 33 drop the arrow key, and downgrades below 37 drop the crop key.
     let versions: [(u64, Option<&str>); 3] = [
         (30, Some(ORIENTATION_REQUIRED)),
         (29, Some(EMBEDDED_IMAGES_V30)),
-        (40, Some(VERSION_40)),
+        (41, Some(VERSION_41)),
     ];
     for (version, needle) in versions {
         let mut document_value = saved.clone();

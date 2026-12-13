@@ -1,7 +1,7 @@
 import type { AtomConfiguration, BondConfiguration, StereoGroupKind, StereoMark } from '@/lib/stereo-contract'
 import type {
   ArrowStyle, BondOrder, BondQuery, CaptionAlignment, CaptionRun, DocumentView, FragmentDisplayRun, GeometryBasis, GeometryKind, GraphicShape, GraphicStyle, Hydrogens,
-  ImageCrop, OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
+  ImageCrop, LabelOffset, MeasurementKind, OrbitalFill, OrbitalKind, Position, QueryAtom, Radical, ReferenceTarget, SelectionView, SettingsEdit, SymbolKind,
 } from '@/lib/document-contract/model'
 import { isCount, isRecord, onlyKeys } from '@/lib/document-contract/guards'
 import { ApiError, type DocumentResponse } from '@/lib/document-contract/responses'
@@ -221,6 +221,10 @@ export type Command =
   | { op: 'add_geometry'; geometry: GeometryKind; basis: GeometryBasis[]; value?: number | null; color?: string | null; parent?: string; index?: number }
   /** Replaces the value and/or colour; an absent key keeps it. */
   | { op: 'update_geometry'; object: string; value?: number | null; color?: string | null }
+  /** A measurement (P37 S3a); the basis is ordered and immutable, atoms and objects may be `$N`. Evaluated live, never stored; not drawn until S3b. */
+  | { op: 'add_measurement'; measurement: MeasurementKind; basis: GeometryBasis[]; label_offset?: LabelOffset; color?: string | null; parent?: string; index?: number }
+  /** Replaces the label offset and/or colour; an absent key keeps it, and label_offset is never null. */
+  | { op: 'update_measurement'; object: string; label_offset?: LabelOffset; color?: string | null }
   | { op: 'group'; objects: string[] }
   | { op: 'ungroup'; group: string }
   | { op: 'reorder'; object: string; index: number }

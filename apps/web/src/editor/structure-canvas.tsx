@@ -1197,6 +1197,8 @@ export function StructureCanvas({
       <PageGridLayer pages={pageGrid} unitsPerPixel={unitsPerPixel} />
       {sceneObjects ? sceneObjects.map((object) => {
         if (object.kind === 'group') return null
+        // A measurement is not drawn until P37 S3b.
+        if (object.kind === 'measurement') return null
         if (object.kind === 'image') return (
           <SceneImage key={object.id} object={object} box={imageBox(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}
             onPointerDown={scenePress(object.id)} />
@@ -1434,8 +1436,8 @@ function ChunkText({ chunk, at, shadow = false, ...rest }: { chunk: LabelChunk; 
  * The runs of instances that share one chemical shadow group, keyed by the id of each run's first
  * drawing (null without a scene). Instances paint in scene order, each over what precedes it, so an
  * image, graphic, caption, symbol, orbital or geometry object ends a run: the instances after it paint
- * above it. A `group` paints nothing and an instance without a drawing paints nothing, so neither ends
- * a run. A run with no shadowed label gets no group.
+ * above it. A `group` and a measurement (not drawn until P37 S3b) paint nothing, and an instance without a drawing paints
+ * nothing, so none of them ends a run. A run with no shadowed label gets no group.
  */
 function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: readonly Drawing[]): ReadonlyMap<string | null, readonly Drawing[]> {
   // Like Array.prototype.find, the first drawing with an id wins.
@@ -1449,6 +1451,7 @@ function shadowRunsFrom(objects: readonly SceneObject[] | undefined, drawings: r
     for (const object of objects) {
       switch (object.kind) {
         case 'group':
+        case 'measurement':
           break
         case 'image':
         case 'caption':

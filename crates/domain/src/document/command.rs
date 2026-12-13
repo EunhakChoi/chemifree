@@ -8,7 +8,8 @@ use crate::image::{Image, ImageCrop, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
     ArrowStyle, Caption, DeleteMode, GeometryBasisRef, GeometryKind, Graphic, GraphicStyle,
-    ObjectArrangement, Orbital, OrbitalFill, SceneReference, Selection, SelectionTransform, Symbol,
+    LabelOffset, MeasurementKind, ObjectArrangement, Orbital, OrbitalFill, SceneReference,
+    Selection, SelectionTransform, Symbol,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -263,6 +264,25 @@ pub enum Command {
     UpdateGeometry {
         object: ObjectId,
         value: Option<Option<f64>>,
+        color: Option<Option<String>>,
+    },
+    /// Adds a measurement (P37 S3a) under `parent` (a group, or the page when `None`) at `index`
+    /// (the end when `None`). Its kind and ordered basis are fixed: atom entries name a placement,
+    /// and object entries an existing geometry object or one created earlier in this transaction
+    /// (`$N`). Its value is evaluated live and never stored; it is not drawn until S3b.
+    AddMeasurement {
+        measurement: MeasurementKind,
+        basis: Vec<GeometryBasisRef>,
+        label_offset: LabelOffset,
+        color: Option<String>,
+        parent: Option<ObjectId>,
+        index: Option<usize>,
+    },
+    /// Replaces a measurement's label offset and/or colour. An absent (`None`) field keeps the
+    /// stored one; `Some(None)` clears the colour. Its kind and basis are kept.
+    UpdateMeasurement {
+        object: ObjectId,
+        label_offset: Option<LabelOffset>,
         color: Option<Option<String>>,
     },
     /// Puts at least two objects sharing one parent into a new group, which takes the place of

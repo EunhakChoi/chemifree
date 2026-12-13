@@ -1410,7 +1410,7 @@ export class DocumentClient {
 
   /**
    * `document.geometry_inspect`: live 2D and 3D values of geometry objects at one exact snapshot (model
-   * chemifree-geometry-1). Read-only and never stored; the service gives it no time limit. A reply that does not fit
+   * chemifree-geometry-2). Read-only and never stored; the service gives it no time limit. A reply that does not fit
    * the contract is refused as a whole.
    */
   async inspectGeometry(documentId: string, objects?: readonly string[]): Promise<GeometryInspection> {

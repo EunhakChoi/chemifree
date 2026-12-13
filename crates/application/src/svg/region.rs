@@ -124,7 +124,8 @@ fn selection_region(
             | SceneObjectView::Symbol { id, parent, .. }
             | SceneObjectView::Orbital { id, parent, .. }
             | SceneObjectView::Instance { id, parent, .. }
-            | SceneObjectView::Geometry { id, parent, .. } => (id.as_str(), parent.as_deref()),
+            | SceneObjectView::Geometry { id, parent, .. }
+            | SceneObjectView::Measurement { id, parent, .. } => (id.as_str(), parent.as_deref()),
         })
         .collect();
     let atom_ids: BTreeSet<&str> = view.atoms.iter().map(|atom| atom.id.as_str()).collect();

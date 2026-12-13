@@ -508,6 +508,30 @@ fn to_command(
             value: *value,
             color: color.clone(),
         },
+        CommandDto::AddMeasurement {
+            measurement,
+            basis,
+            label_offset,
+            color,
+            parent,
+            index,
+        } => Command::AddMeasurement {
+            measurement: (*measurement).into(),
+            basis: basis.iter().map(geometry_basis).collect::<Result<_, _>>()?,
+            label_offset: (*label_offset).into(),
+            color: color.clone(),
+            parent: parent.as_deref().map(instance_id).transpose()?,
+            index: *index,
+        },
+        CommandDto::UpdateMeasurement {
+            object,
+            label_offset,
+            color,
+        } => Command::UpdateMeasurement {
+            object: instance_id(object)?,
+            label_offset: label_offset.map(Into::into),
+            color: color.clone(),
+        },
         CommandDto::AddSpline {
             points,
             parent,

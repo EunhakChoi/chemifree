@@ -1,8 +1,8 @@
 //! Native version 38 stored 3D atom coordinates. A position may carry `xyz` and an undo or redo
 //! change may carry `coordinates_3d`; both are written only when present and read back bit for
 //! bit. Malformed or misplaced values are refused and their files keep their bytes. Versions 30
-//! to 37 forbid both keys, version 40 is refused, a version 37 file is archived before its first
-//! version 39 write, and the persistence weight covers the largest encodings.
+//! to 37 forbid both keys, version 41 is refused, a version 37 file is archived before its first
+//! version 40 write, and the persistence weight covers the largest encodings.
 
 use chemifree_application::{DocumentRepository, Draft, DraftRecoveryTarget};
 use chemifree_domain::document::{
@@ -21,8 +21,8 @@ type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 const DOCUMENT_ID: &str = "coordinate-native";
 /// The refusal of a version below 38 that stores a 3D coordinate.
 const FORBIDDEN: &str = "forbidden in v1–37";
-const VERSION_40: &str = "version 40";
-const VERSION_LIST_END: &str = "36, 37, 38, and 39";
+const VERSION_41: &str = "version 41";
+const VERSION_LIST_END: &str = "36, 37, 38, 39, and 40";
 /// The refusal of a stored coordinate outside the finite bound, from `Coordinate3d::new`.
 const COORDINATE_REFUSAL: &str = "stored 3D coordinates must be finite";
 /// The refusal of a position whose `xyz` is present but is not an object.
@@ -184,7 +184,7 @@ fn remove_key(value: &mut Value, key: &str) {
     }
 }
 
-/// Rewrites a version 39 file as `version` (30 to 37): removes every stored 3D coordinate, which
+/// Rewrites a version 40 file as `version` (30 to 37): removes every stored 3D coordinate, which
 /// those versions forbid, drops the page setup that versions below 32 forbid in the document and
 /// in its history, and sets the version.
 fn downgrade(value: &mut Value, version: u32) {
@@ -574,8 +574,8 @@ fn writes_every_state_and_round_trips() -> TestResult {
     for kind in [Kind::Document, Kind::Draft] {
         let raw = read_json(&kind.path(root.path()))?;
         assert_eq!(
-            raw["format_version"], 39,
-            "{kind:?}: the current write is version 39"
+            raw["format_version"], 40,
+            "{kind:?}: the current write is version 40"
         );
         assert_eq!(
             stored_xyz(&raw, instance, a1)?
@@ -701,7 +701,7 @@ fn v30_to_v37_forbid_the_keys() -> TestResult {
                 assert_eq!(
                     read_outcome(kind, &repo, document.id())?,
                     Ok(()),
-                    "{label}: the version 39 file with a stored coordinate must read"
+                    "{label}: the version 40 file with a stored coordinate must read"
                 );
                 downgrade(&mut value, version);
                 write_value(kind, root.path(), &value)?;
@@ -719,32 +719,32 @@ fn v30_to_v37_forbid_the_keys() -> TestResult {
 }
 
 #[test]
-fn v40_is_refused_untouched() -> TestResult {
+fn v41_is_refused_untouched() -> TestResult {
     let root = tempfile::tempdir()?;
     let repo = FileDocumentRepository::new(root.path());
     let document = coordinate_document()?;
     save_and_draft(&repo, &document)?;
     for kind in [Kind::Document, Kind::Draft] {
         let mut value = read_json(&kind.path(root.path()))?;
-        value["format_version"] = json!(40);
+        value["format_version"] = json!(41);
         assert_refused(
-            &format!("{kind:?} as version 40"),
+            &format!("{kind:?} as version 41"),
             kind,
             &repo,
             root.path(),
             &value,
-            &[VERSION_40, VERSION_LIST_END],
+            &[VERSION_41, VERSION_LIST_END],
         )?;
     }
     let future = fs::read(document_path(root.path()))?;
     assert!(
         repo.save(&document, Some(document.revision())).is_err(),
-        "a version 40 document must not be saved over"
+        "a version 41 document must not be saved over"
     );
     assert_eq!(
         fs::read(document_path(root.path()))?,
         future,
-        "a refused save must not rewrite the version 40 file"
+        "a refused save must not rewrite the version 41 file"
     );
     Ok(())
 }
@@ -777,7 +777,7 @@ fn v37_reads_with_none_and_is_archived() -> TestResult {
     let archive = repo.migrated_path(document.id(), 37);
     assert!(
         archive.exists(),
-        "the first version 39 write must archive the version 37 file"
+        "the first version 40 write must archive the version 37 file"
     );
     assert_eq!(
         fs::read(archive)?,
@@ -786,8 +786,8 @@ fn v37_reads_with_none_and_is_archived() -> TestResult {
     );
     assert_eq!(
         read_json(&document_path(root.path()))?["format_version"],
-        39,
-        "the saved document is version 39"
+        40,
+        "the saved document is version 40"
     );
 
     // `save_and_draft` left its draft on disk, so the draft is rewritten in place, not written again.

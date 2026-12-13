@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S3a: 측정 모델
+
+사용자 결정(2026-12-13): 3D 좌표 없는 이면각은 거절, 라벨은 3D 우선·없으면 2D에 "(2D)"(S3b). 장면 종류 `measurement`(distance [P,P]/[P,line]/[P,plane], angle [P,V,P]/선·평면 쌍, dihedral [P,P,P,P]), 명령 `add_measurement`·`update_measurement`, 거절 `measurement_invalid`·`geometry_needs_3d`·`geometry_mixed_instances`, 삭제 `reference_in_use`. 값은 `document.geometry_inspect`의 `measurements`(모델 `chemifree-geometry-2`), 2D 거리는 pt×1.523/결합 길이, 이면각은 IUPAC 부호. 네이티브 v40(`label_offset` 필수). 계산은 `crates/domain/src/document/geometry/measurement.rs`·`evaluate/`. 아직 그리지 않는다. 남긴 것: checks.rs의 몇몇 오래된 버전 범위 문구(label_weight 등, 이번 변경과 무관). 시험: `crates/application/tests/measurement_*.rs`, `crates/providers/tests/measurement_format.rs`. 다음: S3b(라벨·연결선 그리기), S3c(웹).
+
 ## P37 S2b: 웹 기하 도구
 
 웹만 바뀌었다. Inspector의 Geometry 카드(`geometry-add-card.tsx`, 논리 `editor/geometry-creation.ts`)가 선택 순서대로 바탕을 잡아 `add_geometry` 하나를 보낸다(REA처럼 선택에서 추가). 맞지 않는 버튼은 꺼지고 이유를 목록으로 보인다. 기하 하나를 고르면 `geometry-form.tsx`가 색·값을 `update_geometry`(바뀐 키만, restart-refused)로 고치고 `document.geometry_inspect` 결과를 보인다(`use-geometry-inspection.ts`). 캔버스는 표시를 클릭·marquee로 고르고 fit에 넣으며, 정렬·변환은 기하 루트를 건너뛴다. 끌기 중 표시는 편집이 끝날 때까지 그대로다. 시험: `scripts/web-geometry-edit-client-check.mjs`, `test:browser:geometry-edit`. 다음: S3(측정).

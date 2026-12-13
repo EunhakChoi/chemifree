@@ -1,5 +1,5 @@
-//! The version 39 shapes: document, history, scene objects, geometry, references, selection,
-//! groups and the fragment-display, display-label and Et maps.
+//! The version 40 shapes: document, history, scene objects, geometry, measurements, references,
+//! selection, groups and the fragment-display, display-label and Et maps.
 
 use chemifree_domain::image::ImageCrop;
 use serde::{Deserialize, Serialize};
@@ -12,8 +12,8 @@ use super::records::{
 use super::required_option;
 use super::settings::{StoredFont, StoredSettings};
 
-/// Current v39 scene/history: groups, styled/aligned captions, Et display maps, symbols,
-/// orbitals, stored 3D atom coordinates, and geometry objects.
+/// Current v40 scene/history: groups, styled/aligned captions, Et display maps, symbols,
+/// orbitals, stored 3D atom coordinates, geometry objects, and measurement objects.
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SceneFile {
@@ -120,16 +120,16 @@ pub(super) enum SceneState {
         points: Vec<StoredPoint>,
         #[serde(default)]
         line_width_pt: Option<f64>,
-        /// v33–39: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
+        /// v33–40: required, `null` or the arrow; v1–32 forbid the key (`check_arrow_fields`). The
         /// default serves migration only.
         #[serde(default)]
         arrow: Option<StoredArrow>,
-        /// v34–39: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
+        /// v34–40: required, `null` or the style; v1–33 forbid the key (`check_style_fields`). The
         /// default serves migration only.
         #[serde(default)]
         style: Option<StoredStyle>,
     },
-    /// v35–39 (`check_symbol_fields`): every key required, `color` as null or the colour.
+    /// v35–40 (`check_symbol_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Symbol {
         symbol: StoredSymbolKind,
@@ -137,7 +137,7 @@ pub(super) enum SceneState {
         angle_deg: f64,
         color: Option<String>,
     },
-    /// v36–39 (`check_orbital_fields`): every key required, `color` as null or the colour.
+    /// v36–40 (`check_orbital_fields`): every key required, `color` as null or the colour.
     /// Validation is left to Document::restore.
     Orbital {
         orbital: StoredOrbitalKind,
@@ -147,13 +147,21 @@ pub(super) enum SceneState {
         fill: StoredOrbitalFill,
         color: Option<String>,
     },
-    /// v39 (`check_geometry_fields`): every key required, `value` and `color` as null or the
+    /// v39–40 (`check_geometry_fields`): every key required, `value` and `color` as null or the
     /// value. Validation is left to Document::restore. Evaluations are never stored.
     Geometry {
         geometry: StoredGeometryKind,
         basis: Vec<StoredGeometryBasis>,
         #[serde(deserialize_with = "required_option")]
         value: Option<f64>,
+        color: Option<String>,
+    },
+    /// v40 (`check_measurement_fields`): every key required, `color` as null or the colour.
+    /// Validation is left to Document::restore. Measured values are never stored.
+    Measurement {
+        measurement: StoredMeasurementKind,
+        basis: Vec<StoredGeometryBasis>,
+        label_offset: StoredLabelOffset,
         color: Option<String>,
     },
 }
@@ -382,6 +390,24 @@ pub(super) struct StoredAtomBasis {
 #[serde(deny_unknown_fields)]
 pub(super) struct StoredObjectBasis {
     pub(super) object: String,
+}
+
+/// The kind of a measurement object (v40); the snake_case names are the stored strings.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum StoredMeasurementKind {
+    Distance,
+    Angle,
+    Dihedral,
+}
+
+/// A measurement's label offset (v40) in points: both keys required. Its bounds are left to
+/// Document::restore.
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StoredLabelOffset {
+    pub(super) dx: f64,
+    pub(super) dy: f64,
 }
 
 #[derive(Deserialize, Serialize)]

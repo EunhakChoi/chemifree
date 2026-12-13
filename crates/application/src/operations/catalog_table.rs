@@ -83,7 +83,7 @@ impl Entry {
 }
 
 /// The parts of a document transaction: each command, and what a document cannot hold yet.
-const TRANSACTION_PARTS: [Entry; 76] = [
+const TRANSACTION_PARTS: [Entry; 78] = [
     runs("attach_ring", "Connects a fresh regular carbon ring to an existing atom along an explicit direction in the only placement (size 5 or 6, default 6; pattern single by default, or explicit kekule for size 6). Connector stays single. Ordinary bond-addition stereo clearing and group notes apply. No fusion, aromaticity inference or layout."),
 
     runs(
@@ -174,6 +174,8 @@ const TRANSACTION_PARTS: [Entry; 76] = [
     runs("update_orbital", "Replaces an orbital's size, angle_deg, fill and color together; its kind, position, identity, hierarchy and references are kept. An identical update is a no-op. Appearance only."),
     runs("add_geometry", "Adds a geometry object (centroid, point_at_distance, point_at_fraction, line, plane or normal) on an ordered, immutable basis of atom placements {instance, atom} and earlier geometry objects {object}, with a value (distance in angstrom for point_at_distance, fraction for point_at_fraction, null otherwise) and a color (canonical opaque #RRGGBB or null). Its points, lines, planes and normals are evaluated live by document.geometry_inspect and never stored. No chemical meaning; drawn since P37 S2a2."),
     runs("update_geometry", "Replaces a geometry object's value and/or color; an absent key keeps it. Its kind, basis, identity, hierarchy and references are kept. An identical update is a no-op."),
+    runs("add_measurement", "Adds a measurement (distance, angle or dihedral) on an ordered, immutable basis of atom placements {instance, atom} and geometry objects {object}: distance [point, point], [point, line] or [point, plane]; angle [point, vertex, point], [line, line], [line, plane] or [plane, plane]; dihedral four points, where a point is an atom or a centroid or point_at_* object. label_offset {dx, dy} in pt (default 0, 0; |value| <= 1000) and color (canonical opaque #RRGGBB or null). Its value is evaluated live by document.geometry_inspect (angstrom or degree) and never stored; an annotation, not a constraint; not drawn until P37 S3b."),
+    runs("update_measurement", "Replaces a measurement's label_offset and/or color; an absent key keeps it. Its kind, basis, identity, hierarchy and references are kept. An identical update is a no-op."),
     runs("group", "Groups sibling scene objects in drawing order."),
     runs("ungroup", "Removes a group and keeps its children."),
     runs("reorder", "Moves an object among its siblings."),
@@ -324,6 +326,8 @@ const TRANSACTION_PARTS: [Entry; 76] = [
         "update_orbital",
         "add_geometry",
         "update_geometry",
+        "add_measurement",
+        "update_measurement",
         "add_caption",
         "update_caption",
         "contract_fragment",
@@ -448,7 +452,7 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
         Op::DocumentGeometryInspect => (
             runs(
                 id,
-                "Read-only live evaluation of geometry objects (centroid, point_at_distance, point_at_fraction, line, plane, normal) at the current snapshot, optionally limited to named objects: per object a 2D state and value in pt from scene positions and a 3D state and value in angstrom from stored xyz. Nothing is stored or changed.",
+                "Read-only live evaluation of geometry objects (centroid, point_at_distance, point_at_fraction, line, plane, normal) and measurements (distance, angle, dihedral) at the current snapshot, optionally limited to named objects: per geometry object a 2D state and value in pt from scene positions and a 3D state and value in angstrom from stored xyz, and per measurement a 2D and a 3D state with an unrounded value in angstrom or degree. Nothing is stored or changed.",
             ),
             &[],
         ),
