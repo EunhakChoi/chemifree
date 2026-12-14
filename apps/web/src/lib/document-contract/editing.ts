@@ -217,6 +217,8 @@ export type Command =
   | { op: 'add_orbital'; orbital: OrbitalKind; position: Position; size?: number; angle_deg?: number; fill?: OrbitalFill; color?: string | null; parent?: string; index?: number }
   /** Replaces size, angle, fill and colour together; the kind and position are kept. */
   | { op: 'update_orbital'; object: string; size: number; angle_deg: number; fill: OrbitalFill; color: string | null }
+  /** An orbital placed from scene geometry (P37 S4a): at an atom or point object, turned toward an optional direction plus offset_deg. Adds an ordinary orbital; no basis is kept. direction and offset_deg are never null. */
+  | { op: 'place_orbital'; orbital: OrbitalKind; at: GeometryBasis; direction?: GeometryBasis; offset_deg?: number; size?: number; fill?: OrbitalFill; color?: string | null; parent?: string; index?: number }
   /** A geometry object (P37 S2a1); the basis is ordered and immutable, atoms and objects may be `$N`. No chemical meaning; drawn since S2a2. */
   | { op: 'add_geometry'; geometry: GeometryKind; basis: GeometryBasis[]; value?: number | null; color?: string | null; parent?: string; index?: number }
   /** Replaces the value and/or colour; an absent key keeps it. */

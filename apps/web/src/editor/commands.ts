@@ -78,6 +78,11 @@ function referencedIds(command: Command): string[] {
         ...(command.parent === undefined ? [] : [command.parent]),
         ...command.basis.flatMap((entry) => ('object' in entry ? [entry.object] : [entry.instance, entry.atom])),
       ]
+    case 'place_orbital':
+      return [
+        ...(command.parent === undefined ? [] : [command.parent]),
+        ...[command.at, ...(command.direction === undefined ? [] : [command.direction])].flatMap((entry) => ('object' in entry ? [entry.object] : [entry.instance, entry.atom])),
+      ]
     case 'group':
     case 'delete_objects':
     case 'move_objects':
