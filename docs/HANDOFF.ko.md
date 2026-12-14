@@ -1,8 +1,12 @@
 # Chemifree 새 세션 인계
 
+## P43 S2: 고리 peel 계획 (T4)
+
+`crates/domain/src/layout/ring_peel.rs`(자식 priority·relations·centre·peel)가 S1 시스템마다 계획을 낸다. 작업 집합은 시스템의 기저 고리뿐이고(대체·파생 고리는 후보가 아니다), 거절 순서는 Bridged(고리 쌍이 결합 둘 이상 공유) → LargeRing(12원 초과) → NotRegular(S1 표시) → peel. regular 우선순위는 i32(입력 u16으로 증명), bridge 우선순위는 i64로 계산해 i32로 좁히며 넘치면 오류. 동률은 앞선 고리 id. S2의 모든 단계는 Regular다(브리지 peel은 P44). central reduction 후보(원소 번호 >10, 시스템 결합이 모두 단일 공유 결합, 둘 이상)를 표시만 한다. 모듈이 pub이라 `allow(dead_code)`는 필요 없어 S1 것까지 지웠다(clippy 확인). S3에 넘길 것: 단일 고리 시스템의 삼중 결합 끝(cyclooctyne)은 P42가 이미 그리므로 NotRegular를 적용하지 말 것, cubane·propellane 같은 비평면 코어는 S1 표시로는 regular라 S3에서 거절할 것, 요청 경로에 올리기 전에 중단 지점을 넣을 것(O(k³)). 시험: `crates/domain/tests/layout_ring_peel.rs`와 priority·relations 모듈 단위 시험. 다음: S3(융합 미리보기).
+
 ## P43 S1: 고리 카탈로그·시스템 (T4)
 
-T4 시작. 결정은 roadmap P43 note에 있다(REA `spec/phase7-ring-*`·`phase7-layout-ring-*-contract.md`를 행동 설명으로만 읽음). `crates/domain/src/layout/ring_catalog.rs`(자식 bits·classifier·prepare·sort·low_rank·topology·derived·high_rank·assemble)가 성분별 rank r=E−V+1로 r≤9는 기본 기저와 부분집합 정련(비교 10만 번 한도, 넘으면 현재 기저 유지·Tripped 보고), r>9는 경로 전선 생성기(경로 10만 한도, 넘으면 search_limit)로 카탈로그를 만들고, 프로필 0(기저)·1(초기)·4(파생 깊이 3, 후보 10만 한도)를 준다. `layout/ring_system.rs`는 공유 결합 시스템, 다른 시스템 사이 spiro 접합, 정다각형 호환(다중 결합 공유·삼중 결합 끝·고리 안 TRANS 이중 결합) 표시를 준다. 아직 호출자가 없어 두 모듈에 `allow(dead_code)`를 달았다(S2에서 지운다). 공개 계약·모델은 그대로. 남긴 것: 높은 rank 생성기의 일부 동률 처리와 introsort 순열은 REA 사례와 직접 대조하지 않았다(불변식만 검사), 같은 시스템 안 원자 접촉은 기록하지 않는다(REA는 기록). 시험: `crates/domain/tests/layout_ring_catalog.rs`, `layout_ring_systems.rs`. 다음: S2(peel 계획).
+T4 시작. 결정은 roadmap P43 note에 있다(REA `spec/phase7-ring-*`·`phase7-layout-ring-*-contract.md`를 행동 설명으로만 읽음). `crates/domain/src/layout/ring_catalog.rs`(자식 bits·classifier·prepare·sort·low_rank·topology·derived·high_rank·assemble)가 성분별 rank r=E−V+1로 r≤9는 기본 기저와 부분집합 정련(비교 10만 번 한도, 넘으면 현재 기저 유지·Tripped 보고), r>9는 경로 전선 생성기(경로 10만 한도, 넘으면 search_limit)로 카탈로그를 만들고, 프로필 0(기저)·1(초기)·4(파생 깊이 3, 후보 10만 한도)를 준다. `layout/ring_system.rs`는 공유 결합 시스템, 다른 시스템 사이 spiro 접합, 정다각형 호환(다중 결합 공유·삼중 결합 끝·고리 안 TRANS 이중 결합) 표시를 준다. 공개 계약·모델은 그대로. 남긴 것: 높은 rank 생성기의 일부 동률 처리와 introsort 순열은 REA 사례와 직접 대조하지 않았다(불변식만 검사), 같은 시스템 안 원자 접촉은 기록하지 않는다(REA는 기록). 시험: `crates/domain/tests/layout_ring_catalog.rs`, `layout_ring_systems.rs`. 다음: S2(peel 계획).
 
 ## P37 마감
 

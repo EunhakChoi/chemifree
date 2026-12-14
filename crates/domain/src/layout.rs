@@ -71,15 +71,8 @@
 
 mod chain;
 mod ring;
-#[allow(
-    dead_code,
-    reason = "P43 S1 adds the ring catalog before its first caller, the S2 peel planner"
-)]
 pub mod ring_catalog;
-#[allow(
-    dead_code,
-    reason = "P43 S1 adds the ring catalog before its first caller, the S2 peel planner"
-)]
+pub mod ring_peel;
 pub mod ring_system;
 
 use std::cmp::Ordering;
