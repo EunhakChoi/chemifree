@@ -70,9 +70,9 @@ export type {
   SmilesPreview, SmilesImport, SmilesExport,
 } from '@/lib/document-contract/interchange'
 export {
-  THEMES, isPreferencesResponse, outcomeOpen,
+  THEMES, LANGUAGES, isPreferencesResponse, outcomeOpen,
 } from '@/lib/document-contract/transport'
 export type {
-  Theme, ComputationSetting, PreferencesResponse, PreferencesChange, SettingsSource,
+  Theme, Language, ComputationSetting, PreferencesResponse, PreferencesChange, SettingsSource,
 } from '@/lib/document-contract/transport'
 export { DocumentClient } from '@/lib/document-contract/client'

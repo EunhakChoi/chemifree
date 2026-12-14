@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 import { pngFixture, pngChunk, screenshotPixels } from './lib/web-png-fixture.mjs'
 
 const work = mkdtempSync(join(tmpdir(), 'chemifree-image-'))
@@ -101,7 +102,7 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   })
   await server.listen()
   browser=await chromium.launch({executablePath:process.env.CHEMIFREE_BROWSER,headless:true})
-  const page=await browser.newPage({viewport:{width:1400,height:1000},colorScheme:'light'})
+  const page = revealingSidePanel(await browser.newPage({ locale: 'en-US',viewport:{width:1400,height:1000},colorScheme:'light'}))
   const errors=[];const writes=[]
   page.on('pageerror',(error)=>errors.push(error.message))
   page.on('request',(request)=>{if(request.method()==='POST'&&request.url().endsWith('/transactions'))writes.push(request.postDataJSON())})

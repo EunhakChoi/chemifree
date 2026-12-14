@@ -538,7 +538,9 @@ test('orbital tool (S4b): the Tool union in structure-canvas.tsx names the exist
 test('orbital tool (S4b): the TOOLS list in document-workspace.tsx has the Orbital entry with key O', () => {
   const tools = WORKSPACE_SOURCE.match(/const TOOLS: [^=]*= \[([\s\S]*?)\n\]/)?.[1] ?? ''
   assert.match(tools, /value: 'symbol'/)
-  assert.match(tools, /\{ value: 'orbital', label: 'Orbital', key: 'O',/)
+  assert.match(tools, /\{ value: 'orbital', labelKey: 'tool\.orbital', key: 'O',/)
+  const en = readFileSync(new URL('../apps/web/src/lib/i18n/en.ts', import.meta.url), 'utf8')
+  assert.match(en, /'tool\.orbital': 'Orbital',/)
 })
 
 /*

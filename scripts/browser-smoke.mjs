@@ -35,6 +35,7 @@ import { exportCard, exportCardSmoke } from './lib/export-card-smoke.mjs'
 import { importCardSmoke } from './lib/import-card-smoke.mjs'
 import { keepRequestInterception } from './lib/request-interception.mjs'
 import { observeRequestLog } from './lib/request-log.mjs'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 
 const BASE = 'http://127.0.0.1:5173'
 const results = { skipped_steps: [] }
@@ -176,11 +177,11 @@ const environment = {
 }
 writeFileSync(join(outDir, 'environment.json'), `${JSON.stringify(environment, null, 2)}\n`)
 console.log(`Browser ${environment.browser} (${environment.executable}), playwright-core ${environment.playwright_core}`)
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
 // Steps add and remove page routes; without this, a request sent just as the last one goes
 // away can stall in the browser (see scripts/lib/request-interception.mjs and #8).
 await keepRequestInterception(context)
-page = await context.newPage()
+page = revealingSidePanel(await context.newPage())
 page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()))
 // Durations use a monotonic clock. Statuses are cached on response headers so completion
 // logging never leaves an asynchronous request.response() running during browser.close().
@@ -190,10 +191,11 @@ page.on('pageerror', (error) => consoleErrors.push(String(error)))
 const api = (path) => page.evaluate(async (p) => (await fetch(p)).json(), path)
 let docId = null
 const openDoc = () => api(`/api/v1/documents/${docId}`)
-/** Screen coordinates of a document point. */
+/** Screen coordinates of a document point, with the canvas scrolled to the middle of the view so a mouse click can reach it. */
 const screen = (point) =>
   page.evaluate(({ x, y }) => {
     const svg = document.querySelector('svg[data-structure-canvas]')
+    svg.scrollIntoView({ block: 'center', behavior: 'instant' })
     const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
     return { x: p.x, y: p.y }
   }, point)
@@ -811,8 +813,9 @@ step = 'after unconfirmed_save_is_checked_not_repeated'
 // Save conflict: the CLI commits a change first.
 await tool('Atom')
 const conflictDoc = await openDoc()
-const a1c = await atomScreen(conflictDoc, 'a1')
 await page.getByRole('button', { name: 'Element N' }).click()
+await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
+const a1c = await atomScreen(conflictDoc, 'a1')
 await page.mouse.click(a1c.x, a1c.y)
 await waitIdle()
 execFileSync(cliPath, [
@@ -1006,6 +1009,8 @@ const clickFor = async (locator, path) => {
  */
 const drawPair = async () => {
   await tool('Bond')
+  // Mouse clicks do not scroll, and the click point sits low in the canvas, so bring the canvas to the middle of the view.
+  await page.locator('svg[data-structure-canvas]').evaluate((canvas) => canvas.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const area = await page.locator('svg[data-structure-canvas]').boundingBox()
   const response = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/transactions'))
   await page.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.7)
@@ -1790,6 +1795,7 @@ step = 'after operation_catalog'
 
   // A new atom clicked beside a1 in s2 lands beside a1 in s1 too.
   await page.getByRole('button', { name: 'Element N' }).click()
+  await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const besideA1 = { x: positionsOf(placed, 's2').a1.x - 20, y: positionsOf(placed, 's2').a1.y + 20 }
   const besideA1Screen = await screen(besideA1)
   await page.mouse.click(besideA1Screen.x, besideA1Screen.y)
@@ -1805,6 +1811,7 @@ step = 'after operation_catalog'
 
   // Dragging a1 in s2 moves it there only.
   await tool('Select and move')
+  await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const a1InSecond = await screen(positionsOf(grown, 's2').a1)
   await page.mouse.move(a1InSecond.x, a1InSecond.y)
   await page.mouse.down()
@@ -1853,8 +1860,8 @@ step = 'after placements_move_independently'
       const [begin, end] = [bond.begin, bond.end].map((atom) => document.atoms.find((item) => item.id === atom).position)
       point = { x: (begin.x + end.x) / 2, y: (begin.y + end.y) / 2 }
     }
-    // Pressing inspector buttons may have scrolled the canvas out of view.
-    await page.evaluate(() => window.scrollTo(0, 0))
+    // Pressing inspector buttons may have scrolled the canvas out of view; bring it to the middle of the view.
+    await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
     const at = await screen(point)
     await page.mouse.click(at.x, at.y)
     await page.getByRole('heading', { name: `${kind === 'atom' ? 'Atom' : 'Bond'} ${id}` }).waitFor()
@@ -1934,8 +1941,8 @@ step = 'after placements_move_independently'
   // gets a charge and the query stated hydrogens, so text follows a short and a long symbol.
   const placeAt = async (symbol, offset) => {
     const origin = (await atomOf('a1')).position
-    await page.evaluate(() => window.scrollTo(0, 0))
     await page.getByRole('button', { name: `Element ${symbol}`, exact: true }).click()
+    await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
     const at = await screen({ x: origin.x + offset.x, y: origin.y + offset.y })
     const before = (await statesDoc()).atoms.length
     await page.mouse.click(at.x, at.y)
@@ -1946,7 +1953,7 @@ step = 'after placements_move_independently'
   }
   const iodine = await placeAt('I', { x: -45, y: 0 })
   const chlorine = await placeAt('Cl', { x: -45, y: 35 })
-  const queried = await placeAt('N', { x: -115, y: 18 })
+  const queried = await placeAt('N', { x: -75, y: 18 })
   await tool('Select and move')
   await select(queried)
   const listField = inspector.getByLabel('Query element list')
@@ -2239,6 +2246,7 @@ step = 'after recorded_states_drawn_and_kept'
   await clickFor(page.getByRole('button', { name: 'Add line', exact: true }), '/transactions')
   await drawPair()
   await tool('Select and move')
+  await canvas.evaluate((svg) => svg.scrollIntoView({ block: 'center', behavior: 'instant' }))
   const selectedAtom = await atomScreen(await openDoc(), 'a1')
   await page.mouse.click(selectedAtom.x, selectedAtom.y)
   await page.getByRole('heading', { name: 'Atom a1' }).waitFor()
@@ -4409,7 +4417,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
 // edit that clears a configuration shows the note the service sends. The editor has no tool to
 // set stereo, so the drawing is made by the stereo commands and only read here.
 {
-  const stereoPage = await context.newPage()
+  const stereoPage = revealingSidePanel(await context.newPage())
   try {
     await stereoPage.goto(BASE)
     const stereoWrite = (path, body) =>
@@ -4473,7 +4481,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
 // stores in the same transaction (one undo step), hashed wedge, wavy and crossed, a refusal that
 // keeps the mark, what an order change clears, and the keyboard path through the inspector.
 {
-  const markPage = await context.newPage()
+  const markPage = revealingSidePanel(await context.newPage())
   try {
     await markPage.goto(BASE)
     const write = (path, body) =>
@@ -4490,6 +4498,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
     const place = (point) =>
       markPage.evaluate(({ x, y }) => {
         const svg = document.querySelector('svg[data-structure-canvas]')
+        svg.scrollIntoView({ block: 'center', behavior: 'instant' })
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
         return { x: p.x, y: p.y }
       }, point)
@@ -4622,7 +4631,9 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
     await markPage.mouse.move(hover.x, hover.y)
     const underlay = markPage.locator('[data-underlay="b3"]')
     await eventually(async () => assert.equal(await underlay.count(), 1, 'the hovered wedge has an underlay'))
-    assert.ok(Number(await underlay.getAttribute('stroke-width')) >= 8, 'wider than the wedge')
+    // The underlay is at least 8 CSS pixels wide whatever the zoom, so its width in document units is read at the canvas scale.
+    const underlayPixels = await underlay.evaluate((line) => Number(line.getAttribute('stroke-width')) * line.ownerSVGElement.getScreenCTM().a)
+    assert.ok(underlayPixels >= 8 - 0.01, 'wider than the wedge')
     await markPage.mouse.move(5, 5)
     await eventually(async () => assert.equal(await underlay.count(), 0))
 
@@ -4737,7 +4748,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
 // answer only for the drawing on screen, as a panel row, a summary line and a ring on the canvas, and
 // resolves a row in one click. The two-center drawing is the public one (F[C@H](Cl)[C@H](Br)I).
 {
-  const agreePage = await context.newPage()
+  const agreePage = revealingSidePanel(await context.newPage())
   try {
     await agreePage.goto(BASE)
     let stereoRequests = 0
@@ -4758,6 +4769,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
     const place = (point) =>
       agreePage.evaluate(({ x, y }) => {
         const svg = document.querySelector('svg[data-structure-canvas]')
+        svg.scrollIntoView({ block: 'center', behavior: 'instant' })
         const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM())
         return { x: p.x, y: p.y }
       }, point)

@@ -92,6 +92,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -126,7 +127,7 @@ import { IdentityPanel } from '@/components/identity-panel'
 import { SubstructurePanel } from '@/components/substructure-panel'
 import type { AutosaveState } from '@/hooks/use-autosave'
 import { useDocumentEditor, type CopiedFrom, type CopyNotice, type DocumentEditor, type StereoStatus } from '@/hooks/use-document-editor'
-import { usePreferences } from '@/hooks/use-preferences'
+import type { PreferencesEditor } from '@/hooks/use-preferences'
 import { useCipLabels } from '@/hooks/use-cip-labels'
 import { useStereoAgreement } from '@/hooks/use-stereo-agreement'
 import { useLayoutPreview } from '@/hooks/use-layout-preview'
@@ -157,21 +158,22 @@ import {
   type Hydrogens,
   type QueryAtom,
   type Radical,
-  type StorageReason,
 } from '@/lib/document-contract'
 import type { OrbitalFill, OrbitalKind, SymbolKind } from '@/lib/document-contract/model'
+import { useT, type Translate } from '@/lib/i18n/context'
+import type { MessageKey } from '@/lib/i18n/en'
 
 const ELEMENTS = ['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I']
-const TOOLS: { value: Tool; label: string; key: string; icon: ReactNode }[] = [
-  { value: 'select', label: 'Select and move', key: 'V', icon: <MousePointer2Icon /> },
-  { value: 'atom', label: 'Atom', key: 'A', icon: <AtomIcon /> },
-  { value: 'bond', label: 'Bond', key: 'B', icon: <SlashIcon /> },
-  { value: 'graphic', label: 'Graphic', key: 'G', icon: <SquareIcon /> },
-  { value: 'symbol', label: 'Symbol', key: 'S', icon: <CirclePlusIcon /> },
-  { value: 'orbital', label: 'Orbital', key: 'O', icon: <OrbitIcon /> },
-  { value: 'ring', label: 'Insert carbon ring', key: 'R', icon: <HexagonIcon /> },
-  { value: 'erase', label: 'Erase', key: 'E', icon: <EraserIcon /> },
-  { value: 'pan', label: 'Pan view', key: 'H', icon: <HandIcon /> },
+const TOOLS: { value: Tool; labelKey: MessageKey; key: string; icon: ReactNode }[] = [
+  { value: 'select', labelKey: 'tool.select', key: 'V', icon: <MousePointer2Icon /> },
+  { value: 'atom', labelKey: 'tool.atom', key: 'A', icon: <AtomIcon /> },
+  { value: 'bond', labelKey: 'tool.bond', key: 'B', icon: <SlashIcon /> },
+  { value: 'graphic', labelKey: 'tool.graphic', key: 'G', icon: <SquareIcon /> },
+  { value: 'symbol', labelKey: 'tool.symbol', key: 'S', icon: <CirclePlusIcon /> },
+  { value: 'orbital', labelKey: 'tool.orbital', key: 'O', icon: <OrbitIcon /> },
+  { value: 'ring', labelKey: 'tool.ring', key: 'R', icon: <HexagonIcon /> },
+  { value: 'erase', labelKey: 'tool.erase', key: 'E', icon: <EraserIcon /> },
+  { value: 'pan', labelKey: 'tool.pan', key: 'H', icon: <HandIcon /> },
 ]
 /** The bond tool records the selected kind without converting other bonds. */
 const DRAWN_ORDERS: { value: DrawnOrder; label: string; glyph: string }[] = [
@@ -182,6 +184,15 @@ const DRAWN_ORDERS: { value: DrawnOrder; label: string; glyph: string }[] = [
   { value: 'dative', label: 'Dative bond, from where the drag starts (the donor)', glyph: '→' },
   { value: 'unknown', label: 'Bond of unknown kind', glyph: '~' },
 ]
+/** The toolbar's translated names for the drawn bond kinds; the inspector keeps the English DRAWN_ORDERS labels. */
+const DRAWN_ORDER_KEYS: Record<DrawnOrder, MessageKey> = {
+  single: 'bondKind.single',
+  double: 'bondKind.double',
+  triple: 'bondKind.triple',
+  aromatic: 'bondKind.aromatic',
+  dative: 'bondKind.dative',
+  unknown: 'bondKind.unknown',
+}
 /** The kinds a bond can be given in the inspector: a query bond starts as "any kind". */
 const ORDERS: { value: BondOrder; label: string; glyph: string }[] = [
   ...DRAWN_ORDERS,
@@ -191,18 +202,10 @@ const ORDERS: { value: BondOrder; label: string; glyph: string }[] = [
  * The stereo marks the bond tool draws, after the bond kinds. The hashed wedge is tapered with
  * a narrow end; the public plain hash bond is untapered and is not drawn here.
  */
-const DRAWN_MARKS: { value: 'wedge' | 'hash' | 'wavy'; label: string; hint: string }[] = [
-  {
-    value: 'wedge',
-    label: 'Wedge bond',
-    hint: 'Wedge bond. Drag from the stereocenter: the narrow end is where the drag starts. Click a bond to mark it, again to move the narrow end, again to clear.',
-  },
-  {
-    value: 'hash',
-    label: 'Hashed wedge bond',
-    hint: 'Hashed wedge bond, tapered. Drag from the stereocenter: the narrow end is where the drag starts. Click a bond to mark it, again to move the narrow end, again to clear.',
-  },
-  { value: 'wavy', label: 'Wavy bond', hint: 'Wavy bond (configuration unknown). Click a bond to mark it, again to clear.' },
+const DRAWN_MARKS: { value: 'wedge' | 'hash' | 'wavy'; labelKey: MessageKey; hintKey: MessageKey }[] = [
+  { value: 'wedge', labelKey: 'bondKind.wedge', hintKey: 'bondKind.wedgeHint' },
+  { value: 'hash', labelKey: 'bondKind.hash', hintKey: 'bondKind.hashHint' },
+  { value: 'wavy', labelKey: 'bondKind.wavy', hintKey: 'bondKind.wavyHint' },
 ]
 const QUERY_ATOMS: { value: Exclude<QueryAtom['kind'], 'list'>; label: string }[] = [
   { value: 'any', label: 'Query: any atom' },
@@ -281,19 +284,19 @@ function commitOnEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === 'Enter') event.currentTarget.blur()
 }
 
-export function DocumentWorkspace() {
+export function DocumentWorkspace({ preferences }: { preferences: PreferencesEditor }) {
   const editor = useDocumentEditor()
-  const preferences = usePreferences()
+  const t = useT()
   return (
     <Card className="h-full">
-      <CardHeader>
-        <CardTitle><h2>Drawing workspace</h2></CardTitle>
+      <CardHeader data-testid="workspace-header">
+        <CardTitle><h2>{t('workspace.title')}</h2></CardTitle>
         <CardDescription>
-          {editor.current ? 'Edits apply on the local service; save to keep them.' : 'Create a document or open a saved one.'}
+          {editor.current ? t('workspace.descriptionOpen') : t('workspace.descriptionEmpty')}
         </CardDescription>
         <CardAction className="flex items-center gap-2">
           <PreferencesButton preferences={preferences} current={editor.current?.document ?? null} editor={editor} />
-          {editor.busy ? <Spinner /> : <Badge variant="outline">Local</Badge>}
+          {editor.busy ? <Spinner /> : <Badge variant="outline">{t('workspace.local')}</Badge>}
         </CardAction>
       </CardHeader>
       <CardContent className="flex min-w-0 flex-col gap-4">
@@ -626,6 +629,7 @@ function TrashSection({ editor }: { editor: DocumentEditor }) {
 
 function Editor({ editor, current }: { editor: DocumentEditor; current: DocumentResponse }) {
   const { document, session } = current
+  const t = useT()
   const [tool, setTool] = useState<Tool>('bond')
   const [element, setElement] = useState('C')
   const [bondKind, setBondKind] = useState<DrawnKind>('single')
@@ -739,12 +743,14 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
+  const pattern = t(ringPattern === 'kekule' ? 'ring.patternKekule' : 'ring.patternSingle')
+
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           key={`${document.id}:${document.title}`}
-          aria-label="Document title"
+          aria-label={t('document.title')}
           defaultValue={document.title}
           maxLength={200}
           className="w-full max-w-64 font-medium"
@@ -755,24 +761,24 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
             else event.currentTarget.value = document.title
           }}
         />
-        <Badge variant="outline" aria-label={`Revision ${document.revision}`}>r{document.revision}</Badge>
+        <Badge variant="outline" aria-label={t('document.revision', { revision: document.revision })}>r{document.revision}</Badge>
         <Badge variant={session.unsaved_changes ? 'secondary' : 'outline'} data-testid="save-state">
-          {session.unsaved_changes ? 'Unsaved changes' : 'Saved'}
+          {session.unsaved_changes ? t('document.unsaved') : t('document.saved')}
         </Badge>
         <div className="ml-auto flex items-center gap-1">
-          <Hint label="Undo" keys={`${MOD}+Z`}>
-            <Button size="icon" variant="ghost" aria-label="Undo" onClick={() => void editor.undo()} disabled={session.undo_depth === 0}>
+          <Hint label={t('document.undo')} keys={`${MOD}+Z`}>
+            <Button size="icon" variant="ghost" aria-label={t('document.undo')} onClick={() => void editor.undo()} disabled={session.undo_depth === 0}>
               <Undo2Icon aria-hidden="true" />
             </Button>
           </Hint>
-          <Hint label="Redo" keys={`${MOD}+Shift+Z`}>
-            <Button size="icon" variant="ghost" aria-label="Redo" onClick={() => void editor.redo()} disabled={session.redo_depth === 0}>
+          <Hint label={t('document.redo')} keys={`${MOD}+Shift+Z`}>
+            <Button size="icon" variant="ghost" aria-label={t('document.redo')} onClick={() => void editor.redo()} disabled={session.redo_depth === 0}>
               <Redo2Icon aria-hidden="true" />
             </Button>
           </Hint>
-          <Hint label="Save" keys={`${MOD}+S`}>
+          <Hint label={t('document.save')} keys={`${MOD}+S`}>
             <Button size="sm" variant={session.unsaved_changes ? 'default' : 'outline'} onClick={() => void editor.save()}>
-              <SaveIcon data-icon="inline-start" aria-hidden="true" />Save
+              <SaveIcon data-icon="inline-start" aria-hidden="true" />{t('document.save')}
             </Button>
           </Hint>
           <SaveAsButton editor={editor} document={document} unsaved={session.unsaved_changes} />
@@ -782,7 +788,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span data-testid="file-state">
-          File: {session.unsaved_changes ? `last saved at revision ${session.saved_revision}` : `saved at revision ${document.revision}`}
+          {session.unsaved_changes ? t('document.fileLastSaved', { revision: session.saved_revision }) : t('document.fileSaved', { revision: document.revision })}
         </span>
         <DraftStatus state={editor.autosave.state} onRetry={editor.autosave.retryNow} />
       </div>
@@ -792,23 +798,23 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
       <StereoStatusLine status={editor.stereoStatus} document={document} />
       <StereoNotes notes={current.notes ?? []} />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2" data-testid="workspace-toolbar">
         <ToggleGroup
-          aria-label="Tool"
+          aria-label={t('toolbar.tool')}
           variant="outline"
           size="sm"
           value={[tool]}
           onValueChange={(values) => values[0] && setTool(values[0] as Tool)}
         >
           {TOOLS.map((item) => (
-            <Hint key={item.value} label={item.label} keys={item.key}>
-              <ToggleGroupItem value={item.value} aria-label={item.label}>{item.icon}</ToggleGroupItem>
+            <Hint key={item.value} label={t(item.labelKey)} keys={item.key}>
+              <ToggleGroupItem value={item.value} aria-label={t(item.labelKey)}>{item.icon}</ToggleGroupItem>
             </Hint>
           ))}
         </ToggleGroup>
         <Separator orientation="vertical" className="h-6" />
         <ToggleGroup
-          aria-label="Element for the atom tool"
+          aria-label={t('toolbar.element')}
           variant="outline"
           size="sm"
           spacing={0}
@@ -820,14 +826,14 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           }}
         >
           {ELEMENTS.map((symbol) => (
-            <ToggleGroupItem key={symbol} value={symbol} aria-label={`Element ${symbol}`} className="min-w-8 font-mono">
+            <ToggleGroupItem key={symbol} value={symbol} aria-label={t('toolbar.elementItem', { symbol })} className="min-w-8 font-mono">
               {symbol}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
         <Separator orientation="vertical" className="h-6" />
         <ToggleGroup
-          aria-label="Bond kind for new bonds"
+          aria-label={t('toolbar.bondKind')}
           variant="outline"
           size="sm"
           spacing={0}
@@ -839,13 +845,13 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           }}
         >
           {DRAWN_ORDERS.map((order) => (
-            <ToggleGroupItem key={order.value} value={order.value} aria-label={order.label} className="min-w-8 font-mono">
+            <ToggleGroupItem key={order.value} value={order.value} aria-label={t(DRAWN_ORDER_KEYS[order.value])} className="min-w-8 font-mono">
               {order.glyph}
             </ToggleGroupItem>
           ))}
           {DRAWN_MARKS.map((item) => (
-            <Hint key={item.value} label={item.hint}>
-              <ToggleGroupItem value={item.value} aria-label={item.label} className="min-w-8">
+            <Hint key={item.value} label={t(item.hintKey)}>
+              <ToggleGroupItem value={item.value} aria-label={t(item.labelKey)} className="min-w-8">
                 <MarkGlyph mark={item.value === 'wavy' ? { kind: 'wavy' } : { kind: item.value, narrow: 'begin' }} />
               </ToggleGroupItem>
             </Hint>
@@ -863,7 +869,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
       {tool === 'symbol' && <SymbolToolControls kind={symbolKind} onKindChange={setSymbolKind} disabled={editor.busy || dragging} />}
       {tool === 'orbital' && <OrbitalToolControls kind={orbitalKind} fill={orbitalFill} onKindChange={setOrbitalKind} onFillChange={setOrbitalFill} disabled={editor.busy || dragging} />}
       {tool === 'ring' && <ToggleGroup
-        aria-label="Ring placement"
+        aria-label={t('ring.placement')}
         variant="outline"
         size="sm"
         value={[ringMode]}
@@ -875,11 +881,11 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           }
         }}
       >
-        <ToggleGroupItem value="independent">Independent</ToggleGroupItem>
-        <ToggleGroupItem value="attach">Attach to atom</ToggleGroupItem>
+        <ToggleGroupItem value="independent">{t('ring.independent')}</ToggleGroupItem>
+        <ToggleGroupItem value="attach">{t('ring.attach')}</ToggleGroupItem>
       </ToggleGroup>}
       {tool === 'ring' && <ToggleGroup
-        aria-label="Ring size"
+        aria-label={t('ring.size')}
         variant="outline"
         size="sm"
         value={[String(ringSize)]}
@@ -892,11 +898,11 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           if (values[0] === '6') setRingSize(6)
         }}
       >
-        <ToggleGroupItem value="5" aria-label="Five-member carbon ring">5</ToggleGroupItem>
-        <ToggleGroupItem value="6" aria-label="Six-member carbon ring">6</ToggleGroupItem>
+        <ToggleGroupItem value="5" aria-label={t('ring.five')}>5</ToggleGroupItem>
+        <ToggleGroupItem value="6" aria-label={t('ring.six')}>6</ToggleGroupItem>
       </ToggleGroup>}
       {tool === 'ring' && ringSize === 6 && <ToggleGroup
-        aria-label="Ring bond pattern"
+        aria-label={t('ring.pattern')}
         variant="outline"
         size="sm"
         value={[ringPattern]}
@@ -905,13 +911,12 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           if (values[0] === 'single' || values[0] === 'kekule') setRingPattern(values[0])
         }}
       >
-        <ToggleGroupItem value="single">All single bonds</ToggleGroupItem>
-        <ToggleGroupItem value="kekule">Kekulé alternating bonds</ToggleGroupItem>
+        <ToggleGroupItem value="single">{t('ring.allSingle')}</ToggleGroupItem>
+        <ToggleGroupItem value="kekule">{t('ring.kekule')}</ToggleGroupItem>
       </ToggleGroup>}
       {tool === 'ring' && <p className="text-xs text-muted-foreground">
-        {ringMode === 'independent' ? `Click a center to add an independent ${ringSize}-carbon ${ringPattern === 'kekule' ? 'alternating single/double-bond' : 'single-bond'} ring.`
-          : `Drag from an atom toward the new ${ringSize}-carbon ${ringPattern === 'kekule' ? 'alternating single/double-bond' : 'single-bond'} ring. One single bond connects it; ordinary bond-addition stereo clearing applies.`}
-        {' '}Current bond length; one placement only. No fusion, collision avoidance or conformation calculation.
+        {ringMode === 'independent' ? t('ring.hintIndependent', { size: ringSize, pattern }) : t('ring.hintAttach', { size: ringSize, pattern })}
+        {' '}{t('ring.hintSuffix')}
       </p>}
       {editor.clipboardPending && editor.clipboardAction === 'ring' && <Alert>
         <AlertDescription className="flex flex-col gap-2">
@@ -924,8 +929,9 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           {ringRecoveryError && <p role="alert">{ringRecoveryError}</p>}
         </AlertDescription>
       </Alert>}
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
-        <div className="aspect-[5/3] min-h-80 min-w-0">
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* The canvas is at least 30rem (480px) tall and fills the window below the chrome above it: header (~5rem), page padding (2.5rem), hero (~8rem), gaps (~1.75rem) and the workspace header, toolbar and status rows (~19rem) come to about 36rem. A smaller subtraction (it was 10rem) put the canvas far below the fold. */}
+        <div className="flex min-w-0 flex-col lg:min-h-[max(30rem,calc(100svh-36rem))]" data-testid="canvas-area">
           <StructureCanvas
             key={document.id}
             document={document}
@@ -964,50 +970,65 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
             onDragging={setDragging}
             onSceneLayout={setSceneLayout}
             disabled={editor.busy}
+            viewportClassName="min-h-80 lg:min-h-[480px]"
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          <Inspector document={document} selected={selectedIds} editor={editor} activePlacement={activePlacement} orbitalKind={orbitalKind} orbitalFill={orbitalFill} onDelete={deleteSelection} />
-          <StereoPanel
-            view={agreement}
-            automatic={automatic}
-            onAutomaticChange={setAutomatic}
-            onCheckNow={checkNow}
-            cip={cip}
-            atomLabels={atomLabels}
-            bondLabels={bondLabels}
-            onAtomLabelsChange={setAtomLabels}
-            onBondLabelsChange={setBondLabels}
-            onCipCheckNow={checkCipNow}
-            onResolve={(resolution) => void editor.resolveStereo(resolution)}
-            busy={editor.busy}
-            document={document}
-            selected={selectedIds}
-            onGroupRequest={(request) => editor.editGroups(request)}
-            onSelectAtom={(atom) => setSelection(new Set([atom]))}
-            groupLabels={groupLabels}
-            onGroupLabelsChange={setGroupLabels}
-          />
-          <ValenceInspector document={document} editor={editor} />
-          <NativeClipboardPanel key={`clipboard-${document.id}`} document={document} editor={editor} activePlacement={activePlacement} />
-          <UserTemplatePanel key={`templates-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} activePlacement={activePlacement} />
-          <ImportCard key={`import-${document.id}`} document={document} editor={editor} />
-          <ExportCard key={`export-${document.id}`} ref={exportCard} document={document} editor={editor} />
-          <PageSetupCard key={`pages-${document.id}`} document={document} editor={editor} onPrint={() => { exportCard.current?.printPdf() }}>
-            <PageOperations key={`page-ops-${document.id}`} document={document} editor={editor} scene={sceneLayout} />
-          </PageSetupCard>
-          <PropertiesPanel document={document} editor={editor} />
-          <AromaticityPanel document={document} editor={editor} />
-          <LayoutPanel layout={layoutController} busy={editor.busy} />
-          <IdentityPanel document={document} editor={editor} />
-          <SubstructurePanel document={document} editor={editor} />
-          <SceneControls document={document} editor={editor} activePlacement={activePlacement} />
-          <AbbreviationPanel document={document} editor={editor} />
-          <FragmentDisplayPanel document={document} editor={editor} />
-          <CaptionPanel key={`caption-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} />
-          <SceneClipboardPanel key={`scene-clipboard-${document.id}`} document={document} editor={editor} />
-          {document.scene && <Placements instances={document.scene.instances} editor={editor} />}
-        </div>
+        <Tabs defaultValue="inspect" className="min-w-0" data-testid="side-panel">
+          <TabsList aria-label={t('sidePanel.label')} className="w-full">
+            <TabsTrigger value="inspect" data-testid="side-tab-inspect">{t('sidePanel.inspect')}</TabsTrigger>
+            <TabsTrigger value="files" data-testid="side-tab-files">{t('sidePanel.files')}</TabsTrigger>
+            <TabsTrigger value="layout" data-testid="side-tab-layout">{t('sidePanel.layout')}</TabsTrigger>
+            <TabsTrigger value="scene" data-testid="side-tab-scene">{t('sidePanel.scene')}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="inspect" keepMounted className="flex min-w-0 flex-col gap-4">
+            <Inspector document={document} selected={selectedIds} editor={editor} activePlacement={activePlacement} orbitalKind={orbitalKind} orbitalFill={orbitalFill} onDelete={deleteSelection} />
+            <StereoPanel
+              view={agreement}
+              automatic={automatic}
+              onAutomaticChange={setAutomatic}
+              onCheckNow={checkNow}
+              cip={cip}
+              atomLabels={atomLabels}
+              bondLabels={bondLabels}
+              onAtomLabelsChange={setAtomLabels}
+              onBondLabelsChange={setBondLabels}
+              onCipCheckNow={checkCipNow}
+              onResolve={(resolution) => void editor.resolveStereo(resolution)}
+              busy={editor.busy}
+              document={document}
+              selected={selectedIds}
+              onGroupRequest={(request) => editor.editGroups(request)}
+              onSelectAtom={(atom) => setSelection(new Set([atom]))}
+              groupLabels={groupLabels}
+              onGroupLabelsChange={setGroupLabels}
+            />
+            <ValenceInspector document={document} editor={editor} />
+            <PropertiesPanel document={document} editor={editor} />
+            <AromaticityPanel document={document} editor={editor} />
+            <IdentityPanel document={document} editor={editor} />
+            <SubstructurePanel document={document} editor={editor} />
+          </TabsContent>
+          <TabsContent value="files" keepMounted className="flex min-w-0 flex-col gap-4">
+            <ImportCard key={`import-${document.id}`} document={document} editor={editor} />
+            <ExportCard key={`export-${document.id}`} ref={exportCard} document={document} editor={editor} />
+            <PageSetupCard key={`pages-${document.id}`} document={document} editor={editor} onPrint={() => { exportCard.current?.printPdf() }}>
+              <PageOperations key={`page-ops-${document.id}`} document={document} editor={editor} scene={sceneLayout} />
+            </PageSetupCard>
+            <NativeClipboardPanel key={`clipboard-${document.id}`} document={document} editor={editor} activePlacement={activePlacement} />
+            <UserTemplatePanel key={`templates-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} activePlacement={activePlacement} />
+            <SceneClipboardPanel key={`scene-clipboard-${document.id}`} document={document} editor={editor} />
+          </TabsContent>
+          <TabsContent value="layout" keepMounted className="flex min-w-0 flex-col gap-4">
+            <LayoutPanel layout={layoutController} busy={editor.busy} />
+            {document.scene && <Placements instances={document.scene.instances} editor={editor} />}
+          </TabsContent>
+          <TabsContent value="scene" keepMounted className="flex min-w-0 flex-col gap-4">
+            <SceneControls document={document} editor={editor} activePlacement={activePlacement} />
+            <AbbreviationPanel document={document} editor={editor} />
+            <FragmentDisplayPanel document={document} editor={editor} />
+            <CaptionPanel key={`caption-${document.id}-${editor.serviceGeneration}`} document={document} editor={editor} />
+          </TabsContent>
+        </Tabs>
       </div>
       <p className="text-xs leading-relaxed text-muted-foreground">
         Bond tool: click an atom to grow a chain, drag to bond, click a bond to cycle its order. With a wedge, hashed wedge or wavy bond chosen, click a bond to mark it, again to move the narrow end, again to clear. Atom tool: click empty space
@@ -1086,35 +1107,35 @@ const RECOVERY_BADGES: Record<RecoveryView['state'], string> = {
 
 const time = (ms: number | null) => (ms === null ? 'an earlier session' : new Date(ms).toLocaleTimeString())
 
-/** What the user can do when storage keeps refusing the draft, by the failure's reason. */
-const STORAGE_ACTION: Record<StorageReason, string> = {
-  read_only: 'Make the data directory writable; drafting resumes on the next retry.',
-  busy: 'Another save holds the document; the next retry follows it.',
-  io: 'Check the disk that holds the data directory.',
-}
-
-function draftFailure(state: Extract<AutosaveState, { kind: 'failed' }>) {
-  const who = state.by === 'service' ? 'the service retries' : 'retrying'
-  const times = state.attempts > 1 ? ` ${state.attempts} times` : ''
-  const action = state.reason === null ? '' : ` ${STORAGE_ACTION[state.reason]}`
-  return `failed${times}, ${who} at ${time(state.retryAt)}: ${state.message}${action}`
+function draftFailure(t: Translate, state: Extract<AutosaveState, { kind: 'failed' }>) {
+  const values = {
+    count: state.attempts,
+    who: t(state.by === 'service' ? 'draft.whoService' : 'draft.whoClient'),
+    time: state.retryAt === null ? t('draft.earlierSession') : time(state.retryAt),
+    message: state.message,
+  }
+  const failed = t(state.attempts > 1 ? 'draft.failedRepeated' : 'draft.failed', values)
+  return state.reason === null ? failed : `${failed} ${t(`draft.action.${state.reason}`)}`
 }
 
 /** The recovery draft's state, apart from the saved file's. */
 function DraftStatus({ state, onRetry }: { state: AutosaveState; onRetry: () => void }) {
+  const t = useT()
   const text = {
-    clean: 'not needed',
-    waiting: 'pending…',
-    saving: 'saving…',
-    saved: state.kind === 'saved' ? `saved${state.at === null ? '' : ` ${time(state.at)}`} (revision ${state.revision})` : '',
-    failed: state.kind === 'failed' ? draftFailure(state) : '',
+    clean: t('draft.clean'),
+    waiting: t('draft.waiting'),
+    saving: t('draft.saving'),
+    saved: state.kind === 'saved'
+      ? state.at === null
+        ? t('draft.saved', { revision: state.revision })
+        : t('draft.savedAt', { time: time(state.at), revision: state.revision })
+      : '',
+    failed: state.kind === 'failed' ? draftFailure(t, state) : '',
     blocked:
       state.kind === 'blocked'
-        ? state.recovery === 'in_use'
-          ? 'paused while another process holds this document’s draft'
-          : 'paused until the earlier unsaved work below is recovered or discarded'
+        ? t(state.recovery === 'in_use' ? 'draft.blockedInUse' : 'draft.blockedRecovery')
         : '',
-    stopped: state.kind === 'stopped' ? `stopped: ${state.message}` : '',
+    stopped: state.kind === 'stopped' ? t('draft.stopped', { message: state.message }) : '',
   }[state.kind]
   return (
     <span
@@ -1124,12 +1145,12 @@ function DraftStatus({ state, onRetry }: { state: AutosaveState; onRetry: () => 
       data-by={state.kind === 'failed' ? state.by : undefined}
     >
       {state.kind === 'saving' && <Spinner className="size-3" />}
-      <span className="min-w-0 break-words">Recovery draft: {text}</span>
+      <span className="min-w-0 break-words">{t('draft.label', { state: text })}</span>
       {state.kind === 'failed' && (
-        <Button size="xs" variant="outline" onClick={onRetry}>Retry now</Button>
+        <Button size="xs" variant="outline" onClick={onRetry}>{t('draft.retryNow')}</Button>
       )}
       {state.kind === 'blocked' && state.recovery === 'in_use' && (
-        <Button size="xs" variant="outline" onClick={onRetry}>Check again</Button>
+        <Button size="xs" variant="outline" onClick={onRetry}>{t('draft.checkAgain')}</Button>
       )}
     </span>
   )
@@ -1236,12 +1257,13 @@ function copyTitle(title: string) {
 }
 
 function SaveAsButton({ editor, document, unsaved }: { editor: DocumentEditor; document: DocumentView; unsaved: boolean }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const suggested = copyTitle(document.title)
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Hint label="Save as copy">
-        <DialogTrigger render={<Button size="icon" variant="ghost" aria-label="Save as copy" disabled={editor.busy} />}>
+      <Hint label={t('document.saveAsCopy')}>
+        <DialogTrigger render={<Button size="icon" variant="ghost" aria-label={t('document.saveAsCopy')} disabled={editor.busy} />}>
           <CopyPlusIcon aria-hidden="true" />
         </DialogTrigger>
       </Hint>
@@ -1276,15 +1298,16 @@ function SaveAsButton({ editor, document, unsaved }: { editor: DocumentEditor; d
 }
 
 function CloseButton({ editor, unsaved }: { editor: DocumentEditor; unsaved: boolean }) {
+  const t = useT()
   // Controlled so confirming closes the dialog at once: if the discard is refused (another
   // client edited meanwhile), the conflict notice behind it must be reachable.
   const [confirming, setConfirming] = useState(false)
   const button = (
-    <Button size="icon" variant="ghost" aria-label="Close document" disabled={editor.busy} onClick={unsaved ? undefined : () => void editor.close(false)}>
+    <Button size="icon" variant="ghost" aria-label={t('document.closeDocument')} disabled={editor.busy} onClick={unsaved ? undefined : () => void editor.close(false)}>
       <XIcon aria-hidden="true" />
     </Button>
   )
-  if (!unsaved) return <Hint label="Close">{button}</Hint>
+  if (!unsaved) return <Hint label={t('document.close')}>{button}</Hint>
   return (
     <AlertDialog open={confirming} onOpenChange={setConfirming}>
       <AlertDialogTrigger disabled={editor.busy} render={button} />

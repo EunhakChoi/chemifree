@@ -186,6 +186,8 @@ jobs:
         run: npm run test:browser:measurement-edit
       - name: Place orbital card from the selection
         run: npm run test:browser:orbital-place
+      - name: Korean and English interface, header language and theme, editor layout
+        run: npm run test:browser:i18n
       # Reuses the debug build this job compiles, not a release build, to stay within its 30-minute budget.
       - name: Build the web app and debug binaries for the product and MCP checks
         run: npm run build:web && cargo build --locked --package chemifree-api --package chemifree-cli --package chemifree-mcp

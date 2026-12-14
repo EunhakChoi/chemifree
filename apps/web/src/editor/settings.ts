@@ -3,17 +3,20 @@
  * the display unit; the unit only changes how lengths are shown and typed. Every edit is built
  * from the latest document when its request runs (see editor/atom-edits), and returns null
  * when it no longer changes anything or would leave the range the service accepts, so quick
- * presses never send a refused or repeated change.
+ * presses never send a refused or repeated change. The preference writes (new-document settings,
+ * theme and language) follow the same rule for the latest preferences.
  */
 import {
   SETTING_RANGES,
   DEFAULT_SETTINGS,
   type DisplayUnit,
   type DocumentSettings,
+  type Language,
   type NumericSetting,
   type PreferencesChange,
   type PreferencesResponse,
   type SettingsEdit,
+  type Theme,
 } from '@/lib/document-contract'
 import type { Edit } from '@/editor/atom-edits'
 
@@ -156,7 +159,11 @@ export function knownSettingsEdit(edit: SettingsEdit): SettingsEdit {
   return known
 }
 
-/** The `ui` a write sends: only the fields this client knows (the theme), so no other reply field is sent back. */
+/**
+ * The `ui` a write sends. The client knows both the theme and the language, but this write carries only
+ * the theme and deliberately omits the language, which the service keeps as stored; other reply fields
+ * are never sent back.
+ */
 export function knownUiPreferences(ui: PreferencesResponse['ui']): PreferencesChange['ui'] {
   return { theme: ui.theme }
 }
@@ -175,6 +182,29 @@ export function preferenceChange(latest: PreferencesResponse, edit: SettingsEdit
 export function preferenceStep(latest: PreferencesResponse, field: NumericSetting, direction: 1 | -1) {
   const edit = stepped(latest.new_document_settings, field, direction)
   return edit && preferenceChange(latest, edit)
+}
+
+/** The theme the page shows for `theme`: `system` follows the operating system's setting. */
+export function effectiveTheme(theme: Theme, systemDark: boolean): 'light' | 'dark' {
+  return theme === 'system' ? (systemDark ? 'dark' : 'light') : theme
+}
+
+/**
+ * The write that stores the `ui` fields of `patch`, keeping the other ui field and the known new-document
+ * settings; null when `patch` changes nothing. A write without a language omits it, so the service keeps
+ * the stored one. The header's toggle fixes the theme when it is clicked, so a retry after a revision
+ * conflict writes that theme and not the opposite of the reloaded one.
+ */
+export function uiChange(
+  latest: PreferencesResponse,
+  patch: { theme?: 'light' | 'dark'; language?: Language },
+): PreferencesChange | null {
+  const themeSame = patch.theme === undefined || latest.ui.theme === patch.theme
+  const languageSame = patch.language === undefined || (latest.ui.language ?? 'system') === patch.language
+  if (themeSame && languageSame) return null
+  const ui: NonNullable<PreferencesChange['ui']> = { theme: patch.theme ?? latest.ui.theme }
+  if (patch.language !== undefined) ui.language = patch.language
+  return { ui, new_documents: knownSettingsEdit(latest.new_documents) }
 }
 
 /** The fields of `settings` that differ from the built-in defaults, as preferences store them. */

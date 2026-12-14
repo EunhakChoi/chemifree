@@ -11,6 +11,7 @@ const fixture = `
 import React, { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { StructureCanvas } from '/src/editor/structure-canvas.tsx'
+import { usePreferences } from '/src/hooks/use-preferences.ts'
 import { DocumentWorkspace } from '/src/components/document-workspace.tsx'
 import { useDocumentEditor } from '/src/hooks/use-document-editor.ts'
 import '/src/index.css'
@@ -32,7 +33,12 @@ function Harness() {
       onMark={() => {}} onRing={(instance, center) => void editor.insertRing(editor.current.document.id, instance, center)} disabled={editor.busy}/></div>}
   </main>
 }
-createRoot(document.getElementById('root')).render(location.search.includes('workspace') ? <DocumentWorkspace /> : <Harness />)
+function WorkspaceHarness() {
+  const preferences = usePreferences()
+  return <DocumentWorkspace preferences={preferences} />
+}
+
+createRoot(document.getElementById('root')).render(location.search.includes('workspace') ? <WorkspaceHarness /> : <Harness />)
 `
 const server = await createServer({
   root: fileURLToPath(new URL('../apps/web', import.meta.url)),

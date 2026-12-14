@@ -140,9 +140,10 @@ pub use operations::{
     reason_sentence,
 };
 pub use preferences::{
-    ComputationChange, ComputationSetting, ComputationView, ImportPreferencesRequest,
+    ComputationChange, ComputationSetting, ComputationView, ImportPreferencesRequest, Language,
     MassPrecision, MassPrecisionView, MemoryPreferences, PreferenceRepository, Preferences,
-    PreferencesChange, PreferencesRequest, PreferencesResponse, Theme, UiPreferencesDto,
+    PreferencesChange, PreferencesRequest, PreferencesResponse, Theme, UiPreferencesChange,
+    UiPreferencesDto,
 };
 pub use properties::{
     AbundanceSum, AverageBasisView, ComponentView, ExactSelectionView, MassDataView, MassView,

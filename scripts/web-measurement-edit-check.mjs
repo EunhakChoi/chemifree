@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 import { openSavedDocument } from './lib/open-document-smoke.mjs'
 
 /** The atoms in pt. a1 to a4 get 3D coordinates below; a5 keeps none, so a dihedral over it is refused by the service. */
@@ -119,7 +120,7 @@ try {
   })
   await server.listen()
   browser = await chromium.launch({ executablePath: process.env.CHEMIFREE_BROWSER, headless: true })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const page = revealingSidePanel(await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } }))
   const errors = []
   const writes = []
   page.on('pageerror', (error) => errors.push(error.message))
