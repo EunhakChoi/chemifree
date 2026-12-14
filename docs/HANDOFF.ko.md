@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P90 S1: 웹 한국어·영어와 화면 정리 (TU)
+
+사용자 지시(2026-12-15)로 P43 S4 전에 끼워 넣은 트랙 TU의 첫 PR. 결정은 roadmap P90 note. 서비스: preferences `ui.language`(system|en|ko, 쓰기에서 생략하면 유지, 모르는 값 422, null 400 invalid_json, reset은 system, 저장 파일은 system이면 생략·형식 번호 2 그대로). 웹: `apps/web/src/lib/i18n`(en.ts 키 기준, ko.ts 누락 시 typecheck 실패, `useT()`, 브라우저 첫 언어의 주 태그가 ko면 한국어), 상단 우측 언어 선택·밝게/어둡게 토글(충돌 시 한 번 재시도, 누른 순간의 반대 테마를 씀), 셸·헤더·런타임 카드·작업 공간 헤더·도구줄·탭 이름·Preferences·Document style 트리거·초안 상태 줄·캔버스 도움말·레이아웃 거절 번역. 사이드 카드는 탭 4개(검사·파일·배치·장면, keepMounted). 캔버스 최소 높이 max(30rem, 100svh−36rem): 900 px 창에서 캔버스 아래쪽은 접힘선보다 약 150 px 아래(위쪽 소개 영역 때문). 남은 것: 나머지 카드 본문·대화상자 번역(S2~), CapabilitiesCard의 서비스 데이터는 영어. 시험: `apps/api/tests/preferences_language.rs`, `scripts/web-i18n-client-check.mjs`, `scripts/browser-i18n-check.mjs`(`test:browser:i18n`).
+
 ## P43 S3: 융합 고리 배치 (T4)
 
 `layout.structure`(미리보기와 적용)가 S2 계획이 RegularCore인 융합 시스템을 정다각형으로 배치한다. `crates/domain/src/layout/fused.rs`(시스템 거절·준비), `fused_frame.rs`(코어부터 peel 역순으로 공유 결합 위에 정다각형, 결합 길이 1e-9 pt·원자 겹침 검사), `fused_unit.rs`(시스템을 P42 사슬 트리의 고리 단위 하나로). 모델 `chemifree-chain-layout-3`, 고리 행에 `system`·`kind`(core/fused)·`peel_index`(빌드 위치). 새 거절 `ring_core_not_regular`(다중 고리 NotRegular, 기하 검사 실패, 계획이 시스템 고리의 진부분집합만 다루는 경우 — cubane), `ring_analysis_failed`. `fused_ring_in_layout_set`은 브리지·다중 결합 겹침과, S4까지는 central reduction 후보 시스템에만. 단일 고리는 P42 그대로(cyclooctyne). planner는 성분 전체 그래프를 받아 고리 밖 치환기도 센다. 새 질문 지점: 시스템·peel 단계·구성 고리마다. Chemifree 정책(REA에 없음): peel 고리는 앵커 결합을 가진 빌드된 고리의 중심 반대쪽. 200개 SMILES 가져오기 digest 고정값을 바꿨다(나프탈렌 조각이 이제 배치됨). 시험: `crates/domain/tests/layout_fused_{placement,refusals}.rs`, `crates/application/tests/layout_fused_operation.rs`. 다음: S4(spiro·central reduction).

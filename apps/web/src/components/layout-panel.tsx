@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import type { LayoutController } from '@/hooks/use-layout-preview'
 import { layoutMovedCount, type LayoutApplied, type LayoutPreview } from '@/lib/document-contract'
+import { useT, useUiLanguage } from '@/lib/i18n/context'
 import { layoutRefusalSentence } from '@/lib/layout-refusals'
 
 /**
@@ -36,6 +37,8 @@ export function LayoutPanel({ layout, busy }: { layout: LayoutController; busy: 
 
 /** The stop, the refusal, the failure, the result or the applied note of the current view; nothing while idle or pending. */
 function LayoutViewBlock({ layout, busy }: { layout: LayoutController; busy: boolean }) {
+  const t = useT()
+  const language = useUiLanguage()
   const { view } = layout
   switch (view.kind) {
     case 'idle':
@@ -45,8 +48,8 @@ function LayoutViewBlock({ layout, busy }: { layout: LayoutController; busy: boo
       return <ComputeStopNotice stop={view.stop} onRetry={() => void layout.preview()} disabled={layout.pending || busy} />
     case 'refused':
       return <div role="alert" data-testid="layout-refusal" data-layout-reason={view.refusal.reason} className="text-xs">
-        <p>{layoutRefusalSentence(view.refusal.reason, view.refusal.limit) ?? view.refusal.message}</p>
-        {view.refusal.atoms.length > 0 && <p>Atoms: {view.refusal.atoms.join(', ')}</p>}
+        <p>{layoutRefusalSentence(view.refusal.reason, view.refusal.limit, language) ?? view.refusal.message}</p>
+        {view.refusal.atoms.length > 0 && <p>{t('layout.refusal.atoms', { atoms: view.refusal.atoms.join(', ') })}</p>}
       </div>
     case 'failed':
       return <p role="alert" className="text-xs">{view.message}</p>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 import { readRuntime, type RuntimeSnapshot } from '@/lib/contract'
+import { runtimeFailureOf, type RuntimeFailure } from '@/lib/runtime-failure'
 
 export type RuntimeState =
   | { kind: 'loading' }
   | { kind: 'ready'; snapshot: RuntimeSnapshot }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; failure: RuntimeFailure }
 
 export function useRuntime() {
   const [state, setState] = useState<RuntimeState>({ kind: 'loading' })
@@ -18,14 +19,7 @@ export function useRuntime() {
         if (!controller.signal.aborted) setState({ kind: 'ready', snapshot })
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          const message = error instanceof Error && error.name === 'TimeoutError'
-            ? 'The local service did not respond within 5 seconds.'
-            : error instanceof TypeError
-              ? 'The local service could not be reached.'
-              : error instanceof Error ? error.message : 'The local service could not be reached.'
-          setState({ kind: 'error', message })
-        }
+        if (!controller.signal.aborted) setState({ kind: 'error', failure: runtimeFailureOf(error) })
       })
     return () => controller.abort()
   }, [attempt])

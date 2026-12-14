@@ -60,8 +60,8 @@ enum Command {
     /// Create, inspect, and edit saved documents. Every edit is saved before exit.
     #[command(subcommand)]
     Documents(DocumentCommand),
-    /// Show and change the preferences of the data directory: the theme, and the settings new
-    /// documents start from. Existing documents never change with them.
+    /// Show and change the preferences of the data directory: the theme and language, and the
+    /// settings new documents start from. Existing documents never change with them.
     #[command(subcommand)]
     Preferences(PreferenceCommand),
     /// Run operation contract requests: one JSON request per line on standard input, one JSON
@@ -245,6 +245,7 @@ enum PreferenceCommand {
     },
     /// Replace the preferences, e.g. '{"ui":{"theme":"dark"},"new_documents":{"bond_length_pt":40}}'
     /// (the body of PUT /api/v1/preferences without request_id and expected_revision).
+    /// An omitted ui.language keeps the stored language.
     Set {
         #[arg(long)]
         preferences: String,
@@ -1073,12 +1074,13 @@ fn settings_text(settings: &SettingsDto) -> String {
     )
 }
 
-/// The theme, the settings new documents start from (and which of them preferences set), and
-/// mass display decimals and unavailable general computation preferences.
+/// The theme and language, the settings new documents start from (and which of them
+/// preferences set), and mass display decimals and unavailable general computation preferences.
 fn preferences_text(response: &PreferencesResponse) -> String {
     let mut lines = vec![
         format!("Preferences · revision {}", response.revision),
         format!("  theme {}", name(&response.ui.theme)),
+        format!("  language {}", name(&response.ui.language)),
         format!(
             "  new documents  {}",
             settings_text(&response.new_document_settings)
@@ -1619,6 +1621,7 @@ mod tests {
             preferences_text(&response),
             "Preferences · revision 1\n\
              \x20 theme dark\n\
+             \x20 language system\n\
              \x20 new documents  bond length 30 pt · line width 2 pt · labels sans-serif 12 pt · \
              carbon labels default · display unit pt\n\
              \x20   set: line_width_pt\n\

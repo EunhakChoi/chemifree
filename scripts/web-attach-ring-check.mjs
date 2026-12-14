@@ -8,6 +8,7 @@ import { attachAfter, attachSource } from './lib/attach-ring-fixture.mjs'
 const fixture = `
 import React, { useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { usePreferences } from '/src/hooks/use-preferences.ts'
 import { DocumentWorkspace } from '/src/components/document-workspace.tsx'
 import { StructureCanvas } from '/src/editor/structure-canvas.tsx'
 import '/src/index.css'
@@ -26,7 +27,12 @@ function CaptureHarness() {
       onAttachRing={(instance, atom, direction, size, pattern) => setCaptured({ instance, atom, direction, size, pattern })}/></div>
   </main>
 }
-createRoot(document.getElementById('root')).render(location.search.includes('capture') ? <CaptureHarness /> : <DocumentWorkspace />)
+function WorkspaceHarness() {
+  const preferences = usePreferences()
+  return <DocumentWorkspace preferences={preferences} />
+}
+
+createRoot(document.getElementById('root')).render(location.search.includes('capture') ? <CaptureHarness /> : <WorkspaceHarness />)
 `
 const server = await createServer({
   root: fileURLToPath(new URL('../apps/web', import.meta.url)),

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { sendWithOneRetry } from '@/hooks/preference-retry'
 import { ApiError, DocumentClient, type PreferencesChange, type PreferencesResponse } from '@/lib/document-contract'
 import { applyTheme } from '@/lib/theme'
 
@@ -55,36 +56,43 @@ export function usePreferences() {
   }, [show])
 
   useEffect(() => {
-    let active = true
+    let mounted = true
     client.preferences().then(
-      (preferences) => active && show(preferences),
-      (failure: unknown) => active && setState({ kind: 'error', message: asApiError(failure).message }),
+      (preferences) => mounted && show(preferences),
+      (failure: unknown) => mounted && setState({ kind: 'error', message: asApiError(failure).message }),
     )
     return () => {
-      active = false
+      mounted = false
     }
   }, [show])
 
+  /** Queues `make`; resolves with the error the write reported, or null when it succeeded or sent nothing. */
   const write = useCallback(
     (make: PreferencesWrite) => {
       setPending((count) => count + 1)
-      const next = queue.current
+      const next: Promise<ApiError | null> = queue.current
         .then(async () => {
           const current = latest.current
           const request = current && make(current)
-          if (!request) return
+          if (!request) return null
           try {
             show(await request)
             setError(null)
+            return null
           } catch (failure) {
             const reported = asApiError(failure)
             setError(reported)
             if (reported.code === 'revision_conflict') await load()
+            return reported
           }
         })
-        .catch((failure: unknown) => setError(asApiError(failure)))
+        .catch((failure: unknown) => {
+          const reported = asApiError(failure)
+          setError(reported)
+          return reported
+        })
         .finally(() => setPending((count) => count - 1))
-      queue.current = next
+      queue.current = next.then(() => undefined)
       return next
     },
     [load, show],
@@ -96,13 +104,31 @@ export function usePreferences() {
     busy: pending > 0,
     retry: load,
     dismissError: useCallback(() => setError(null), []),
-    /** Replaces the preferences with what `change` makes of the latest ones (null: nothing). */
+    /**
+     * Replaces the preferences with what `change` makes of the latest ones (null: nothing).
+     * Resolves with nothing; a failure shows in `error`.
+     */
     set: useCallback(
       (change: (latest: PreferencesResponse) => PreferencesChange | null) =>
         write((current) => {
           const next = change(current)
           return next && client.setPreferences(current.revision, next)
-        }),
+        }).then(() => undefined),
+      [write],
+    ),
+    /** Like `set`, but a revision conflict re-reads the preferences and sends once more (the header's controls). */
+    setWithRetry: useCallback(
+      (change: (latest: PreferencesResponse) => PreferencesChange | null) =>
+        write((current) =>
+          sendWithOneRetry(
+            current,
+            (fresh) => {
+              const next = change(fresh)
+              return next && client.setPreferences(fresh.revision, next)
+            },
+            () => client.preferences(),
+          ),
+        ),
       [write],
     ),
     reset: useCallback(() => write((current) => client.resetPreferences(current.revision)), [write]),

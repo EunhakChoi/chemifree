@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 
 /** A two-atom V2000 molfile whose line 2 carries the 3D dimension code (bytes 21-22): carbon and oxygen, x y z in angstrom. */
 const MOL_3D = ['Coordinates 3D', ' '.repeat(20) + '3D', '', '  2  1  0  0  0  0  0  0  0  0999 V2000', '    0.5000    1.2500   -0.7500 C   0  0  0  0  0  0  0  0  0  0  0  0', '    1.7000    1.2500    0.4000 O   0  0  0  0  0  0  0  0  0  0  0  0', '  1  2  1  0  0  0  0', 'M  END', ''].join('\n')
@@ -54,7 +55,7 @@ try {
   })
   await server.listen()
   browser = await chromium.launch({ executablePath: process.env.CHEMIFREE_BROWSER, headless: true })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const page = revealingSidePanel(await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } }))
   page.setDefaultTimeout(10_000)
   const errors = []
   const writes = []

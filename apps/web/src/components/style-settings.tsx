@@ -25,6 +25,7 @@ import {
   formatLength,
   knownSettingsEdit,
   knownUiPreferences,
+  uiChange,
   preferenceChange,
   preferenceStep,
   setSettings,
@@ -40,6 +41,7 @@ import {
   LABEL_FONTS,
   LABEL_STYLES,
   LABEL_WEIGHTS,
+  LANGUAGES,
   SETTING_RANGES,
   THEMES,
   type CarbonLabels,
@@ -50,10 +52,13 @@ import {
   type LabelFont,
   type LabelStyle,
   type LabelWeight,
+  type Language,
   type NumericSetting,
   type SettingsEdit,
   type Theme,
 } from '@/lib/document-contract'
+import { useT } from '@/lib/i18n/context'
+import { LANGUAGE_NAMES } from '@/lib/i18n/translate'
 
 const FONT_NAMES: Record<LabelFont, string> = { 'sans-serif': 'Sans-serif', serif: 'Serif', monospace: 'Monospace' }
 const STYLE_NAMES: Record<LabelStyle, string> = { normal: 'Normal', italic: 'Italic' }
@@ -356,7 +361,8 @@ export function DocumentStyleButton({
   document: DocumentView
   settings: Readonly<DocumentSettings>
 }) {
-  const others = editor.list.kind === 'ready' ? editor.list.list.documents.filter((item) => item.id !== document.id) : []
+  const t = useT()
+  const others =editor.list.kind === 'ready' ? editor.list.list.documents.filter((item) => item.id !== document.id) : []
   const names = Object.fromEntries(others.map((item) => [item.id, `${item.title} (${item.id})`]))
   const [source, setSource] = useState<string | null>(null)
   const chosen = others.find((item) => item.id === source)?.id ?? null
@@ -365,12 +371,12 @@ export function DocumentStyleButton({
       <Tooltip>
         <TooltipTrigger
           render={
-            <DialogTrigger render={<Button size="icon-sm" variant="outline" aria-label="Document style" />}>
+            <DialogTrigger render={<Button size="icon-sm" variant="outline" aria-label={t('document.style')} />}>
               <PaletteIcon aria-hidden="true" />
             </DialogTrigger>
           }
         />
-        <TooltipContent>Document style</TooltipContent>
+        <TooltipContent>{t('document.style')}</TooltipContent>
       </Tooltip>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
@@ -453,12 +459,18 @@ export function PreferencesButton({
   current: DocumentView | null
   editor: DocumentEditor
 }) {
+  const t = useT()
   const { state, error } = preferences
+  const languageNames: Record<Language, string> = {
+    system: t('preferences.languageSystem'),
+    en: LANGUAGE_NAMES.en,
+    ko: LANGUAGE_NAMES.ko,
+  }
   return (
     <Dialog>
       <DialogTrigger render={<Button size="sm" variant="ghost" />}>
         <SettingsIcon data-icon="inline-start" aria-hidden="true" />
-        Preferences
+        {t('workspace.preferences')}
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
@@ -470,12 +482,12 @@ export function PreferencesButton({
         </DialogHeader>
         {error && (
           <Alert variant={error.code === 'revision_conflict' ? 'default' : 'destructive'}>
-            <AlertTitle>{error.code === 'revision_conflict' ? 'Preferences changed elsewhere' : 'Not saved'}</AlertTitle>
+            <AlertTitle>{error.code === 'revision_conflict' ? t('preferences.conflictTitle') : t('preferences.notSaved')}</AlertTitle>
             <AlertDescription>
-              {error.code === 'revision_conflict' ? 'Another client changed the preferences first; they are shown as they are now.' : error.message}
+              {error.code === 'revision_conflict' ? t('preferences.conflictBody') : error.message}
             </AlertDescription>
             <AlertAction>
-              <Button size="sm" variant="ghost" onClick={preferences.dismissError}>Dismiss</Button>
+              <Button size="sm" variant="ghost" onClick={preferences.dismissError}>{t('preferences.dismiss')}</Button>
             </AlertAction>
           </Alert>
         )}
@@ -500,6 +512,14 @@ export function PreferencesButton({
                 )
               }
             />
+            <ChoiceSetting
+              id="preferences-language"
+              label={t('preferences.language')}
+              value={state.preferences.ui.language ?? 'system'}
+              options={LANGUAGES}
+              names={languageNames}
+              onChange={(language) => void preferences.set((latest) => uiChange(latest, { language }))}
+            />
             <Separator />
             <FieldSet>
               <FieldLegend>New documents</FieldLegend>
@@ -507,7 +527,9 @@ export function PreferencesButton({
               <SettingsFields
                 idPrefix="new-documents"
                 settings={state.preferences.new_document_settings}
-                onSet={(edit) => preferences.set((latest) => preferenceChange(latest, edit))}
+                onSet={async (edit) => {
+                  await preferences.set((latest) => preferenceChange(latest, edit))
+                }}
                 onStep={(field, direction) => void preferences.set((latest) => preferenceStep(latest, field, direction))}
               />
               <div className="flex flex-wrap gap-2">

@@ -12,6 +12,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 import { openSavedDocument } from './lib/open-document-smoke.mjs'
 
 /** The canvas writes each mark rounded to the hundredth of a pt, so a coordinate may differ from the oracle by that much. */
@@ -203,7 +204,7 @@ try {
   })
   await server.listen()
   browser = await chromium.launch({ executablePath: process.env.CHEMIFREE_BROWSER, headless: true })
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  const page = revealingSidePanel(await browser.newPage({ locale: 'en-US', viewport: { width: 1280, height: 900 } }))
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
 

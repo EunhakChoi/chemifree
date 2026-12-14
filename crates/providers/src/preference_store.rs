@@ -12,7 +12,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use chemifree_application::{
-    MassPrecision, PreferenceRepository, Preferences, StorageError, Theme,
+    Language, MassPrecision, PreferenceRepository, Preferences, StorageError, Theme,
 };
 use chemifree_domain::settings::{Settings, SettingsEdit};
 use serde::{Deserialize, Serialize};
@@ -165,6 +165,25 @@ struct StoredPreferences {
 #[serde(deny_unknown_fields)]
 struct StoredUi {
     theme: StoredTheme,
+    /// Absent from files written before the language preference, and while it is `system`, so
+    /// such files read as `system` and builds that predate it can still read them.
+    #[serde(default, skip_serializing_if = "StoredLanguage::is_system")]
+    language: StoredLanguage,
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum StoredLanguage {
+    #[default]
+    System,
+    En,
+    Ko,
+}
+
+impl StoredLanguage {
+    fn is_system(&self) -> bool {
+        matches!(self, Self::System)
+    }
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -214,6 +233,11 @@ fn encode(preferences: &Preferences) -> Vec<u8> {
                 Theme::System => StoredTheme::System,
                 Theme::Light => StoredTheme::Light,
                 Theme::Dark => StoredTheme::Dark,
+            },
+            language: match preferences.language {
+                Language::System => StoredLanguage::System,
+                Language::En => StoredLanguage::En,
+                Language::Ko => StoredLanguage::Ko,
             },
         },
         new_documents: StoredNewDocuments {
@@ -279,6 +303,11 @@ fn decode(bytes: &[u8]) -> Result<Preferences, String> {
             StoredTheme::Light => Theme::Light,
             StoredTheme::Dark => Theme::Dark,
         },
+        language: match stored.ui.language {
+            StoredLanguage::System => Language::System,
+            StoredLanguage::En => Language::En,
+            StoredLanguage::Ko => Language::Ko,
+        },
         new_documents: edit,
         mass_precision,
     })
@@ -302,6 +331,7 @@ mod tests {
         Preferences {
             revision,
             theme: Theme::Dark,
+            language: Language::System,
             new_documents: SettingsEdit {
                 bond_length_pt: Some(42.5),
                 label_font: Some(LabelFont::Monospace),

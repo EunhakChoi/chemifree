@@ -593,7 +593,7 @@ async fn preferences_are_read_and_written_with_a_revision_and_guarded_like_write
     let (status, body) = api.get("/api/v1/preferences").await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["revision"], 0);
-    assert_eq!(body["ui"], json!({"theme": "system"}));
+    assert_eq!(body["ui"], json!({"theme": "system", "language": "system"}));
     assert_eq!(body["new_documents"], json!({}));
     assert_eq!(body["new_document_settings"]["bond_length_pt"], 30.0);
     assert_eq!(body["computation"]["nmr"]["status"], "not_implemented");

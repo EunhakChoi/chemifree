@@ -1,11 +1,11 @@
 //! Application preferences: one set per data directory, kept apart from every document.
 //!
-//! Preferences hold what the user interface uses (its theme), the settings new documents start
-//! from, and the place reserved for computation preferences. A new document copies the built-in
-//! defaults overlaid with `new_documents` once, when it is created; from then on its settings
-//! are its own, so changing preferences never alters an existing document, its file, or its
-//! history. Mass-result display decimals are stored here and copied into new results; broader
-//! computation precision and NMR settings remain unavailable and cannot be stored.
+//! Preferences hold what the user interface uses (its theme and language), the settings new
+//! documents start from, and the place reserved for computation preferences. A new document
+//! copies the built-in defaults overlaid with `new_documents` once, when it is created; from then
+//! on its settings are its own, so changing preferences never alters an existing document, its
+//! file, or its history. Mass-result display decimals are stored here and copied into new results;
+//! broader computation precision and NMR settings remain unavailable and cannot be stored.
 //!
 //! Every write names the revision it is based on; a different stored revision is a conflict,
 //! whichever process wrote it.
@@ -37,12 +37,24 @@ pub enum Theme {
     Dark,
 }
 
+/// The language of the user interface.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Language {
+    /// Follow the browser's first preferred language.
+    #[default]
+    System,
+    En,
+    Ko,
+}
+
 /// The stored preferences of one data directory.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Preferences {
     /// Increases by one with every change; 0 while nothing is stored.
     pub revision: u64,
     pub theme: Theme,
+    pub language: Language,
     /// The settings fields new documents start from; the rest take the built-in defaults.
     pub new_documents: SettingsEdit,
     /// Decimal places for displaying new mass results, independent of document style.
@@ -83,6 +95,7 @@ impl Preferences {
     /// Whether `other` holds the same preferences, whatever their revisions.
     fn same_as(&self, other: &Self) -> bool {
         self.theme == other.theme
+            && self.language == other.language
             && self.new_documents == other.new_documents
             && self.mass_precision == other.mass_precision
     }
@@ -127,11 +140,30 @@ impl PreferenceRepository for MemoryPreferences {
     }
 }
 
-/// The user interface's preferences.
+/// The user interface's preferences as the service reports them; a write sets them with
+/// `UiPreferencesChange`.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct UiPreferencesDto {
     pub theme: Theme,
+    pub language: Language,
+}
+
+/// The user interface preferences a write sets. An omitted language keeps the stored one, so a
+/// client that does not know it cannot reset it; `null` and unknown values are refused.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct UiPreferencesChange {
+    pub theme: Theme,
+    #[serde(default, deserialize_with = "present_language")]
+    pub language: Option<Language>,
+}
+
+/// A language the body names; unlike `Option`'s own rule, `null` is refused.
+fn present_language<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Language>, D::Error> {
+    Language::deserialize(deserializer).map(Some)
 }
 
 /// Preferences as `GET /api/v1/preferences` reports them. Added within v1.
@@ -195,7 +227,7 @@ const NUMERIC_PRECISION: ComputationSetting = ComputationSetting {
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct PreferencesChange {
-    pub ui: UiPreferencesDto,
+    pub ui: UiPreferencesChange,
     pub new_documents: SettingsEditDto,
     /// Unavailable settings are refused; an omitted mass setting preserves its current value.
     #[serde(default)]
@@ -226,7 +258,7 @@ fn named<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, D:
 pub struct PreferencesRequest {
     pub request_id: String,
     pub expected_revision: u64,
-    pub ui: UiPreferencesDto,
+    pub ui: UiPreferencesChange,
     pub new_documents: SettingsEditDto,
     #[serde(default)]
     pub computation: ComputationChange,
@@ -355,6 +387,8 @@ impl PreferenceService {
             let next = Preferences {
                 revision: current.revision,
                 theme: change.ui.theme,
+                // A request from an older v1 client omits the language and preserves it.
+                language: change.ui.language.unwrap_or(current.language),
                 new_documents: to_settings_edit(&change.new_documents),
                 // A request from an older v1 client omits the new field and preserves it.
                 mass_precision: mass_precision.unwrap_or(current.mass_precision),
@@ -477,6 +511,7 @@ fn respond(preferences: &Preferences) -> Result<PreferencesResponse, Application
         revision: preferences.revision,
         ui: UiPreferencesDto {
             theme: preferences.theme,
+            language: preferences.language,
         },
         new_documents: settings_edit_view(&preferences.new_documents),
         new_document_settings: settings_view(&preferences.new_document_settings()?),

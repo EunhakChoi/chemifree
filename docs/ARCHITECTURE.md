@@ -24,7 +24,7 @@ Nothing on this page marks a feature as implemented. "Planned" items below have 
 | `apps/api` | application, host, providers | HTTP adapter (axum); with `--web-dir` it also serves a built web app (tower-http `ServeDir`) on the same origin, under one security-header layer |
 | `apps/cli` | application, host, providers | CLI adapter |
 | `apps/mcp` | providers (the lock record reader and the default data directory; application and domain come in only as its compile-time dependencies); `chemifree-api` and `chemifree-host` (the product's codecs, so export runs as shipped) as test-only dev-dependencies | Local MCP adapter (stdio, `rmcp`): an HTTP client of the running local API server. It embeds the generated command schema (`crates/application/tests/data/command-schema/commands.schema.json`, kept equal to the generator by the application's golden test) at compile time instead of enabling the application's `schema` feature. It never assembles an `Application` and never takes the server lock; it finds the server through `--server-url` or the data directory's `server.lock` record (P82) |
-| `apps/web` | HTTP only | React/TypeScript editor |
+| `apps/web` | HTTP only | React/TypeScript editor; its text comes from the typed English/Korean catalogue in `apps/web/src/lib/i18n` (P90), and the page language is the service preference `ui.language` |
 
 Dependencies point inward: a crate depends only on crates listed above it in this table,
 never on one below it. The one exception is test-only: `application`'s tests use

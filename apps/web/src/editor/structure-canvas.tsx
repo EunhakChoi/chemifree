@@ -1,5 +1,6 @@
 import { imageCorners } from '@/editor/image'
 import { SceneImage } from '@/editor/scene-image'
+import { useT } from '@/lib/i18n/context'
 import { SplineDraftControls } from '@/components/spline-draft-controls'
 import { appendSplinePoint, splineDraftCurrent, splinePoints, SPLINE_POINT_NAMES, type SplineCreation } from '@/editor/spline'
 import { PolygonDraftControls } from '@/components/polygon-draft-controls'
@@ -214,6 +215,8 @@ interface StructureCanvasProps {
   onDragging?: (dragging: boolean) => void
   /** Told the scene layout state (the painted layout and the failure of this document) whenever it changes, so the page list reads the same state. */
   onSceneLayout?: (state: SceneLayoutState) => void
+  /** Extra classes for the drawing area, e.g. a minimum height. Passing it also lets the canvas root grow to fill a flex parent; callers without it are unchanged. */
+  viewportClassName?: string
   disabled: boolean
 }
 
@@ -258,8 +261,10 @@ export function StructureCanvas({
   layoutGhost = null,
   onDragging,
   onSceneLayout,
+  viewportClassName,
   disabled,
 }: StructureCanvasProps) {
+  const t = useT()
   const svgRef = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
   const pointer = useRef<{ id: number; start: Position; last: Position; pan: boolean } | null>(null)
@@ -1127,7 +1132,7 @@ export function StructureCanvas({
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2" onKeyDownCapture={(event) => { if (event.key === 'Escape' && (activePolygon || activeSpline)) { event.preventDefault(); event.stopPropagation(); cancelPointer(); setPolygonDraft(null); setSplineDraft(null) } }}>
+    <div className={cn('flex h-full min-h-0 min-w-0', viewportClassName !== undefined && 'flex-1', 'flex-col gap-2')} onKeyDownCapture={(event) => { if (event.key === 'Escape' && (activePolygon || activeSpline)) { event.preventDefault(); event.stopPropagation(); cancelPointer(); setPolygonDraft(null); setSplineDraft(null) } }}>
       {tool === 'graphic' && graphicShape === 'spline' && <SplineDraftControls count={activeSpline?.points.length ?? 0} available={Boolean(onSplineCreate)} onFinish={() => {
         if (!activeSpline || !onSplineCreate || !splinePoints(activeSpline.points)) return
         cancelPointer()
@@ -1167,7 +1172,7 @@ export function StructureCanvas({
       )}
       <p className="text-xs text-muted-foreground" role="status">Atom and bond movement: {activePlacement ?? (document.scene ? 'choose a placement' : 'drawing')}. Graph edits affect every placement. Switching placement clears atom and bond selection.</p>
       {layoutFailure && <p className="text-xs text-muted-foreground" role="status" data-scene-layout-failure="">{sceneLayoutFailureText(layoutFailure, layoutPartsOf(document))}</p>}
-      <div ref={containerRef} className="min-h-0 flex-1 overflow-hidden rounded-lg bg-card ring-1 ring-border">
+      <div ref={containerRef} className={cn('min-h-0 flex-1 overflow-hidden rounded-lg bg-card ring-1 ring-border', viewportClassName)}>
     <svg
       ref={svgRef}
       role="group"
@@ -1303,7 +1308,7 @@ export function StructureCanvas({
     </svg>
       </div>
       {pageStatus && <p role="status" data-testid="page-grid-status" className="text-xs text-muted-foreground">{pageStatus}</p>}
-      <p id="canvas-view-help" className="text-xs text-muted-foreground">Ctrl/⌘ + wheel: zoom at pointer. Focus canvas: +/− zoom, 0 reset, F fit, arrows pan. Hold Space or middle-drag to pan; Pan view (H) also works with touch. View changes are not saved. Select: Shift-click toggles; drag empty canvas to select atom centers in the active placement and fully contained graphics. Shift-drag adds to the selection. Select whole placements and groups in Scene.</p>
+      <p id="canvas-view-help" className="text-xs text-muted-foreground">{t('canvas.help')}</p>
     </div>
   )
 }

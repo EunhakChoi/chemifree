@@ -70,7 +70,10 @@ fn a_new_document_without_preferences_has_the_built_in_defaults() {
     assert_eq!(settings(&app, &id), defaults());
     let preferences = json_of(&app.preferences().unwrap());
     assert_eq!(preferences["revision"], 0);
-    assert_eq!(preferences["ui"], json!({"theme": "system"}));
+    assert_eq!(
+        preferences["ui"],
+        json!({"theme": "system", "language": "system"})
+    );
     assert_eq!(preferences["new_documents"], json!({}));
     assert_eq!(preferences["new_document_settings"], defaults());
 }
@@ -476,7 +479,10 @@ fn new_document_preferences_are_set_from_a_document_and_reset_to_the_defaults() 
     let reset = json_of(&app.reset_preferences(None, 1).unwrap());
     assert_eq!(reset["revision"], 2);
     assert_eq!(reset["new_documents"], json!({}));
-    assert_eq!(reset["ui"], json!({"theme": "system"}));
+    assert_eq!(
+        reset["ui"],
+        json!({"theme": "system", "language": "system"})
+    );
     assert_eq!(settings(&app, &created(&app, "Plain")), defaults());
 }
 

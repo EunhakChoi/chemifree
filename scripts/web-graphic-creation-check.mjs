@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import { chromium } from 'playwright-core'
+import { revealingSidePanel } from './lib/side-panel-tab.mjs'
 
 const work = mkdtempSync(join(tmpdir(), 'chemifree-graphic-creation-'))
 let api
@@ -98,7 +99,7 @@ createRoot(document.getElementById('root')).render(<Harness/> )
   })
   await server.listen()
   browser=await chromium.launch({executablePath:process.env.CHEMIFREE_BROWSER,headless:true})
-  const page=await browser.newPage({viewport:{width:1280,height:900}})
+  const page = revealingSidePanel(await browser.newPage({ locale: 'en-US',viewport:{width:1280,height:900}}))
   const errors=[]
   const writes=[]
   page.on('pageerror',(error)=>errors.push(error.message))

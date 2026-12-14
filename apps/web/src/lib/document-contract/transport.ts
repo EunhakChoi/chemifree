@@ -19,6 +19,10 @@ export const GATEWAY_STATUSES = new Set([502, 503, 504])
 export type Theme = 'system' | 'light' | 'dark'
 export const THEMES: readonly Theme[] = ['system', 'light', 'dark']
 
+/** The language of the user interface; `system` follows the browser's first preferred language. */
+export type Language = 'system' | 'en' | 'ko'
+export const LANGUAGES: readonly Language[] = ['system', 'en', 'ko']
+
 /** A computation preference: where it will belong, and that nothing stores or applies it yet. */
 export interface ComputationSetting {
   status: 'not_implemented'
@@ -29,12 +33,16 @@ export interface ComputationSetting {
 
 /**
  * The preferences of the service's data directory. They choose the settings a new document
- * starts from (copied once, when it is created) and the theme; they never change an existing
- * document. Added within v1.
+ * starts from (copied once, when it is created), the theme and the interface language; they
+ * never change an existing document. Added within v1.
  */
 export interface PreferencesResponse {
   revision: number
-  ui: { theme: Theme }
+  ui: {
+    theme: Theme
+    /** Added within v1; absent from older services, which means `system`. */
+    language?: Language
+  }
   /** The fields new documents start from, as stored; the rest are the built-in defaults. */
   new_documents: SettingsEdit
   /** The settings a document created now starts from. */
@@ -47,9 +55,16 @@ export interface PreferencesResponse {
   }
 }
 
-/** The preferences a write sets: all of them, replacing what is stored. */
+/**
+ * The preferences a write sets: all of them, replacing what is stored, except an omitted
+ * `ui.language`, which keeps the stored language.
+ */
 export interface PreferencesChange {
-  ui: { theme: Theme }
+  ui: {
+    theme: Theme
+    /** Omitted: the service keeps the stored language. */
+    language?: Language
+  }
   new_documents: SettingsEdit
   computation?: { mass_precision: { decimals: number } }
 }
@@ -74,6 +89,7 @@ export function isPreferencesResponse(value: unknown): value is PreferencesRespo
     isCount(value.revision) &&
     isRecord(value.ui) &&
     (THEMES as readonly unknown[]).includes(value.ui.theme) &&
+    (value.ui.language === undefined || (LANGUAGES as readonly unknown[]).includes(value.ui.language)) &&
     isSettings(value.new_documents, false, 'open') &&
     isSettings(value.new_document_settings, true, 'open') &&
     isRecord(value.computation) &&
