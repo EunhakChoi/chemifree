@@ -8,8 +8,8 @@ use crate::image::{Image, ImageCrop, ImageSize};
 use crate::page_setup::PageSetup;
 use crate::scene::{
     ArrowStyle, Caption, DeleteMode, GeometryBasisRef, GeometryKind, Graphic, GraphicStyle,
-    LabelOffset, MeasurementKind, ObjectArrangement, Orbital, OrbitalFill, SceneReference,
-    Selection, SelectionTransform, Symbol,
+    LabelOffset, MeasurementKind, ObjectArrangement, Orbital, OrbitalFill, OrbitalKind,
+    SceneReference, Selection, SelectionTransform, Symbol,
 };
 use crate::settings::SettingsEdit;
 use crate::stereo::{AtomConfiguration, BondConfiguration, StereoMark};
@@ -245,6 +245,23 @@ pub enum Command {
         angle_deg: f64,
         fill: OrbitalFill,
         color: Option<String>,
+    },
+    /// Places an orbital once (P37 S4a) under `parent` at `index`, like `AddOrbital`: its position
+    /// is the 2D value of `at` (an atom placement or a centroid or point_at_* object), and its
+    /// angle is the clockwise angle from up of the vector to `direction` (a point entry, or a line
+    /// along its fitted 2D direction) plus `offset_deg`, or `offset_deg` alone, normalized into
+    /// [0, 360). Both entries are read in this transaction's current state, and the orbital keeps
+    /// no link to them.
+    PlaceOrbital {
+        orbital: OrbitalKind,
+        at: GeometryBasisRef,
+        direction: Option<GeometryBasisRef>,
+        offset_deg: f64,
+        size: f64,
+        fill: OrbitalFill,
+        color: Option<String>,
+        parent: Option<ObjectId>,
+        index: Option<usize>,
     },
     /// Adds a geometry object (P37 S2a1) under `parent` (a group, or the page when `None`) at
     /// `index` (the end when `None`). Its kind and ordered basis are fixed: atom entries name a

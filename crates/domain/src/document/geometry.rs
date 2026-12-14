@@ -1,9 +1,10 @@
 //! Geometry basis rules: the add-time checks of a new geometry object, the restore checks of
 //! stored ones, the references a basis holds, the basis rules of measurements, and the live
-//! evaluation entry point.
+//! evaluation entry point, and the one-shot orbital placement.
 
 mod evaluate;
 mod measurement;
+mod placement;
 
 use std::collections::{BTreeMap, BTreeSet};
 
