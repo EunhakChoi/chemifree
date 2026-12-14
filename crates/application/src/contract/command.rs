@@ -39,8 +39,9 @@ pub struct TransactionRequest {
 /// Graphic style colours and fills are canonical opaque `#RRGGBB` with uppercase hex digits, the
 /// dash is solid, dashed or dotted, and a fill is allowed only on a rectangle, ellipse or polygon
 /// (`set_graphic_style`). Symbol, orbital, geometry and measurement colours (`add_symbol`,
-/// `update_symbol`, `add_orbital`, `update_orbital`, `add_geometry`, `update_geometry`,
-/// `add_measurement`, `update_measurement`) follow the same canonical `#RRGGBB` rule.
+/// `update_symbol`, `add_orbital`, `place_orbital`, `update_orbital`, `add_geometry`,
+/// `update_geometry`, `add_measurement`, `update_measurement`) follow the same canonical
+/// `#RRGGBB` rule.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -402,6 +403,39 @@ pub enum CommandDto {
             schemars(schema_with = "super::schema::nullable::<String>")
         )]
         color: Option<String>,
+    },
+    /// Places an orbital once (P37 S4a). `at` is an `{instance, atom}` placement, or a centroid or
+    /// point_at_* `{object}` (`$N` allowed for atom and object), whose 2D position is the nucleus.
+    /// The stored `angle_deg` is the clockwise angle from up of the vector to `direction` (an atom
+    /// placement or point object, or a line object along its fitted 2D direction) plus
+    /// `offset_deg` (default 0), or `offset_deg` alone without `direction`; there is no
+    /// `angle_deg` key. `orbital`, `size`, `fill`, `color`, `parent` and `index` are add_orbital's.
+    /// The result is an ordinary orbital with no link to its basis. Added within v1.
+    PlaceOrbital {
+        orbital: OrbitalKindDto,
+        at: GeometryBasisDto,
+        /// Absent places the orbital without a direction; `null` is malformed.
+        // The schemars note on `value` in `UpdateGeometry` applies. `with` makes the schema show
+        // the basis entry alone, since `null` is not a valid value.
+        #[cfg_attr(
+            feature = "schema",
+            serde(skip_serializing_if = "Option::is_none"),
+            schemars(with = "GeometryBasisDto")
+        )]
+        #[serde(default, deserialize_with = "given")]
+        direction: Option<GeometryBasisDto>,
+        #[serde(default)]
+        offset_deg: f64,
+        #[serde(default = "default_orbital_size")]
+        size: f64,
+        #[serde(default)]
+        fill: OrbitalFillDto,
+        #[serde(default)]
+        color: Option<String>,
+        #[serde(default)]
+        parent: Option<String>,
+        #[serde(default)]
+        index: Option<usize>,
     },
     /// Adds a geometry object (P37 S2a1): `geometry` is centroid, point_at_distance,
     /// point_at_fraction, line, plane or normal; `basis` is the ordered, immutable list of

@@ -739,6 +739,7 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_symbol",
             "add_orbital",
             "update_orbital",
+            "place_orbital",
             "add_geometry",
             "update_geometry",
             "add_measurement",
@@ -802,6 +803,7 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "update_symbol",
             "add_orbital",
             "update_orbital",
+            "place_orbital",
             "add_geometry",
             "update_geometry",
             "add_measurement",
@@ -864,12 +866,12 @@ fn the_transaction_catalog_lists_exactly_the_commands_that_run() {
             "split_stereo_group"
         ]
     );
-    assert_eq!(commands.len(), 67, "{commands:?}");
+    assert_eq!(commands.len(), 68, "{commands:?}");
     assert_eq!(capabilities.len(), 11, "{capabilities:?}");
     assert_eq!(
         transaction["sub_operations"].as_array().unwrap().len(),
-        78,
-        "67 command rows and 11 capability rows"
+        79,
+        "68 command rows and 11 capability rows"
     );
     assert_eq!(document_count(&app), 1, "no part changed anything");
 }

@@ -62,17 +62,26 @@ impl Draft {
     ) -> Result<Vec<GeometryBasis>, EditError> {
         basis
             .iter()
-            .map(|entry| match *entry {
-                GeometryBasisRef::Atom { instance, atom } => self
-                    .resolve(atom)
-                    .map(|atom| GeometryBasis::Atom(PositionKey { instance, atom }))
-                    .map_err(|_| error.clone()),
-                GeometryBasisRef::Object(object) => self
-                    .resolve_object(object)
-                    .map(GeometryBasis::Object)
-                    .ok_or_else(|| error.clone()),
-            })
+            .map(|entry| self.resolve_entry(*entry, &error))
             .collect()
+    }
+
+    /// Resolves one basis reference, refusing with `error` when it does not resolve.
+    fn resolve_entry(
+        &self,
+        entry: GeometryBasisRef,
+        error: &EditError,
+    ) -> Result<GeometryBasis, EditError> {
+        match entry {
+            GeometryBasisRef::Atom { instance, atom } => self
+                .resolve(atom)
+                .map(|atom| GeometryBasis::Atom(PositionKey { instance, atom }))
+                .map_err(|_| error.clone()),
+            GeometryBasisRef::Object(object) => self
+                .resolve_object(object)
+                .map(GeometryBasis::Object)
+                .ok_or_else(|| error.clone()),
+        }
     }
 
     /// Applies one command and records what, if anything, it created.
@@ -728,6 +737,34 @@ impl Draft {
                     .scene
                     .objects
                     .insert(*object, SceneObject::Orbital(updated));
+            }
+            Command::PlaceOrbital {
+                orbital,
+                at,
+                direction,
+                offset_deg,
+                size,
+                fill,
+                color,
+                parent,
+                index,
+            } => {
+                // The basis is read once, in this draft, so earlier commands of the transaction
+                // are seen; the orbital keeps no link to it.
+                let at_basis = self.resolve_entry(*at, &EditError::OrbitalPlacementInvalid)?;
+                let direction_basis = direction
+                    .map(|entry| self.resolve_entry(entry, &EditError::OrbitalPlacementInvalid))
+                    .transpose()?;
+                let (position, angle_deg) =
+                    self.content
+                        .orbital_placement(at_basis, direction_basis, *offset_deg)?;
+                let orbital =
+                    Orbital::new(*orbital, position, *size, angle_deg, *fill, color.clone())?;
+                let id = self.allocate_object()?;
+                self.content
+                    .scene
+                    .insert(id, SceneObject::Orbital(orbital), *parent, *index)?;
+                created = Created::Object(id);
             }
             Command::AddGeometry {
                 geometry: kind,

@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S4a: 오비탈 배치 명령
+
+`place_orbital`은 원자나 centroid·point_at 객체의 2D 위치에, 선택적으로 점이나 선 방향(+`offset_deg`)으로 각도를 정해 보통 오비탈을 한 번 추가한다(연결 저장 없음). 계산은 `crates/domain/src/document/geometry/placement.rs`가 S2a1 평가를 그대로 써서 트랜잭션 안에서 한다. 새 이유 코드 `orbital_placement_invalid`·`orbital_placement_unavailable`(SceneError 45개). 명령 68개·트랜잭션 행 79개. 남긴 것: point_at_distance의 2D 값은 S2a1대로 3D 비율을 쓸 수 있다(CONTRACT에 적음), 상태 코드는 메시지에만 있다, 웹 corpus는 S4b까지 place_orbital을 reject로 덮어 둔다(S4b에서 지운다). 다음: S4b(웹 Place orbital 카드: 종류·채움·오프셋 ±90, 선택 순서), S5(마감).
+
 ## P37 S3c: 웹 측정 도구
 
 S2b 기하 도구를 그대로 따라 인스펙터에 Measurement 카드(`measurement-creation.ts`, Add distance·angle·dihedral, 선택 순서, 역할 정렬: 점 먼저·선 먼저·가운데 점이 꼭짓점)와 측정 폼(라벨 오프셋 dx·dy pt, 색, `update_measurement`, 2D/3D 값)을 붙였다. 검사 일정은 `useGeometryInspectionOutcome`로 나눠 함께 쓴다. 캔버스는 연결선과 라벨 상자를 맞힘 대상으로 쓰고(형제 hit 그룹, S3b 잉크 그룹은 그대로), 측정은 움직이지 않는다. 남긴 것: 편집 뒤 선택이 문서 순서로 다시 잡혀 클릭 순서가 사라지는 기존 동작, JS `toFixed`와 Rust 반올림이 정확한 이진 동점에서 끝자리가 다를 수 있음. 기하 행도 계약대로 `Checking…`로 맞췄고, 추가 버튼 그룹(`add-action-group.tsx`), 검사 보기(`inspectionView`), 편집 확인(`object-edit.ts`)은 기하와 측정이 함께 쓴다. 시험: `scripts/web-measurement-edit-client-check.mjs`(140), `test:browser:measurement-edit`. 다음: S4.

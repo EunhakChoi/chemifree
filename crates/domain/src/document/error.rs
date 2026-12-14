@@ -9,7 +9,7 @@ use super::{
 };
 use crate::page_setup::PageSetupError;
 use crate::scene::{
-    MAX_DEPTH, MAX_OBJECTS, MAX_REFERENCES, ObjectKind, SceneError, SceneReference,
+    GeometryState, MAX_DEPTH, MAX_OBJECTS, MAX_REFERENCES, ObjectKind, SceneError, SceneReference,
 };
 use crate::settings::SettingsError;
 use crate::states::StateError;
@@ -35,6 +35,10 @@ pub enum EditError {
     GeometryNeeds3d,
     GeometryMixedInstances,
     MeasurementInvalid,
+    /// A `place_orbital` target or offset is invalid (P37 S4a).
+    OrbitalPlacementInvalid,
+    /// A `place_orbital` point or direction has no 2D value; carries the S2a1 state.
+    OrbitalPlacementUnavailable(GeometryState),
     PolygonPersistenceLimit,
     SplinePersistenceLimit,
     ImageInvalid,
@@ -173,6 +177,8 @@ impl EditError {
             Self::GeometryNeeds3d => SceneError::GeometryNeeds3d,
             Self::GeometryMixedInstances => SceneError::GeometryMixedInstances,
             Self::MeasurementInvalid => SceneError::MeasurementInvalid,
+            Self::OrbitalPlacementInvalid => SceneError::OrbitalPlacementInvalid,
+            Self::OrbitalPlacementUnavailable(_) => SceneError::OrbitalPlacementUnavailable,
             Self::PolygonPersistenceLimit => SceneError::PolygonPersistenceLimit,
             Self::SplinePersistenceLimit => SceneError::SplinePersistenceLimit,
             Self::ImageInvalid => SceneError::ImageInvalid,
@@ -368,6 +374,8 @@ impl fmt::Display for EditError {
             Self::GeometryNeeds3d => formatter.write_str("Every atom a plane, a dihedral or a measurement on a plane rests on, directly or through geometry objects, needs a stored 3D coordinate when it is added."),
             Self::GeometryMixedInstances => formatter.write_str("A plane, a normal, a dihedral or a measurement on a plane must rest on atoms of one scene instance."),
             Self::MeasurementInvalid => formatter.write_str("A measurement needs the basis of its kind (distance [point, point], [point, line] or [point, plane]; angle [point, vertex, point], [line, line], [line, plane] or [plane, plane]; dihedral four points), where a point is an atom placement or a centroid or point_at_* object, existing atom placements and geometry objects with no duplicate and no self or forward $N, a label_offset with finite dx and dy within ±1000 pt, and a null or canonical opaque #RRGGBB colour with uppercase hex digits."),
+            Self::OrbitalPlacementInvalid => formatter.write_str("place_orbital needs `at` to be an existing atom placement {instance, atom} or a centroid, point_at_distance or point_at_fraction geometry object, an optional `direction` that is another existing atom placement, point object or line object, no self or forward $N, and a finite offset_deg."),
+            Self::OrbitalPlacementUnavailable(state) => write!(formatter, "place_orbital could not evaluate its point or direction in 2D (state {}): a point object or direction line must have 2D state ok, and the direction must be at least 1e-6 pt long.", state.code()),
             Self::ImageInvalid => formatter.write_str("Image needs a verified embedded static PNG, positive finite size, and origin/end within ±100000 pt."),
             Self::ImagePixelLimit => formatter.write_str("Current embedded images exceed the 4194304-pixel document policy."),
             Self::ImageHistoryPixelLimit => formatter.write_str("Unique image assets exceed the retained history pixel policy."),

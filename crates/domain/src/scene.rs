@@ -441,6 +441,13 @@ pub enum SceneError {
     GeometryMixedInstances,
     /// A measurement's kind, arity, basis role or entry, label offset or colour is invalid.
     MeasurementInvalid,
+    /// A `place_orbital` target is unknown, has the wrong kind for its role (`at` an atom or a
+    /// centroid or point_at_* object; `direction` also a line), is a self or forward `$N`, names
+    /// the same entry as `at`, or its `offset_deg` is not finite.
+    OrbitalPlacementInvalid,
+    /// A `place_orbital` point object or direction line has no 2D value (its 2D state is not ok),
+    /// or its direction is shorter than 1e-6 pt.
+    OrbitalPlacementUnavailable,
     /// A polygon-bearing edit cannot fit the shared variable-size persistence budget.
     PolygonPersistenceLimit,
     /// A spline-bearing edit cannot fit the shared variable-size persistence budget.
@@ -496,7 +503,7 @@ pub enum SceneError {
 
 impl SceneError {
     /// Every code, in documentation order.
-    pub const ALL: [Self; 43] = [
+    pub const ALL: [Self; 45] = [
         Self::CaptionInvalid,
         Self::CaptionPersistenceLimit,
         Self::GraphicGeometryInvalid,
@@ -509,6 +516,8 @@ impl SceneError {
         Self::GeometryNeeds3d,
         Self::GeometryMixedInstances,
         Self::MeasurementInvalid,
+        Self::OrbitalPlacementInvalid,
+        Self::OrbitalPlacementUnavailable,
         Self::PolygonPersistenceLimit,
         Self::SplinePersistenceLimit,
         Self::ImageInvalid,
@@ -557,6 +566,8 @@ impl SceneError {
             Self::GeometryNeeds3d => "geometry_needs_3d",
             Self::GeometryMixedInstances => "geometry_mixed_instances",
             Self::MeasurementInvalid => "measurement_invalid",
+            Self::OrbitalPlacementInvalid => "orbital_placement_invalid",
+            Self::OrbitalPlacementUnavailable => "orbital_placement_unavailable",
             Self::PolygonPersistenceLimit => "polygon_persistence_limit",
             Self::SplinePersistenceLimit => "spline_persistence_limit",
             Self::ImageInvalid => "image_invalid",

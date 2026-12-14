@@ -462,6 +462,8 @@ fn every_scene_reason_code_is_distinct_and_stable() {
             "geometry_needs_3d",
             "geometry_mixed_instances",
             "measurement_invalid",
+            "orbital_placement_invalid",
+            "orbital_placement_unavailable",
             "polygon_persistence_limit",
             "spline_persistence_limit",
             "image_invalid",
