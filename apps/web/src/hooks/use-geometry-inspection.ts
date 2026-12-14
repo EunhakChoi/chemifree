@@ -3,16 +3,19 @@ import { geometryInspectionView, type GeometryInspectionOutcome, type GeometryIn
 import type { DocumentView } from '@/lib/document-contract'
 import type { GeometryInspection } from '@/lib/document-contract/geometry-inspection'
 
-/**
- * Asks document.geometry_inspect for one geometry object whenever the drawing, the object or the service process changes, and returns
- * what to show: an answer only for exactly the drawing on screen, from this service process (geometryInspectionView), else checking.
- */
-export function useGeometryInspection({ document, objectId, serviceGeneration, inspect }: {
+interface InspectionParams {
   document: DocumentView
   objectId: string
   serviceGeneration: number
   inspect: (documentId: string, objects?: readonly string[]) => Promise<GeometryInspection>
-}): GeometryInspectionView {
+}
+
+/**
+ * Asks document.geometry_inspect for one object whenever the drawing, the object or the service process changes, and returns
+ * the settled outcome, or null until a reply or failure arrives. Each consumer turns it into its own view
+ * (geometryInspectionView or measurementInspectionView), so geometry and measurement objects share one scheduling.
+ */
+export function useGeometryInspectionOutcome({ document, objectId, serviceGeneration, inspect }: InspectionParams): GeometryInspectionOutcome | null {
   const [outcome, setOutcome] = useState<GeometryInspectionOutcome | null>(null)
   useEffect(() => {
     // The reply or failure is stored only from its callback, never synchronously in the effect body. `current` drops a
@@ -40,5 +43,11 @@ export function useGeometryInspection({ document, objectId, serviceGeneration, i
       current = false
     }
   }, [document, objectId, serviceGeneration, inspect])
-  return geometryInspectionView(document, objectId, serviceGeneration, outcome)
+  return outcome
+}
+
+/** Asks document.geometry_inspect for one geometry object and returns what to show (geometryInspectionView). */
+export function useGeometryInspection(params: InspectionParams): GeometryInspectionView {
+  const outcome = useGeometryInspectionOutcome(params)
+  return geometryInspectionView(params.document, params.objectId, params.serviceGeneration, outcome)
 }

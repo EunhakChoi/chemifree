@@ -1,4 +1,5 @@
 import { geometryTakesValue, geometryValueValid, type GeometryObject } from '@/editor/geometry-creation'
+import { guardedObjectEdit } from '@/editor/object-edit'
 import { isCaptionColor, type Command, type DocumentView } from '@/lib/document-contract'
 
 type UpdateGeometryCommand = Extract<Command, { op: 'update_geometry' }>
@@ -39,9 +40,5 @@ export function geometryUpdateCommand(object: GeometryObject, value: number | nu
  * press, sends nothing.
  */
 export function geometryEditCommands(latest: DocumentView, edit: GeometryEdit): Command[] | null {
-  if (latest.id !== edit.documentId || latest.revision !== edit.revision) return null
-  const current = latest.scene?.objects?.find((object) => object.id === edit.object.id)
-  if (current?.kind !== 'geometry' || JSON.stringify(current) !== JSON.stringify(edit.object)) return null
-  const command = geometryUpdateCommand(edit.object, edit.value, edit.color)
-  return command ? [command] : null
+  return guardedObjectEdit(latest, edit, 'geometry', () => geometryUpdateCommand(edit.object, edit.value, edit.color))
 }

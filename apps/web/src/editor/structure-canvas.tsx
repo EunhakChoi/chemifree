@@ -899,7 +899,7 @@ export function StructureCanvas({
         return selectionMove(document, gesture.selected, gesture.instance, delta) ?? []
       }
       case 'marquee': {
-        onSelectionChange(marqueeSelection(document, gesture.instance, gesture.start, point, gesture.pressed, gesture.additive, dragged, laidOut?.geometries))
+        onSelectionChange(marqueeSelection(document, gesture.instance, gesture.start, point, gesture.pressed, gesture.additive, dragged, laidOut?.geometries, laidOut?.measurements))
         return []
       }
       case 'attach':
@@ -1200,10 +1200,11 @@ export function StructureCanvas({
       <PageGridLayer pages={pageGrid} unitsPerPixel={unitsPerPixel} />
       {sceneObjects ? sceneObjects.map((object) => {
         if (object.kind === 'group') return null
-        // A measurement (P37 S3b) is painted from its render.scene layout only, with no pointer target: selection, forms and tools are
-        // S3c. Like geometry marks, it stays where the last layout put it during a drag until the edit lands.
+        // A measurement (P37 S3b, S3c) is painted from its render.scene layout; its connector and label box select it like a graphic.
+        // Like geometry marks, it is never moved and stays where the last layout put it during a drag until the edit lands.
         if (object.kind === 'measurement') return (
-          <SceneMeasurement key={object.id} id={object.id} layout={laidOut?.measurements.get(object.id) ?? null} settings={settingsOf(document)} />
+          <SceneMeasurement key={object.id} id={object.id} layout={laidOut?.measurements.get(object.id) ?? null} settings={settingsOf(document)}
+            selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel} onPointerDown={scenePress(object.id)} />
         )
         if (object.kind === 'image') return (
           <SceneImage key={object.id} object={object} box={imageBox(object.id)} selected={sceneSelected(object)} unitsPerPixel={unitsPerPixel}

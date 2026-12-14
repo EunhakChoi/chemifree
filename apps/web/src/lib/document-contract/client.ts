@@ -36,7 +36,9 @@ import {
   type LayoutApplied, type LayoutPreview, type LayoutRequest,
 } from '@/lib/document-contract/layout'
 import { readRenderScene, type RenderScene } from '@/lib/document-contract/render-scene'
-import { GEOMETRY_MODEL, readGeometryInspectionItems, type GeometryInspection } from '@/lib/document-contract/geometry-inspection'
+import {
+  GEOMETRY_MODEL, readGeometryInspectionItems, readMeasurementInspectionItems, type GeometryInspection,
+} from '@/lib/document-contract/geometry-inspection'
 import {
   pageEditOperation, readPageCommitReply, readPagePlanReply, type PageEditCommit, type PageEditInput, type PageEditKind,
   type PageEditPlan,
@@ -1409,7 +1411,7 @@ export class DocumentClient {
   }
 
   /**
-   * `document.geometry_inspect`: live 2D and 3D values of geometry objects at one exact snapshot (model
+   * `document.geometry_inspect`: live 2D and 3D values of geometry objects and measurements at one exact snapshot (model
    * chemifree-geometry-2). Read-only and never stored; the service gives it no time limit. A reply that does not fit
    * the contract is refused as a whole.
    */
@@ -1427,8 +1429,9 @@ export class DocumentClient {
     const items = snapshot.id === documentId && snapshot.revision === value.document_revision
       ? readGeometryInspectionItems(value.result.objects, snapshot)
       : null
-    if (items === null) throw new ApiError('incompatible_response', 'The local service returned an incompatible geometry inspection.', 200)
-    return { model: GEOMETRY_MODEL, snapshot, objects: items }
+    const measurements = items === null ? null : readMeasurementInspectionItems(value.result.measurements, snapshot)
+    if (items === null || measurements === null) throw new ApiError('incompatible_response', 'The local service returned an incompatible geometry inspection.', 200)
+    return { model: GEOMETRY_MODEL, snapshot, objects: items, measurements }
   }
 
   /**

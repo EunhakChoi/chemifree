@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { AddActionGroup } from '@/components/add-action-group'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { DEFAULT_GEOMETRY_VALUE_TEXT, GEOMETRY_ADD_ACTIONS, GEOMETRY_ADD_DESCRIPTION, GEOMETRY_VALUE_DESCRIPTIONS, GEOMETRY_VALUE_LABELS, GEOMETRY_VALUE_MESSAGES, geometryAddCommands, geometryAddPress, geometryAddReason, geometryTakesValue, parseGeometryValue, type PointAtKind } from '@/editor/geometry-creation'
@@ -29,7 +29,6 @@ export function GeometryAddCard({ document, editor, selected, activePlacement }:
   // A kind without a value sends none, so its value is null whatever the text fields hold.
   const valueFor = (kind: GeometryKind) => (geometryTakesValue(kind) ? values[kind] : null)
   const actions = GEOMETRY_ADD_ACTIONS.map((action) => ({ ...action, reason: geometryAddReason(document, selected, activePlacement, action.kind, valueFor(action.kind)) }))
-  const anyUnavailable = actions.some((action) => action.reason !== null)
   // The press is planned from the document shown now. editor.apply re-plans it from the latest document and sends nothing
   // when the revision or the basis has changed.
   const add = (kind: GeometryKind) => {
@@ -55,16 +54,7 @@ export function GeometryAddCard({ document, editor, selected, activePlacement }:
           </Field>
         ))}
       </FieldGroup>
-      <div role="group" aria-label="Add geometry" className="flex flex-wrap gap-1">
-        {actions.map(({ kind, label, reason }) => (
-          <Button key={kind} type="button" size="sm" variant="outline" title={reason ?? undefined} disabled={locked || reason !== null} onClick={() => add(kind)}>{label}</Button>
-        ))}
-      </div>
-      {anyUnavailable && (
-        <ul aria-label="Unavailable geometry actions" className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-          {actions.map(({ kind, label, reason }) => reason === null ? null : <li key={kind}>{label}: {reason}</li>)}
-        </ul>
-      )}
+      <AddActionGroup label="geometry" actions={actions} locked={locked} onAdd={add} />
     </section>
   )
 }

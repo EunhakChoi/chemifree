@@ -182,6 +182,8 @@ jobs:
         run: npm run test:browser:geometry-edit
       - name: Measurement connectors and labels on the canvas
         run: npm run test:browser:measurement-draw
+      - name: Measurement tools, inspector form and canvas selection
+        run: npm run test:browser:measurement-edit
       # Reuses the debug build this job compiles, not a release build, to stay within its 30-minute budget.
       - name: Build the web app and debug binaries for the product and MCP checks
         run: npm run build:web && cargo build --locked --package chemifree-api --package chemifree-cli --package chemifree-mcp

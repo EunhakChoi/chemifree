@@ -463,7 +463,7 @@ for (const [label, space, unit, text] of SPACE_TEXT_ROWS) {
 
 /** Row rows: what the inspector shows for each view, by space. */
 const ROW_TEXT_ROWS = [
-  ['checking', { kind: 'checking' }, 'd2', 'Checking...'],
+  ['checking', { kind: 'checking' }, 'd2', 'Checking…'],
   ['a failure', { kind: 'failed', message: 'The service stopped.' }, 'd3', 'Unavailable'],
   ['the 2D row of the accepted item', { kind: 'ready', item: s10Item() }, 'd2', 'OK: (120.00, 100.00) pt'],
   ['the 3D row of the accepted item', { kind: 'ready', item: s10Item() }, 'd3', 'OK: (0.75, 0.00, 0.00) angstrom'],
