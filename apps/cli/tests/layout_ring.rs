@@ -10,7 +10,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use serde_json::{Value, json};
 
 /// The layout model that every reply of `layout.structure` names.
-const MODEL_ID: &str = "chemifree-chain-layout-2";
+const MODEL_ID: &str = "chemifree-chain-layout-3";
 
 /// Atom IDs mapped to their `[x, y]` in pt.
 type Positions = BTreeMap<String, [f64; 2]>;
@@ -141,7 +141,7 @@ fn cli_hexagon_preview_names_its_ring_and_apply_changes_nothing() {
     assert_eq!(component["anchor"], Value::Null, "{previewed}");
     assert_eq!(component["root"], "a1", "{previewed}");
     assert_eq!(component["chains"], json!([]), "{previewed}");
-    let ring_entry = json!([{"atoms": ["a1", "a2", "a3", "a4", "a5", "a6"], "branch_from": null}]);
+    let ring_entry = json!([{"atoms": ["a1", "a2", "a3", "a4", "a5", "a6"], "branch_from": null, "system": 0, "kind": "core", "peel_index": 0}]);
     assert_eq!(component["rings"], ring_entry, "{previewed}");
 
     // The ring is already laid out, so the proposal lies on the drawn positions.

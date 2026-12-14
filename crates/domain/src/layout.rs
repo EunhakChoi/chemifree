@@ -24,14 +24,20 @@
 //! 3. no atom and no bond: [`LayoutError::EmptySelection`];
 //! 4. more than [`MAX_LAYOUT_ATOMS`] layout atoms: [`LayoutError::TooLarge`];
 //!    5a. a ring system with a layout atom and a fixed member:
-//!    [`LayoutError::RingPartlyInLayoutSet`];
-//!    5b. a ring system with a layout atom and more than one ring (fused or bridged):
+//!    [`LayoutError::RingPartlyInLayoutSet`]. After 5a the ring analysis of the touched ring
+//!    systems builds their ring catalog from their atoms and bonds; a catalog that fails, or whose
+//!    systems differ from the ring systems, is refused at once with
+//!    [`LayoutError::RingAnalysisFailed`];
+//!    5b. a ring system with a layout atom and more than one ring, two of whose rings share more
+//!    than one bond (bridged), or with a central-reduction candidate:
 //!    [`LayoutError::FusedRingInLayoutSet`];
 //!    5c. a ring system with a layout atom that shares an atom with another ring system (spiro):
 //!    [`LayoutError::SpiroRingInLayoutSet`];
-//!    5d. a ring system with a layout atom and more than [`MAX_RING_SIZE`] atoms:
+//!    5d. a ring system with a layout atom and a ring of more than [`MAX_RING_SIZE`] atoms:
 //!    [`LayoutError::LargeRingInLayoutSet`]. A ring system with no layout atom keeps its positions
 //!    and is only counted when it lies in a graph-connected component that holds a layout atom;
+//!    5e. a ring system with a layout atom and more than one ring, one of whose atoms ends a triple
+//!    bond: [`LayoutError::RingCoreNotRegular`];
 //! 6. stated stereo or a bond mark on the layout set or a boundary fixed atom:
 //!    [`LayoutError::StereoInLayout`];
 //! 7. a layout atom that an abbreviation or fragment display of the instance covers: its key, the
@@ -48,14 +54,17 @@
 //!
 //! Each layout component is laid out as a tree whose bonds are one bond length long, in points
 //! with y growing down. A simple layout ring is one unit of that tree, drawn as a regular polygon,
-//! and every other atom is a unit of its own. Anchored components come first, ordered by the grid
-//! cell of their fixed anchor and then by rank (see `placement_order`). Free components follow, and
-//! each keeps the centroid of its before positions. The rules are in the private `chain` module,
-//! and those for rings in the private `ring` module.
+//! and every other atom is a unit of its own. An ortho-fused ring system of regular rings (P43 S3)
+//! is one unit, built as regular polygons sharing bonds. Anchored components come first, ordered by
+//! the grid cell of their fixed anchor and then by rank (see `placement_order`). Free components
+//! follow, and each keeps the centroid of its before positions. The rules are in the private
+//! `chain` module, those for rings in the private `ring` module, and those for ring systems in the
+//! private `fused_frame` and `fused_unit` modules.
 //!
 //! [`place`] refuses a placed position outside the coordinate limits, naming the lowest such layout
 //! atom in [`LayoutError::CoordinateOutOfRange`]. [`place_with`] also stops when its interrupt asks
-//! it to.
+//! it to. The fused planner asks it once per fused system and once per peel step, and the
+//! construction once per ring, all before the first component.
 //!
 //! An overlap is a pair of atoms, one of them laid out, that are not bonded and lie closer than
 //! [`OVERLAP_FACTOR`] bond lengths after placement. Overlaps are reported, not refused: the preview
@@ -70,6 +79,9 @@
 //! when their ranks tie, so renumbering can change the result there.
 
 mod chain;
+mod fused;
+mod fused_frame;
+mod fused_unit;
 mod ring;
 pub mod ring_catalog;
 pub mod ring_peel;
@@ -92,7 +104,7 @@ use crate::stereo::StereoKey;
 use chain::{Coord, Rooted};
 
 /// The identifier of the layout model that the preview reports.
-pub const MODEL_ID: &str = "chemifree-chain-layout-2";
+pub const MODEL_ID: &str = "chemifree-chain-layout-3";
 /// The most atoms a layout set may hold. A larger set is refused before any placement.
 pub const MAX_LAYOUT_ATOMS: usize = 500;
 /// The most atoms a simple layout ring may hold. A larger ring is refused with
@@ -157,8 +169,9 @@ type Adjacency = BTreeMap<AtomId, Vec<(AtomId, BondId)>>;
 ///
 /// The public fields state the sets and the boundary. The private fields hold what placement
 /// reads: the instance's positions, the canonical label of each layout atom, the order and the
-/// beginning atom of each bond at a layout atom, every atom's neighbours, and the simple layout
-/// rings. A preparation holds no reference to the document.
+/// beginning atom of each bond at a layout atom, every atom's neighbours, the simple layout rings,
+/// and the fused ring systems with their ring analysis. A preparation holds no reference to the
+/// document.
 // Not `PartialEq`: nothing compares preparations, and a derived impl would compare private maps.
 #[derive(Clone, Debug)]
 pub struct Preparation {
@@ -196,6 +209,14 @@ pub struct Preparation {
     rings: Vec<Vec<AtomId>>,
     /// The index in `rings` of each member of a simple layout ring.
     ring_of: BTreeMap<AtomId, usize>,
+    /// The ring-system index (planning order) of each simple layout ring, aligned with `rings`.
+    ring_systems: Vec<usize>,
+    /// The layout ring systems of more than one ring, ascending by their index.
+    fused: Vec<fused::FusedSystem>,
+    /// The position in `fused` of each atom of such a system.
+    fused_of: BTreeMap<AtomId, usize>,
+    /// The ring analysis that placement plans `fused` from; `None` when `fused` is empty.
+    ring_analysis: Option<fused::RingAnalysis>,
 }
 
 /// Why a layout is refused. A variant that lists atoms or bonds lists them in ascending order.
@@ -211,14 +232,23 @@ pub enum LayoutError {
     TooLarge { atoms: usize, limit: usize },
     /// These layout atoms lie in ring systems that have a fixed member.
     RingPartlyInLayoutSet { atoms: Vec<AtomId> },
-    /// These layout atoms lie in ring systems of more than one ring (fused or bridged). Their
-    /// layout is not implemented.
+    /// These layout atoms lie in ring systems of more than one ring that are not laid out: two of
+    /// their rings share more than one bond (bridged), or an atom of element number above ten is a
+    /// central-reduction candidate. Their layout is not implemented (P44, P43 S4).
     FusedRingInLayoutSet { atoms: Vec<AtomId> },
     /// These layout atoms lie in ring systems that share an atom with another ring system (spiro).
     /// Their layout is not implemented.
     SpiroRingInLayoutSet { atoms: Vec<AtomId> },
     /// These layout atoms lie in rings of more than `limit` atoms. Their layout is not implemented.
     LargeRingInLayoutSet { atoms: Vec<AtomId>, limit: usize },
+    /// These layout atoms lie in ring systems of more than one ring whose rings cannot all be drawn
+    /// as regular polygons sharing bonds: an atom of the system ends a triple bond, or the placed
+    /// polygons do not close, as in a cage such as cubane. Preparation reports the first; placement
+    /// reports the second.
+    RingCoreNotRegular { atoms: Vec<AtomId> },
+    /// The ring analysis of the ring systems of these layout atoms failed: the ring catalog refused
+    /// their graph, the catalog and the ring-system view disagree, or peeling could not finish.
+    RingAnalysisFailed { atoms: Vec<AtomId> },
     /// Stated stereo touches the layout set or a boundary fixed atom. `atoms` are the stated
     /// centers there; `bonds` are the marked bonds and the stated double bonds there.
     StereoInLayout {
@@ -256,6 +286,8 @@ impl LayoutError {
             Self::FusedRingInLayoutSet { .. } => "fused_ring_in_layout_set",
             Self::SpiroRingInLayoutSet { .. } => "spiro_ring_in_layout_set",
             Self::LargeRingInLayoutSet { .. } => "large_ring_in_layout_set",
+            Self::RingCoreNotRegular { .. } => "ring_core_not_regular",
+            Self::RingAnalysisFailed { .. } => "ring_analysis_failed",
             Self::StereoInLayout { .. } => "stereo_in_layout",
             Self::DisplayInLayoutSet { .. } => "display_in_layout_set",
             Self::MultipleAttachments { .. } => "multiple_attachments",
@@ -287,8 +319,8 @@ impl fmt::Display for LayoutError {
             ),
             Self::FusedRingInLayoutSet { atoms } => write!(
                 formatter,
-                "fused and bridged ring layout is not implemented: {} layout atoms lie in ring \
-                 systems of more than one ring",
+                "bridged ring layout is not implemented: {} layout atoms lie in ring systems where \
+                 two rings share more than one bond or a heavy atom is a central-reduction centre",
                 atoms.len()
             ),
             Self::SpiroRingInLayoutSet { atoms } => write!(
@@ -301,6 +333,18 @@ impl fmt::Display for LayoutError {
                 formatter,
                 "ring layout is limited to rings of at most {limit} atoms: {} layout atoms lie in \
                  larger rings",
+                atoms.len()
+            ),
+            Self::RingCoreNotRegular { atoms } => write!(
+                formatter,
+                "fused ring systems whose rings cannot all be regular polygons are not laid out: \
+                 {} layout atoms lie in such ring systems",
+                atoms.len()
+            ),
+            Self::RingAnalysisFailed { atoms } => write!(
+                formatter,
+                "the ring analysis of {} layout atoms failed, so their ring systems are not \
+                 laid out",
                 atoms.len()
             ),
             Self::StereoInLayout { .. } => {
@@ -336,7 +380,8 @@ impl fmt::Display for LayoutError {
 impl std::error::Error for LayoutError {}
 
 /// A run of atoms placed one after another from the atom that the run branches from. A simple
-/// ring is a run too: its members in walk order from the entry.
+/// ring is a run too: its members in walk order from the entry. So is each ring of a fused ring
+/// system, in cycle order from its smallest atom.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Chain {
     /// The atoms of the run, in placement order.
@@ -345,6 +390,38 @@ pub struct Chain {
     /// anchored component, the parent atom for every other run, and `None` for the root run of a
     /// free component.
     pub branch_from: Option<AtomId>,
+}
+
+/// Whether a ring row is the core of its ring system or a ring fused to it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RingRowKind {
+    /// The ring built first. A single ring is its own core.
+    Core,
+    /// A ring built on a bond of the part of its system built before it.
+    Fused,
+}
+
+impl RingRowKind {
+    /// The wire name: `core` or `fused`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Core => "core",
+            Self::Fused => "fused",
+        }
+    }
+}
+
+/// Where a ring row stands in its ring system.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RingRole {
+    /// The 0-based index of the row's ring system among the ring systems of the proposal, in
+    /// planning order.
+    pub system: usize,
+    /// The core, or a fused ring.
+    pub kind: RingRowKind,
+    /// The build position: 0 for the core, then 1, 2, ... in build order.
+    pub peel_index: usize,
 }
 
 /// A layout component after placement.
@@ -357,14 +434,19 @@ pub struct PlacedComponent {
     /// The boundary bond that anchors it, or `None` for a free component.
     pub anchor: Option<Anchor>,
     /// The atom that placement started from: the boundary atom of an anchored component, or the
-    /// root of a free one. For a simple ring root it is the ring's entry member.
+    /// root of a free one. For a simple ring or a fused ring system root it is the entry member.
     pub root: AtomId,
-    /// Its chains, in the order their first atoms were placed. Empty for a lone ring. Every layout
-    /// atom of the component is in exactly one chain or one ring.
+    /// Its chains, in the order their first atoms were placed. Empty for a lone ring or a lone
+    /// fused ring system. Every layout atom of the component is in exactly one chain, one simple
+    /// ring or one fused ring system.
     pub chains: Vec<Chain>,
-    /// Its simple rings, in the order their entry atoms were placed. Each lists its members in walk
-    /// order from the entry, which is their placement order. Empty when the component has no ring.
+    /// Its rings, in placement order. A simple ring is one row, in walk order from its entry. A
+    /// fused ring system is one row per ring, its core first and then in build order, each in cycle
+    /// order from its smallest atom; an atom shared by two of its rings is in both rows. Empty when
+    /// the component has no ring.
     pub rings: Vec<Chain>,
+    /// The role of each ring row, aligned with `rings`.
+    pub ring_roles: Vec<RingRole>,
 }
 
 /// Where one layout atom stands before and after placement.
@@ -445,11 +527,18 @@ pub fn prepare(
             anchor: None,
         })
         .collect();
-    let (fixed_ring_systems, rings) = ring_check(&atoms, &bonds, &adjacency, &layout_atoms)?;
-    let ring_of: BTreeMap<AtomId, usize> = rings
+    let scope_of_rings = ring_check(&atoms, &bonds, &adjacency, &layout_atoms)?;
+    let ring_of: BTreeMap<AtomId, usize> = scope_of_rings
+        .simple_rings
         .iter()
         .enumerate()
         .flat_map(|(index, members)| members.iter().map(move |atom| (*atom, index)))
+        .collect();
+    let fused_of: BTreeMap<AtomId, usize> = scope_of_rings
+        .fused
+        .iter()
+        .enumerate()
+        .flat_map(|(index, system)| system.atoms.iter().map(move |atom| (*atom, index)))
         .collect();
     let boundary_fixed: BTreeSet<AtomId> = boundary.iter().map(|entry| entry.fixed_atom).collect();
     stereo_check(document, &bonds, &layout_atoms, &boundary_fixed)?;
@@ -479,7 +568,7 @@ pub fn prepare(
         layout_atoms,
         layout_bonds,
         fixed_atom_count,
-        fixed_ring_systems,
+        fixed_ring_systems: scope_of_rings.fixed_ring_systems,
         boundary,
         components,
         positions,
@@ -487,8 +576,12 @@ pub fn prepare(
         bond_orders,
         bond_begins,
         adjacency,
-        rings,
+        rings: scope_of_rings.simple_rings,
         ring_of,
+        ring_systems: scope_of_rings.ring_systems,
+        fused: scope_of_rings.fused,
+        fused_of,
+        ring_analysis: scope_of_rings.ring_analysis,
     };
     preparation.check_positions()?;
     preparation.check_coincident()?;
@@ -567,7 +660,9 @@ impl From<LayoutError> for Halt {
 /// # Errors
 ///
 /// The outer `Err` is the interruption. The inner `Err` is [`LayoutError::CoordinateOutOfRange`]
-/// for the lowest layout atom whose placed position lies outside the coordinate limits.
+/// for the lowest layout atom whose placed position lies outside the coordinate limits,
+/// [`LayoutError::RingCoreNotRegular`] when the polygons of a fused ring system do not close, and
+/// [`LayoutError::RingAnalysisFailed`] when its peel plan fails.
 pub fn place_with(
     prep: &Preparation,
     interrupt: &dyn Interrupt,
@@ -580,7 +675,8 @@ pub fn place_with(
 /// # Errors
 ///
 /// [`LayoutError::CoordinateOutOfRange`] for the lowest layout atom whose placed position lies
-/// outside the coordinate limits.
+/// outside the coordinate limits, [`LayoutError::RingCoreNotRegular`] when the polygons of a fused
+/// ring system do not close, and [`LayoutError::RingAnalysisFailed`] when its peel plan fails.
 pub fn place(prep: &Preparation) -> Result<Preview, LayoutError> {
     budget::uninterrupted(place_halting(prep, &NEVER))
 }
@@ -645,11 +741,19 @@ fn place_halting(prep: &Preparation, interrupt: &dyn Interrupt) -> Result<Previe
         });
     }
     ranked.sort_by(placement_order);
+    // The fused systems are planned and built before the first component, so their refusals come
+    // before any placement. A set with no fused system builds no frame.
+    let frames = match &prep.ring_analysis {
+        Some(analysis) => {
+            fused_frame::frames(analysis, &prep.fused, prep.bond_length_pt, interrupt)?
+        }
+        None => Vec::new(),
+    };
     let mut placed: BTreeMap<AtomId, Coord> = BTreeMap::new();
     let mut components = Vec::with_capacity(ranked.len());
     for entry in &ranked {
         interrupt.check()?;
-        let laid_out = chain::place(prep, &entry.rooted, &placed, interrupt)?;
+        let laid_out = chain::place(prep, &frames, &entry.rooted, &placed, interrupt)?;
         placed.extend(laid_out.positions);
         components.push(PlacedComponent {
             atoms: entry.component.atoms.clone(),
@@ -658,6 +762,7 @@ fn place_halting(prep: &Preparation, interrupt: &dyn Interrupt) -> Result<Previe
             root: entry.rooted.root,
             chains: laid_out.chains,
             rings: laid_out.rings,
+            ring_roles: laid_out.ring_roles,
         });
     }
     let mut positions = Vec::with_capacity(prep.layout_atoms.len());
@@ -921,28 +1026,46 @@ fn boundary_bonds(
     boundary
 }
 
-/// Finds the ring systems of the graph-connected components that hold a layout atom, refuses those
-/// a layout cannot place, and returns how many systems hold no layout atom together with the
-/// simple layout rings (R1) that hold one. Only those components are searched, so the count covers
-/// them alone. A ring system lies inside one component, so each ring that holds a layout atom is
-/// found, and a ring system in any other component is neither refused nor counted.
+/// What `ring_check` found in the ring systems of a layout set.
+struct RingScope {
+    /// How many ring systems hold no layout atom and lie in a searched component.
+    fixed_ring_systems: usize,
+    /// The simple layout rings (R1), each as its members in ascending order.
+    simple_rings: Vec<Vec<AtomId>>,
+    /// The ring-system index (planning order) of each simple ring, aligned with `simple_rings`.
+    ring_systems: Vec<usize>,
+    /// The layout ring systems of more than one ring, ascending by their index.
+    fused: Vec<fused::FusedSystem>,
+    /// The ring analysis that `fused` is planned from; `None` when `fused` is empty.
+    ring_analysis: Option<fused::RingAnalysis>,
+}
+
+/// Finds the ring systems of the graph-connected components that hold a layout atom and refuses
+/// those a layout cannot place. Only those components are searched, so the counts cover them alone.
+/// A ring system lies inside one component, so each ring that holds a layout atom is found, and a
+/// ring system in any other component is neither refused nor counted.
 ///
-/// A system with a layout atom must be a simple layout ring. The four checks run in this order,
-/// and the first failing one is the reply: a system with a fixed member, one with more than one
-/// ring, one that shares an atom with another system, and one with more than [`MAX_RING_SIZE`]
-/// atoms. Each returned ring lists its members in ascending order.
+/// A system with a layout atom must be a simple layout ring or a fused system of regular polygons.
+/// The checks run in this order, and the first failing one is the reply: a system with a fixed
+/// member (5a); then the ring analysis of the touched systems, which can fail; a system with more
+/// than one ring that is bridged or holds a central-reduction candidate (5b); a system that shares
+/// an atom with another system (5c); a system with a ring of more than [`MAX_RING_SIZE`] atoms
+/// (5d); and a system with more than one ring that ends a triple bond (5e). Each check names every
+/// layout atom of each system that fails it. A set with no ring atom builds no analysis.
 ///
 /// # Errors
 ///
-/// One of the four ring refusals, naming every layout atom of each system that fails that check.
+/// One of the refusals of 5a to 5e, or [`LayoutError::RingAnalysisFailed`] from the analysis.
 fn ring_check(
     atoms: &BTreeMap<AtomId, &Atom>,
     bonds: &BTreeMap<BondId, &Bond>,
     adjacency: &Adjacency,
     layout_atoms: &BTreeSet<AtomId>,
-) -> Result<(usize, Vec<Vec<AtomId>>), LayoutError> {
+) -> Result<RingScope, LayoutError> {
     let mut systems = Vec::new();
     let mut searched = BTreeSet::new();
+    let mut whole_atoms: Vec<(AtomId, Atom)> = Vec::new();
+    let mut whole_bonds: Vec<(BondId, Bond)> = Vec::new();
     for &start in layout_atoms {
         if searched.contains(&start) {
             continue;
@@ -961,6 +1084,8 @@ fn ring_check(
                 .collect(),
         );
         systems.extend(rings::perceive(&graph));
+        whole_atoms.extend(graph.atoms().map(|(id, atom)| (id, atom.clone())));
+        whole_bonds.extend(graph.bonds().map(|(id, bond)| (id, bond.clone())));
     }
     // How many ring systems hold each atom. An atom in two systems is a spiro atom.
     let mut memberships: BTreeMap<AtomId, usize> = BTreeMap::new();
@@ -973,39 +1098,83 @@ fn ring_check(
         .iter()
         .filter(|system| system.atoms.iter().any(|atom| layout_atoms.contains(atom)))
         .collect();
-    // The layout atoms, ascending, of every touched system that `fails`.
-    let failing = |fails: &dyn Fn(&RingSystem) -> bool| -> Vec<AtomId> {
+    // The layout atoms, ascending, of every touched system that `fails`. `fails` takes the index of
+    // the system in `touched`, which is also its index in `analysis.blocks` once the analysis ran.
+    let failing = |fails: &dyn Fn(usize, &RingSystem) -> bool| -> Vec<AtomId> {
         let atoms: BTreeSet<AtomId> = touched
             .iter()
-            .filter(|system| fails(system))
-            .flat_map(|system| system.atoms.iter().copied())
+            .enumerate()
+            .filter(|&(index, system)| fails(index, system))
+            .flat_map(|(_, system)| system.atoms.iter().copied())
             .filter(|atom| layout_atoms.contains(atom))
             .collect();
         atoms.into_iter().collect()
     };
-    let partly = failing(&|system| system.atoms.iter().any(|atom| !layout_atoms.contains(atom)));
+    let partly = failing(&|_, system| system.atoms.iter().any(|atom| !layout_atoms.contains(atom)));
     if !partly.is_empty() {
         return Err(LayoutError::RingPartlyInLayoutSet { atoms: partly });
     }
-    let fused = failing(&|system| system.cycle_rank >= 2);
-    if !fused.is_empty() {
-        return Err(LayoutError::FusedRingInLayoutSet { atoms: fused });
+    if touched.is_empty() {
+        // A set with no ring atom builds no catalog.
+        return Ok(RingScope {
+            fixed_ring_systems: systems.len(),
+            simple_rings: Vec::new(),
+            ring_systems: Vec::new(),
+            fused: Vec::new(),
+            ring_analysis: None,
+        });
     }
-    let spiro = failing(&|system| system.atoms.iter().any(|atom| memberships[atom] > 1));
+    let analysis = fused::analyse(
+        atoms,
+        bonds,
+        &touched,
+        MoleculeGraph::from_parts(whole_atoms, whole_bonds),
+    )?;
+    let bridged = failing(&|index, _| analysis.blocks[index].bridged);
+    if !bridged.is_empty() {
+        return Err(LayoutError::FusedRingInLayoutSet { atoms: bridged });
+    }
+    let spiro = failing(&|_, system| system.atoms.iter().any(|atom| memberships[atom] > 1));
     if !spiro.is_empty() {
         return Err(LayoutError::SpiroRingInLayoutSet { atoms: spiro });
     }
-    let large = failing(&|system| system.atoms.len() > MAX_RING_SIZE);
+    let large = failing(&|index, _| analysis.blocks[index].large);
     if !large.is_empty() {
         return Err(LayoutError::LargeRingInLayoutSet {
             atoms: large,
             limit: MAX_RING_SIZE,
         });
     }
-    // Every touched system is now a simple layout ring. RingSystem.atoms is ascending.
-    let simple_rings: Vec<Vec<AtomId>> =
-        touched.iter().map(|system| system.atoms.clone()).collect();
-    Ok((systems.len() - touched.len(), simple_rings))
+    let not_regular = failing(&|index, _| analysis.blocks[index].not_regular);
+    if !not_regular.is_empty() {
+        return Err(LayoutError::RingCoreNotRegular { atoms: not_regular });
+    }
+    // Every touched system is placeable now. RingSystem.atoms is ascending.
+    let mut simple_rings = Vec::new();
+    let mut ring_systems = Vec::new();
+    let mut fused_systems = Vec::new();
+    for (index, system) in touched.iter().enumerate() {
+        let facts = analysis.blocks[index];
+        if facts.multi {
+            fused_systems.push(fused::FusedSystem::new(
+                facts.system,
+                system.atoms.clone(),
+                &analysis.component,
+            ));
+        } else {
+            simple_rings.push(system.atoms.clone());
+            ring_systems.push(facts.system);
+        }
+    }
+    fused_systems.sort_by_key(|system| system.index);
+    let ring_analysis = (!fused_systems.is_empty()).then_some(analysis);
+    Ok(RingScope {
+        fixed_ring_systems: systems.len() - touched.len(),
+        simple_rings,
+        ring_systems,
+        fused: fused_systems,
+        ring_analysis,
+    })
 }
 
 /// Refuses stated stereo and bond marks that touch the layout set or a boundary fixed atom.
@@ -1790,6 +1959,14 @@ mod tests {
                     limit: 12,
                 },
                 "large_ring_in_layout_set",
+            ),
+            (
+                LayoutError::RingCoreNotRegular { atoms: vec![] },
+                "ring_core_not_regular",
+            ),
+            (
+                LayoutError::RingAnalysisFailed { atoms: vec![] },
+                "ring_analysis_failed",
             ),
             (
                 LayoutError::StereoInLayout {

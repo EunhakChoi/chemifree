@@ -6,13 +6,14 @@
 //! the placement runs under the request's time limit and the host cancel, and takes no compute
 //! slot. Nothing is changed: the document keeps its revision, history, selection and dirty state.
 //! A stop replies `error` with `time_limit` or `cancelled`, the snapshot's revision and no result.
-//! Fused, bridged and spiro ring layout, rings of more than [`MAX_RING_SIZE`] atoms, templates, scoring and
-//! collision resolution are not implemented.
+//! Ortho-fused ring systems whose rings are regular polygons are laid out (P43 S3). Bridged and spiro
+//! ring layout, central-atom ring reduction, rings of more than [`MAX_RING_SIZE`] atoms, templates,
+//! scoring and collision resolution are not implemented.
 
 use chemifree_domain::document::{Document, ObjectId, Point};
 use chemifree_domain::layout::{
     self, Chain, LayoutError, MAX_LISTED_OVERLAPS, MAX_RING_SIZE, MODEL_ID, OVERLAP_FACTOR,
-    PlacedComponent, Preparation, Preview, Scope,
+    PlacedComponent, Preparation, Preview, RingRole, Scope,
 };
 use chemifree_domain::scene::Selection;
 
@@ -27,12 +28,14 @@ const APPLY: &str = "apply";
 /// The reasons of a `layout_unsupported` refusal, as its `reason` detail names them. Only the
 /// unit test reads this list; it checks the list against `refusal_reply`.
 #[cfg(test)]
-pub const LAYOUT_REASONS: [&str; 10] = [
+pub const LAYOUT_REASONS: [&str; 12] = [
     "object_selection",
     "ring_partly_in_layout_set",
     "fused_ring_in_layout_set",
     "spiro_ring_in_layout_set",
     "large_ring_in_layout_set",
+    "ring_core_not_regular",
+    "ring_analysis_failed",
     "stereo_in_layout",
     "display_in_layout_set",
     "multiple_attachments",
@@ -114,6 +117,21 @@ pub struct ChainView {
     pub branch_from: Option<String>,
 }
 
+/// A ring row of a placed component: its atoms and where it stands in its ring system.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RingView {
+    pub atoms: Vec<String>,
+    /// The fixed anchor, the parent atom, or `null` for the root of a free component.
+    pub branch_from: Option<String>,
+    /// The 0-based index of the ring's system among the proposal's ring systems, in planning
+    /// order.
+    pub system: usize,
+    /// `core` or `fused`; a single ring is `core`.
+    pub kind: &'static str,
+    /// The build position: 0 for the core, then 1, 2, ... in build order.
+    pub peel_index: usize,
+}
+
 /// A connected component of the layout set, in placement order.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LayoutComponentView {
@@ -124,9 +142,9 @@ pub struct LayoutComponentView {
     /// The atom that placement started from.
     pub root: String,
     pub chains: Vec<ChainView>,
-    /// The simple rings, in the order their entry atoms were placed, each with its members in
-    /// walk order from the entry. Empty when the component has no ring.
-    pub rings: Vec<ChainView>,
+    /// The rings: a simple ring is one row in walk order from its entry; a fused ring system is one
+    /// row per ring, core first, then in build order. Empty when the component has no ring.
+    pub rings: Vec<RingView>,
 }
 
 /// Where one layout atom stands before and after placement, in pt with y growing down.
@@ -429,6 +447,8 @@ pub(super) fn refusal_reply(
         | LayoutError::FusedRingInLayoutSet { .. }
         | LayoutError::SpiroRingInLayoutSet { .. }
         | LayoutError::LargeRingInLayoutSet { .. }
+        | LayoutError::RingCoreNotRegular { .. }
+        | LayoutError::RingAnalysisFailed { .. }
         | LayoutError::StereoInLayout { .. }
         | LayoutError::DisplayInLayoutSet { .. }
         | LayoutError::MultipleAttachments { .. }
@@ -463,6 +483,8 @@ fn refusal_details(error: &LayoutError) -> Map<String, Value> {
         LayoutError::RingPartlyInLayoutSet { atoms }
         | LayoutError::FusedRingInLayoutSet { atoms }
         | LayoutError::SpiroRingInLayoutSet { atoms }
+        | LayoutError::RingCoreNotRegular { atoms }
+        | LayoutError::RingAnalysisFailed { atoms }
         | LayoutError::DisplayInLayoutSet { atoms } => {
             fields([("reason", reason), ("atoms", ids(atoms).into())])
         }
@@ -525,7 +547,7 @@ fn component_view(component: &PlacedComponent) -> LayoutComponentView {
         }),
         root: component.root.to_string(),
         chains: run_views(&component.chains),
-        rings: run_views(&component.rings),
+        rings: ring_views(&component.rings, &component.ring_roles),
     }
 }
 
@@ -535,6 +557,26 @@ fn run_views(runs: &[Chain]) -> Vec<ChainView> {
         .map(|chain| ChainView {
             atoms: ids(&chain.atoms),
             branch_from: chain.branch_from.map(|atom| atom.to_string()),
+        })
+        .collect()
+}
+
+/// The ring rows as their wire views, each with its role, in the order given.
+fn ring_views(rings: &[Chain], roles: &[RingRole]) -> Vec<RingView> {
+    assert_eq!(
+        rings.len(),
+        roles.len(),
+        "each ring row of a placed component has exactly one role"
+    );
+    rings
+        .iter()
+        .zip(roles)
+        .map(|(ring, role)| RingView {
+            atoms: ids(&ring.atoms),
+            branch_from: ring.branch_from.map(|atom| atom.to_string()),
+            system: role.system,
+            kind: role.kind.name(),
+            peel_index: role.peel_index,
         })
         .collect()
 }
@@ -616,7 +658,7 @@ pub(super) fn placement_diagnostics(
         Severity::Info,
         "layout_not_implemented",
         format!(
-            "Fused, bridged and spiro ring layout, rings of more than {MAX_RING_SIZE} atoms, templates, scoring and search, and collision resolution are not implemented."
+            "Bridged and spiro ring layout, central-atom ring reduction, rings of more than {MAX_RING_SIZE} atoms, templates, scoring and search, and collision resolution are not implemented."
         ),
         Map::new(),
     ));
@@ -671,6 +713,18 @@ mod tests {
                     limit: 12,
                 },
                 "large_ring_in_layout_set",
+            ),
+            (
+                LayoutError::RingCoreNotRegular {
+                    atoms: vec![atom(1)],
+                },
+                "ring_core_not_regular",
+            ),
+            (
+                LayoutError::RingAnalysisFailed {
+                    atoms: vec![atom(1)],
+                },
+                "ring_analysis_failed",
             ),
             (
                 LayoutError::StereoInLayout {

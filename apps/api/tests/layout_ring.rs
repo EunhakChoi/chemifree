@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 
 /// The model that every `layout.structure` reply names.
-const MODEL_ID: &str = "chemifree-chain-layout-2";
+const MODEL_ID: &str = "chemifree-chain-layout-3";
 
 /// Atom IDs mapped to their `[x, y]` in pt.
 type Positions = BTreeMap<String, [f64; 2]>;
@@ -123,7 +123,7 @@ async fn http_hexagon_preview_names_its_ring_and_apply_changes_nothing()
     assert_eq!(components.as_array().map(Vec::len), Some(1), "{preview}");
     assert_eq!(
         components[0]["rings"],
-        json!([{"atoms": ["a1", "a2", "a3", "a4", "a5", "a6"], "branch_from": null}]),
+        json!([{"atoms": ["a1", "a2", "a3", "a4", "a5", "a6"], "branch_from": null, "system": 0, "kind": "core", "peel_index": 0}]),
         "{preview}"
     );
     assert_eq!(components[0]["chains"], json!([]), "{preview}");

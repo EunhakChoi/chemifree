@@ -4163,7 +4163,7 @@ await exportCardSmoke({ page, api, apiWrite, outDir, work, results, setStep: (na
   const beforeStop = await api(`/api/v1/documents/${id}`)
   const serviceMessage = 'The computation did not finish within the time limit of 5000 ms; nothing was changed.'
   const timedOut = {
-    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-chain-layout-2', document_revision: null, loss_report: [], result: null,
+    envelope: 'operation_result', contract: 1, outcome: 'error', model_id: 'chemifree-chain-layout-3', document_revision: null, loss_report: [], result: null,
     diagnostics: [{ code: 'time_limit', severity: 'error', message: serviceMessage, path: null, details: { limit_ms: 5000 } }],
   }
   let stopOnce = true

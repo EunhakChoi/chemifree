@@ -153,7 +153,7 @@ fn a_stereo_component_keeps_todays_grid() -> TestResult {
     assert_eq!(layout["semantic_impact"], "geometry", "{layout}");
     let reason = layout["reason"].as_str().unwrap_or_default();
     assert!(reason.contains("stereo_in_layout"), "{reason}");
-    assert!(reason.contains("chemifree-chain-layout-2"), "{reason}");
+    assert!(reason.contains("chemifree-chain-layout-3"), "{reason}");
     let expected: Vec<(f64, f64)> = (0..4).map(grid).collect();
     assert_positions(
         &positions(&done["result"]["document"])?,
@@ -166,7 +166,7 @@ fn a_stereo_component_keeps_todays_grid() -> TestResult {
 #[test]
 fn only_the_uncovered_component_falls_back() -> TestResult {
     let (app, _dir, id) = setup()?;
-    let done = import(&app, &id, 0, "c1ccc2ccccc2c1.CC")?;
+    let done = import(&app, &id, 0, "C1C2CC3CC1CC(C2)C3.CC")?;
     assert_eq!(done["document_revision"], 1, "{done}");
     assert_eq!(
         features(&done),
@@ -180,7 +180,7 @@ fn only_the_uncovered_component_falls_back() -> TestResult {
     );
     let reason = layout["reason"].as_str().unwrap_or_default();
     assert!(reason.contains("fused_ring_in_layout_set"), "{reason}");
-    // Naphthalene keeps the first grid row. CC starts 60 pt past its 270 pt box, at x = 370; its
+    // Adamantane, a bridged system, keeps the first grid row. CC starts 60 pt past its 270 pt box, at x = 370; its
     // two atoms are the zigzag of a free chain of one bond, so the first is 15 pt lower.
     let height = 15.0 * 3f64.sqrt();
     let mut expected: Vec<(f64, f64)> = (0..10).map(grid).collect();
@@ -188,7 +188,7 @@ fn only_the_uncovered_component_falls_back() -> TestResult {
     assert_positions(
         &positions(&done["result"]["document"])?,
         &expected,
-        "naphthalene and CC",
+        "adamantane and CC",
     );
     Ok(())
 }
@@ -231,7 +231,7 @@ fn each_uncovered_ring_shape_names_its_code() -> TestResult {
 #[test]
 fn a_replay_reports_the_layout_losses_of_the_commit() -> TestResult {
     let (app, _dir, id) = setup()?;
-    let source = "c1ccc2ccccc2c1.CC";
+    let source = "C1C2CC3CC1CC(C2)C3.CC";
     let digest = preview_digest(&app, &id, 0, source)?;
     let request = commit_request(&id, 0, source, &digest);
     let commit = call(&app, "same-request", "document.import", request.clone())?;

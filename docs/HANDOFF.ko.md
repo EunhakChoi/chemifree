@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P43 S3: 융합 고리 배치 (T4)
+
+`layout.structure`(미리보기와 적용)가 S2 계획이 RegularCore인 융합 시스템을 정다각형으로 배치한다. `crates/domain/src/layout/fused.rs`(시스템 거절·준비), `fused_frame.rs`(코어부터 peel 역순으로 공유 결합 위에 정다각형, 결합 길이 1e-9 pt·원자 겹침 검사), `fused_unit.rs`(시스템을 P42 사슬 트리의 고리 단위 하나로). 모델 `chemifree-chain-layout-3`, 고리 행에 `system`·`kind`(core/fused)·`peel_index`(빌드 위치). 새 거절 `ring_core_not_regular`(다중 고리 NotRegular, 기하 검사 실패, 계획이 시스템 고리의 진부분집합만 다루는 경우 — cubane), `ring_analysis_failed`. `fused_ring_in_layout_set`은 브리지·다중 결합 겹침과, S4까지는 central reduction 후보 시스템에만. 단일 고리는 P42 그대로(cyclooctyne). planner는 성분 전체 그래프를 받아 고리 밖 치환기도 센다. 새 질문 지점: 시스템·peel 단계·구성 고리마다. Chemifree 정책(REA에 없음): peel 고리는 앵커 결합을 가진 빌드된 고리의 중심 반대쪽. 200개 SMILES 가져오기 digest 고정값을 바꿨다(나프탈렌 조각이 이제 배치됨). 시험: `crates/domain/tests/layout_fused_{placement,refusals}.rs`, `crates/application/tests/layout_fused_operation.rs`. 다음: S4(spiro·central reduction).
+
 ## P43 S2: 고리 peel 계획 (T4)
 
 `crates/domain/src/layout/ring_peel.rs`(자식 priority·relations·centre·peel)가 S1 시스템마다 계획을 낸다. 작업 집합은 시스템의 기저 고리뿐이고(대체·파생 고리는 후보가 아니다), 거절 순서는 Bridged(고리 쌍이 결합 둘 이상 공유) → LargeRing(12원 초과) → NotRegular(S1 표시) → peel. regular 우선순위는 i32(입력 u16으로 증명), bridge 우선순위는 i64로 계산해 i32로 좁히며 넘치면 오류. 동률은 앞선 고리 id. S2의 모든 단계는 Regular다(브리지 peel은 P44). central reduction 후보(원소 번호 >10, 시스템 결합이 모두 단일 공유 결합, 둘 이상)를 표시만 한다. 모듈이 pub이라 `allow(dead_code)`는 필요 없어 S1 것까지 지웠다(clippy 확인). S3에 넘길 것: 단일 고리 시스템의 삼중 결합 끝(cyclooctyne)은 P42가 이미 그리므로 NotRegular를 적용하지 말 것, cubane·propellane 같은 비평면 코어는 S1 표시로는 regular라 S3에서 거절할 것, 요청 경로에 올리기 전에 중단 지점을 넣을 것(O(k³)). 시험: `crates/domain/tests/layout_ring_peel.rs`와 priority·relations 모듈 단위 시험. 다음: S3(융합 미리보기).

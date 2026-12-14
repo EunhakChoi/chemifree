@@ -1,10 +1,12 @@
 //! The completion path of the chain layout preview: coordinates for the components of a
 //! [`Preparation`], each of which is a tree.
 //!
-//! A layout component is a tree of units. Each layout atom outside a simple layout ring is an atom
-//! unit, and each simple ring is one ring unit, whose geometry the `ring` module gives. This module
-//! roots each component, ranks the children of every unit, and places the tree depth first. The
-//! layout module orders the components and places them one at a time.
+//! A layout component is a tree of units. Each layout atom outside a layout ring system is an atom
+//! unit, each simple ring is one ring unit, whose geometry the `ring` module gives, and each
+//! ortho-fused ring system of regular rings is one ring-system unit, which the `fused_unit` module
+//! places from the frame that `fused_frame` builds. This module roots each component, ranks the
+//! children of every unit, and places the tree depth first. The layout module orders the components
+//! and places them one at a time.
 //!
 //! # Conventions
 //!
@@ -29,14 +31,17 @@
 //!
 //! The children take the slots in rank order, so the first-ranked child takes the first slot. A
 //! ring member is not placed this way: the `ring` module places the units that hang from it, and
-//! never applies the linear rule to it.
+//! never applies the linear rule to it. A member of a ring-system unit is treated the same way, by
+//! the `fused_unit` module.
 //!
 //! # Codes and rank
 //!
 //! The canonical code of a rooted subtree is `(`, its label, `;`, the code of the bond to its
 //! parent, the codes of its children in byte order, and `)`. Equal codes mean the subtrees are
 //! isomorphic. A ring unit has the code of the `ring` module, which begins `{` and is built from
-//! the walk around the ring. A child of an atom may be a ring unit, so its code may begin `{`.
+//! the walk around the ring. A ring-system unit has the code of the `fused_unit` module, which
+//! begins `{#`. A child of an atom may be a ring unit or a ring-system unit, so its code may begin
+//! `{`.
 //!
 //! The label is `atom_label` in the layout module: six fields joined by `|`, namely the kind, the
 //! charge, the isotope, the hydrogens, the radical and the attachment points. The kind is an
@@ -68,26 +73,31 @@
 //! single atom is its own root, and an atom root with more than one unit has exactly one child
 //! unit.
 //!
-//! The first-ranked child continues the chain of its parent, unless it is a ring unit, in which
-//! case the chain ends at its parent. Every other child starts a new run. See the next section.
+//! The first-ranked child continues the chain of its parent, unless it is a ring unit or a
+//! ring-system unit, in which case the chain ends at its parent. Every other child starts a new
+//! run. See the next section.
 //!
 //! # Chains and rings
 //!
-//! Every layout atom of a component is in exactly one chain or one ring. Ring members belong to no
-//! chain, and no chain or ring is empty. The root unit, a chain or a ring, branches from the fixed
-//! anchor of an anchored component, or from nothing when the component is free. Every other chain
-//! or ring branches from its parent atom. Every exocyclic unit placed from a ring member starts a
-//! new chain or ring that branches from that member, the entry member included. Chains and rings
-//! are each listed in the order their first atoms are placed.
+//! Every layout atom of a component is in exactly one chain, one simple ring or one ring-system
+//! unit. Ring members belong to no chain, and no chain or ring is empty. A ring-system unit gives
+//! one ring row per ring, so a member shared by two of its rings is in both rows, and its rows are
+//! listed together in build order. The root unit, a chain, a ring or a ring-system unit, branches
+//! from the fixed anchor of an anchored component, or from nothing when the component is free.
+//! Every other chain or ring branches from its parent atom. Every exocyclic unit placed from a ring
+//! member starts a new chain or ring that branches from that member, the entry member included.
+//! Chains and rings are each listed in the order their first atoms are placed.
 //!
 //! # Placement
 //!
 //! A free component whose root is an atom of two or more atoms is laid out from the origin, with
 //! its root's single child at -30 degrees and sign -1. A free component whose root is a ring is
 //! laid out by the `ring` module, with the ring's centre at the origin and its entry at 0 degrees.
-//! The layout is then moved so that its centroid is the centroid of its before positions. A free
-//! single atom keeps its position exactly. For a free component of two or more atoms, the placed
-//! layout depends on the before positions only through their centroid.
+//! A free component whose root is a ring-system unit is laid out by the `fused_unit` module, with
+//! its entry's exterior bisector at 0 degrees. The layout is then moved so that its centroid is the
+//! centroid of its before positions. A free single atom keeps its position exactly. For a free
+//! component of two or more atoms, the placed layout depends on the before positions only through
+//! their centroid.
 //!
 //! An anchored component hangs from its fixed anchor `f`. Let `m` be the number of placed neighbours
 //! of `f`: its fixed neighbours that have a position, and the layout atoms bonded to `f` that were
@@ -118,9 +128,9 @@
 //!
 //! # Checkpoints
 //!
-//! The interrupt is asked before each atom is placed, and ring members are asked through the same
-//! placement step, so before each of them too. `place_with` also asks it once at the start of each
-//! component, and once per layout atom of its overlap scan.
+//! The interrupt is asked before each atom is placed, and ring and ring-system members are asked
+//! through the same placement step, so before each of them too. `place_with` also asks it once at
+//! the start of each component, and once per layout atom of its overlap scan.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, VecDeque};
@@ -130,8 +140,10 @@ use crate::document::{AtomId, BondId, BondOrder, Point};
 use crate::element::Element;
 use crate::states::{BondQuery, QueryBondOrder};
 
+use super::fused_frame::SystemFrame;
+use super::fused_unit::{self, SystemNode};
 use super::ring::{self, RingFrame, RingNode};
-use super::{Chain, Component, Halt, LayoutError, Preparation, neighbours};
+use super::{Chain, Component, Halt, LayoutError, Preparation, RingRole, RingRowKind, neighbours};
 
 /// An angle within this many steps of a multiple of 30 degrees is that multiple, and its direction
 /// is taken from the exact table.
@@ -183,11 +195,13 @@ pub(super) struct Node {
     children: Vec<Unit>,
 }
 
-/// A unit of a rooted tree: an atom that lies in no simple layout ring, with the subtree below it,
-/// or a simple layout ring, which the `ring` module places as one polygon.
+/// A unit of a rooted tree: an atom that lies in no layout ring, with the subtree below it; a
+/// simple layout ring, which the `ring` module places as one polygon; or a fused ring system, which
+/// the `fused_unit` module places as one unit.
 pub(super) enum Unit {
     Atom(Node),
     Ring(RingNode),
+    System(SystemNode),
 }
 
 impl Unit {
@@ -196,6 +210,7 @@ impl Unit {
         match self {
             Self::Atom(node) => node.code.as_str(),
             Self::Ring(ring) => ring.code.as_str(),
+            Self::System(system) => system.code.as_str(),
         }
     }
 
@@ -204,6 +219,7 @@ impl Unit {
         match self {
             Self::Atom(node) => node.height,
             Self::Ring(ring) => ring.height,
+            Self::System(system) => system.height,
         }
     }
 
@@ -212,14 +228,16 @@ impl Unit {
         match self {
             Self::Atom(node) => node.size,
             Self::Ring(ring) => ring.size,
+            Self::System(system) => system.size,
         }
     }
 
-    /// The identifier of this unit: its atom, or the entry atom of a ring.
+    /// The identifier of this unit: its atom, or the entry atom of a ring or of a ring system.
     pub(super) fn id(&self) -> AtomId {
         match self {
             Self::Atom(node) => node.atom,
             Self::Ring(ring) => ring.entry(),
+            Self::System(system) => system.entry,
         }
     }
 }
@@ -274,6 +292,8 @@ pub(super) struct Placed {
     pub(super) positions: Vec<(AtomId, Coord)>,
     pub(super) chains: Vec<Chain>,
     pub(super) rings: Vec<Chain>,
+    /// The role of each entry of `rings`, aligned with it.
+    pub(super) ring_roles: Vec<RingRole>,
 }
 
 /// Where a child goes: the direction of its bond from its parent, and its turn sign.
@@ -307,7 +327,9 @@ pub(super) fn root(prep: &Preparation, component: &Component) -> Result<Rooted, 
                     origin,
                 }),
                 boundary_order: code_from(prep, anchor.bond, anchor.fixed_atom),
-                tree: if prep.ring_of.contains_key(&boundary_atom) {
+                tree: if prep.ring_of.contains_key(&boundary_atom)
+                    || prep.fused_of.contains_key(&boundary_atom)
+                {
                     build(prep, boundary_atom, Some((anchor.fixed_atom, anchor.bond)))
                 } else {
                     build(prep, boundary_atom, None)
@@ -328,7 +350,8 @@ pub(super) fn root(prep: &Preparation, component: &Component) -> Result<Rooted, 
 
 /// Places `rooted`, given the layout atoms `placed` that come before it. An anchored component
 /// hangs from its anchor. A free component is laid out from the origin and then moved onto the
-/// centroid of its before positions.
+/// centroid of its before positions. `frames` are the frames of the fused ring systems, in the
+/// order of `Preparation::fused`.
 ///
 /// # Errors
 ///
@@ -336,17 +359,20 @@ pub(super) fn root(prep: &Preparation, component: &Component) -> Result<Rooted, 
 /// when `interrupt` stops the placement.
 pub(super) fn place(
     prep: &Preparation,
+    frames: &[SystemFrame],
     rooted: &Rooted,
     placed: &BTreeMap<AtomId, Coord>,
     interrupt: &dyn Interrupt,
 ) -> Result<Placed, Halt> {
     let mut placer = Placer {
         prep,
+        frames,
         interrupt,
         length: prep.bond_length_pt,
         positions: Vec::new(),
         chains: Vec::new(),
         rings: Vec::new(),
+        ring_roles: Vec::new(),
     };
     match rooted.anchored {
         Some(anchored) => placer.place_anchored(rooted, anchored, placed)?,
@@ -356,27 +382,35 @@ pub(super) fn place(
         positions: placer.positions,
         chains: placer.chains,
         rings: placer.rings,
+        ring_roles: placer.ring_roles,
     })
 }
 
-/// The run that an atom joins when it is placed: an index into the chains, or into the rings.
+/// The run that an atom joins when it is placed: an index into the chains, or into the rings. An
+/// atom of a ring-system unit joins no run, because `place_system` records the rows of the system.
 #[derive(Clone, Copy)]
 enum Run {
     Chain(usize),
     Ring(usize),
+    System,
 }
 
 /// The state of one component's placement.
 struct Placer<'a> {
     prep: &'a Preparation,
+    /// The frames of the fused ring systems, indexed as `Preparation::fused`.
+    frames: &'a [SystemFrame],
     interrupt: &'a dyn Interrupt,
     /// The document's bond length in pt.
     length: f64,
     positions: Vec<(AtomId, Coord)>,
     /// The chains of the component. A chain is never empty.
     chains: Vec<Chain>,
-    /// The rings of the component, which hold the ring members. A ring is never empty.
+    /// The rings of the component: the simple rings, and the rows of the ring-system units. A ring
+    /// is never empty.
     rings: Vec<Chain>,
+    /// The role of each entry of `rings`, aligned with it.
+    ring_roles: Vec<RingRole>,
 }
 
 impl Placer<'_> {
@@ -387,6 +421,7 @@ impl Placer<'_> {
         match run {
             Run::Chain(index) => self.chains[index].atoms.push(atom),
             Run::Ring(index) => self.rings[index].atoms.push(atom),
+            Run::System => {}
         }
         Ok(())
     }
@@ -402,12 +437,13 @@ impl Placer<'_> {
     }
 
     /// Starts a ring that branches from `branch_from`, or from nothing for the ring of a free root,
-    /// and returns its index.
-    fn start_ring(&mut self, branch_from: Option<AtomId>) -> usize {
+    /// with its role, and returns its index.
+    fn start_ring(&mut self, branch_from: Option<AtomId>, role: RingRole) -> usize {
         self.rings.push(Chain {
             atoms: Vec::new(),
             branch_from,
         });
+        self.ring_roles.push(role);
         self.rings.len() - 1
     }
 
@@ -435,7 +471,8 @@ impl Placer<'_> {
     }
 
     /// Places `unit`, the first-ranked child of `parent`, at `origin` in the direction of `slot`.
-    /// An atom continues `chain`. A ring leaves `chain` at `parent` and starts a ring of its own.
+    /// An atom continues `chain`. A ring or a ring-system unit leaves `chain` at `parent` and
+    /// starts its rows of its own.
     fn place_continuing(
         &mut self,
         unit: &Unit,
@@ -454,12 +491,13 @@ impl Placer<'_> {
                 let frame = ring::entered_frame(ring, origin, slot, self.length);
                 self.place_ring(ring, &frame, Some(parent))
             }
+            Unit::System(node) => self.place_entered_system(node, origin, slot, parent),
         }
     }
 
     /// Places `unit`, a child of `parent` that starts a new run, at `origin` in the direction of
-    /// `slot`. An atom starts a chain that branches from `parent`, and a ring starts a ring that
-    /// does.
+    /// `slot`. An atom starts a chain that branches from `parent`, and a ring or a ring-system unit
+    /// starts its rows, which branch from `parent`.
     fn place_branch(
         &mut self,
         unit: &Unit,
@@ -478,7 +516,23 @@ impl Placer<'_> {
                 let frame = ring::entered_frame(ring, origin, slot, self.length);
                 self.place_ring(ring, &frame, Some(parent))
             }
+            Unit::System(node) => self.place_entered_system(node, origin, slot, parent),
         }
+    }
+
+    /// Places the ring-system unit `node`, a child of `parent`, entered at `origin` in the
+    /// direction of `slot`.
+    fn place_entered_system(
+        &mut self,
+        node: &SystemNode,
+        origin: Coord,
+        slot: Slot,
+        parent: AtomId,
+    ) -> Result<(), Halt> {
+        let frame = &self.frames[node.system];
+        let placement =
+            fused_unit::entered_placement(self.prep, node, frame, origin, slot, self.length);
+        self.place_system(node, &placement, Some(parent))
     }
 
     /// Places a ring from its frame as a run that branches from `branch_from`: first its members in
@@ -489,7 +543,13 @@ impl Placer<'_> {
         frame: &RingFrame,
         branch_from: Option<AtomId>,
     ) -> Result<(), Halt> {
-        let record = self.start_ring(branch_from);
+        // A simple ring is a ring system of one ring, so its row is the core (D2).
+        let role = RingRole {
+            system: self.prep.ring_systems[self.prep.ring_of[&ring.entry()]],
+            kind: RingRowKind::Core,
+            peel_index: 0,
+        };
+        let record = self.start_ring(branch_from, role);
         for (member, &at) in ring.members.iter().zip(&frame.positions) {
             self.put(member.atom, at, Run::Ring(record))?;
         }
@@ -499,6 +559,50 @@ impl Placer<'_> {
                 member.children.len(),
                 "a ring member takes one slot for each unit that hangs from it"
             );
+            for (child, &slot) in member.children.iter().zip(slots) {
+                self.place_branch(child, at, slot, member.atom)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Places a ring-system unit from its placement: every member, then one row per ring of the
+    /// system in build order, then the units that hang from each member, member by member in
+    /// ascending order. Each row names its cycle, so no member is recorded in a row by `put`.
+    fn place_system(
+        &mut self,
+        node: &SystemNode,
+        placement: &fused_unit::SystemPlacement,
+        branch_from: Option<AtomId>,
+    ) -> Result<(), Halt> {
+        // The entry goes first, then the other members ascending.
+        let members = node.members.iter().zip(&placement.positions);
+        for (member, &at) in members.clone().filter(|(m, _)| m.atom == node.entry) {
+            self.put(member.atom, at, Run::System)?;
+        }
+        for (member, &at) in members.filter(|(m, _)| m.atom != node.entry) {
+            self.put(member.atom, at, Run::System)?;
+        }
+        let frames = self.frames;
+        let system = self.prep.fused[node.system].index;
+        for (peel_index, cycle) in frames[node.system].rings.iter().enumerate() {
+            let kind = if peel_index == 0 {
+                RingRowKind::Core
+            } else {
+                RingRowKind::Fused
+            };
+            self.rings.push(Chain {
+                atoms: cycle.clone(),
+                branch_from,
+            });
+            self.ring_roles.push(RingRole {
+                system,
+                kind,
+                peel_index,
+            });
+        }
+        let placed = node.members.iter().zip(&placement.positions);
+        for ((member, &at), slots) in placed.zip(&placement.slots) {
             for (child, &slot) in member.children.iter().zip(slots) {
                 self.place_branch(child, at, slot, member.atom)?;
             }
@@ -545,6 +649,12 @@ impl Placer<'_> {
                 self.place_ring(ring, &frame, None)?;
                 self.recentre(first)
             }
+            Unit::System(node) => {
+                let frame = &self.frames[node.system];
+                let placement = fused_unit::root_placement(self.prep, node, frame);
+                self.place_system(node, &placement, None)?;
+                self.recentre(first)
+            }
         }
     }
 
@@ -583,7 +693,7 @@ impl Placer<'_> {
                 turn: -1,
             },
             [only] => {
-                let beta = angle_of(origin, *only);
+                let beta = bearing(origin, *only);
                 let plus = beta + SIDE_DEGREES;
                 let minus = beta - SIDE_DEGREES;
                 let clear_plus = self.clearance(along(origin, plus, self.length), fixed, placed);
@@ -636,11 +746,17 @@ impl Placer<'_> {
 }
 
 /// The unit of `prep`'s layout tree that `atom` belongs to, built from `parent`, which is `None` at
-/// a root. A simple ring is built by the `ring` module, which builds the units that hang from its
-/// members. An atom's children are the layout atoms bonded to it, except its parent, so a boundary
-/// bond is never followed. The layout components are trees of units, which `prepare` guarantees, so
-/// the recursion ends.
+/// a root. A simple ring is built by the `ring` module, and a ring-system unit by the `fused_unit`
+/// module; each builds the units that hang from its members. An atom's children are the layout
+/// atoms bonded to it, except its parent, so a boundary bond is never followed. The layout
+/// components are trees of units, which `prepare` guarantees, so the recursion ends.
 fn build(prep: &Preparation, atom: AtomId, parent: Option<(AtomId, BondId)>) -> Unit {
+    if prep.fused_of.contains_key(&atom) {
+        return Unit::System(match parent {
+            Some(parent) => fused_unit::entered(prep, atom, parent),
+            None => fused_unit::rooted(prep, atom),
+        });
+    }
     if prep.ring_of.contains_key(&atom) {
         return Unit::Ring(match parent {
             Some(parent) => ring::entered(prep, atom, parent),
@@ -725,8 +841,9 @@ fn free_root(prep: &Preparation, component: &Component) -> (AtomId, Unit) {
     (tree.id(), tree)
 }
 
-/// The ends of the longest paths of `component`, ascending, counted in unit edges. A simple ring is
-/// one unit, so it is an end once, under its representative atom (see `unit_of`).
+/// The ends of the longest paths of `component`, ascending, counted in unit edges. A simple ring or
+/// a ring-system unit is one unit, so it is an end once, under its representative atom (see
+/// `unit_of`).
 ///
 /// The unit tree is a tree, so the eccentricity of a unit is the greater of its distances to the
 /// two ends `a` and `b` of any one longest path, and the ends are the units whose eccentricity is
@@ -760,12 +877,22 @@ fn farthest(depths: &BTreeMap<AtomId, usize>) -> (AtomId, usize) {
         .expect("a search reaches its start atom")
 }
 
-/// The atom that stands for the unit of `atom`: the smallest member of its simple ring, or the atom
-/// itself.
+/// The ascending atoms of the simple ring or ring-system unit that holds `atom`, or `None` when
+/// `atom` is a unit of its own.
+fn block_of(prep: &Preparation, atom: AtomId) -> Option<&[AtomId]> {
+    match prep.ring_of.get(&atom) {
+        Some(&index) => Some(prep.rings[index].as_slice()),
+        None => prep
+            .fused_of
+            .get(&atom)
+            .map(|&index| prep.fused[index].atoms.as_slice()),
+    }
+}
+
+/// The atom that stands for the unit of `atom`: the smallest member of its simple ring or
+/// ring-system unit, or the atom itself.
 fn unit_of(prep: &Preparation, atom: AtomId) -> AtomId {
-    prep.ring_of
-        .get(&atom)
-        .map_or(atom, |&index| prep.rings[index][0])
+    block_of(prep, atom).map_or(atom, |atoms| atoms[0])
 }
 
 /// The number of unit edges from the unit of `start` to the unit of each layout atom of its
@@ -776,11 +903,9 @@ fn distances(prep: &Preparation, start: AtomId) -> BTreeMap<AtomId, usize> {
     let mut depths = BTreeMap::from([(start, 0)]);
     let mut queue: VecDeque<(AtomId, usize)> = VecDeque::from([(start, 0)]);
     while let Some((current, depth)) = queue.pop_front() {
-        let members = match prep.ring_of.get(&current) {
-            Some(&index) => prep.rings[index].clone(),
-            None => vec![current],
-        };
-        for atom in members {
+        let lone = [current];
+        let members = block_of(prep, current).unwrap_or(&lone);
+        for &atom in members {
             for &(other, _) in neighbours(&prep.adjacency, atom) {
                 let next = unit_of(prep, other);
                 if prep.layout_atoms.contains(&other)
@@ -863,7 +988,7 @@ fn side_rank(offset: f64, turn: i8) -> u8 {
 fn widest_gap(origin: Coord, around: &[Coord]) -> Slot {
     let mut angles: Vec<f64> = around
         .iter()
-        .map(|at| normalized(angle_of(origin, *at)))
+        .map(|at| normalized(bearing(origin, *at)))
         .collect();
     angles.sort_by(f64::total_cmp);
     let mut gaps: Vec<(f64, f64)> = angles
@@ -888,13 +1013,13 @@ fn widest_gap(origin: Coord, around: &[Coord]) -> Slot {
 }
 
 /// The direction in `[0, 360)` that names the same direction as `degrees`.
-fn normalized(degrees: f64) -> f64 {
+pub(super) fn normalized(degrees: f64) -> f64 {
     let wrapped = degrees.rem_euclid(360.0);
     if wrapped >= 360.0 { 0.0 } else { wrapped }
 }
 
-/// The direction from `origin` to `at`, in degrees.
-fn angle_of(origin: Coord, at: Coord) -> f64 {
+/// The direction from `origin` to `at`, in degrees as `atan2` gives it, in `(-180, 180]`.
+pub(super) fn bearing(origin: Coord, at: Coord) -> f64 {
     (at.y - origin.y).atan2(at.x - origin.x).to_degrees()
 }
 

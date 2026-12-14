@@ -576,22 +576,23 @@ fn the_selected_nonzero_record_keeps_its_source_coordinates() -> TestResult {
 }
 
 #[test]
-fn a_fused_ring_stays_on_the_grid_and_the_next_component_packs_after_it() -> TestResult {
-    // Kekule naphthalene as atoms 1-10 (two fused six-membered rings), then ethane as atoms 11 and 12.
+fn a_bridged_ring_stays_on_the_grid_and_the_next_component_packs_after_it() -> TestResult {
+    // Adamantane as atoms 1-10 (a bridged system of four six-membered rings), then ethane as atoms 11 and 12.
     let (app, _directory, id) = setup()?;
     let atoms = [("C", 0.0, 0.0, 0.0); 12];
-    let bonds: [(usize, usize, u8, u8); 12] = [
-        (1, 2, 2, 0),
+    let bonds: [(usize, usize, u8, u8); 13] = [
+        (1, 2, 1, 0),
         (2, 3, 1, 0),
-        (3, 4, 2, 0),
+        (3, 4, 1, 0),
         (4, 5, 1, 0),
-        (5, 10, 2, 0),
-        (10, 1, 1, 0),
         (5, 6, 1, 0),
-        (6, 7, 2, 0),
+        (6, 1, 1, 0),
+        (6, 7, 1, 0),
         (7, 8, 1, 0),
-        (8, 9, 2, 0),
-        (9, 10, 1, 0),
+        (8, 9, 1, 0),
+        (8, 10, 1, 0),
+        (9, 2, 1, 0),
+        (10, 4, 1, 0),
         (11, 12, 1, 0),
     ];
     let source = mol(HEADER_2D, &atoms, &bonds);
@@ -607,7 +608,7 @@ fn a_fused_ring_stays_on_the_grid_and_the_next_component_packs_after_it() -> Tes
     assert_positions(
         &imported_positions(&done)?,
         &expected,
-        "naphthalene and ethane",
+        "adamantane and ethane",
     );
     let uncovered = items(&done, "loss_report")?
         .iter()

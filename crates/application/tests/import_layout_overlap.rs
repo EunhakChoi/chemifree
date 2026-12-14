@@ -48,7 +48,7 @@ const TTBM_BONDS: [(usize, usize); 16] = [
     (14, 17),
 ];
 /// The reason of the report for TTBM's four pairs.
-const TTBM_REASON: &str = "Non-bonded atom pairs closer than 0.3 bond lengths in the generated layout (chemifree-chain-layout-2): 4 (3-13, 4-17, 8-12, 9-16). Overlaps are reported, not resolved; the generated positions are kept.";
+const TTBM_REASON: &str = "Non-bonded atom pairs closer than 0.3 bond lengths in the generated layout (chemifree-chain-layout-3): 4 (3-13, 4-17, 8-12, 9-16). Overlaps are reported, not resolved; the generated positions are kept.";
 /// Header line 2 of a record that declares 2D: its dimensional code is bytes 20-21.
 const HEADER_2D: &str = "     RDKit          2D";
 
@@ -285,7 +285,7 @@ fn close_pairs(document: &Value) -> TestResult<Vec<(usize, usize)>> {
 /// CONTRACT (P48 S4) gives.
 fn overlap_reason(count: usize, listed: &str) -> String {
     format!(
-        "Non-bonded atom pairs closer than 0.3 bond lengths in the generated layout (chemifree-chain-layout-2): {count} ({listed}). Overlaps are reported, not resolved; the generated positions are kept."
+        "Non-bonded atom pairs closer than 0.3 bond lengths in the generated layout (chemifree-chain-layout-3): {count} ({listed}). Overlaps are reported, not resolved; the generated positions are kept."
     )
 }
 

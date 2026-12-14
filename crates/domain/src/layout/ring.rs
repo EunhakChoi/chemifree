@@ -289,7 +289,12 @@ fn circumradius(length: f64, size: usize) -> f64 {
 /// The offsets, in degrees, of `count` slots in the exterior wedge of a `size`-gon, sorted as the
 /// slots of `chain` are sorted for a turn sign of `turn`.
 fn exterior_offsets(size: usize, count: usize, turn: i8) -> Vec<f64> {
-    let wedge = 180.0 + 360.0 / size as f64;
+    wedge_offsets(180.0 + 360.0 / size as f64, count, turn)
+}
+
+/// The offsets, in degrees, of `count` slots in an exterior wedge of `wedge` degrees, sorted as the
+/// slots of `chain` are sorted for a turn sign of `turn`.
+pub(super) fn wedge_offsets(wedge: f64, count: usize, turn: i8) -> Vec<f64> {
     let mut offsets: Vec<f64> = (1..=count)
         .map(|step| -wedge / 2.0 + wedge * step as f64 / (count + 1) as f64)
         .collect();
@@ -299,7 +304,7 @@ fn exterior_offsets(size: usize, count: usize, turn: i8) -> Vec<f64> {
 
 /// The slot at `offset` degrees from `bisector`. Its turn sign is the side of the offset, or `turn`
 /// at offset 0.
-fn exterior_slot(bisector: f64, offset: f64, turn: i8) -> Slot {
+pub(super) fn exterior_slot(bisector: f64, offset: f64, turn: i8) -> Slot {
     Slot {
         angle: bisector + offset,
         turn: if offset.abs() <= TIE_TOLERANCE {
