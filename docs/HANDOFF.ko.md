@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 마감
+
+P37(기하 객체·3D 좌표·측정 주석)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-14). #335–#345로 납품했고 마지막 병합은 `9563fdbc`이며 main CI run 49208116937이 성공했다. 추적은 MODEL-01.geometry-references, MODEL-04.geometry-3d, RENDER-01.geometry-marks, LAYOUT-03.orbital-placement를 implemented로 더하고 네 요구사항의 rest에서 P37을 뺐다(요구사항 상태 집계는 그대로, 부분 129개). 3D 구조 생성 엔진은 없고, 한계와 근거는 `docs/verification/p37-completion.md`에 있다. T3(편집기 출력: P38, P39, P40, P36, P37)이 완료됐으며 다음은 T4(배치 전체: P43–P47, 사용자 요청이 있을 때)이고, MCP D4 대체 경로는 남은 트랙을 모두 마친 뒤에 한다.
+
 ## P37 S4b: 웹 Place orbital 카드
 
 `editor/orbital-place.ts`(선택 순서 역할 판정, 누를 때 스냅샷, `place_orbital` 하나)와 `components/orbital-place-card.tsx`를 기하·측정 카드 옆에 붙였다. `AddActionGroup`에 선택 prop `unavailableLabel`을 더해 목록 이름을 "Unavailable orbital placement"로 했다. 종류·채움 기본값은 오비탈 도구의 현재 선택을 마운트 때 복사한다. 웹 corpus의 place_orbital reject 덮어쓰기는 지웠다. 남긴 것: 카드는 원자를 활성 배치로 제한한다(서비스는 여러 배치 허용), 편집 뒤 선택 순서가 문서 순서로 바뀌는 기존 동작. 시험: `scripts/web-orbital-place-client-check.mjs`, `test:browser:orbital-place`. 다음: S5(P37 마감).
@@ -1450,7 +1454,7 @@ CI는 실행 중인 전역 npm을 교체하지 않는다. 별도 runner-temporar
 
 ## 추적 현황
 
-현재 집계: 요구사항 33개(partial 23, not_implemented 10) · 부분 125개(implemented 80, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 23, not_implemented 10) · 부분 129개(implemented 84, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 이 커밋 기준 partial 요구사항은 MODEL-01, MODEL-02, MODEL-03, MODEL-04, CODEC-01, CODEC-02, CODEC-03, CODEC-05, CODEC-06, OPS-01, OPS-02, CHEM-01, CHEM-02, STEREO-01, LAYOUT-01, LAYOUT-02, LAYOUT-03, RENDER-01, RENDER-02, STYLE-01, API-01, QUALITY-01, CLEANROOM-01이고 나머지는 not_implemented다. 상태는 기록한 판단이며 검사가 판단의 옳음을 보장하지 않는다. 공개 저장소에 개인·공급자 자료가 없다는 점(CLEANROOM-01.2)과 사례 작성의 독립성(QUALITY-01.2)은 자동 검사가 없어 unverified다.
 
