@@ -1853,7 +1853,7 @@
    "acceptance": "융합·spiro·다중 고리의 연결·길이·후보 순서·동률과 수치 피연산자 경계를 대조한다.",
    "kind": "core",
    "id": "P43",
-   "status": "planned",
+   "status": "in_progress",
    "layers": [
     "presentation",
     "logic",
@@ -1861,7 +1861,8 @@
    ],
    "depends_on": [
     "P42"
-   ]
+   ],
+   "note": "P43 계획(2026-12-14, 조언자 Opus·Sonnet, REA spec phase7 고리 계약을 따름; 사용자: 동률은 REA 카탈로그 id 순서(번호 불변성의 예외), spiro는 바깥 쉐기 이등분). 범위: 고리 쌍마다 공유 결합 1개 이하인 3–12원 융합·spiro·central reduction, 브리지(P44)·12원 초과(P46)·정다각형 불가 코어는 거절. 순서 S1 고리 카탈로그·시스템, S2 peel 계획, S3 융합 미리보기, S4 spiro·central reduction, S5 적용·웹·문서. S1(2026-12-14): 도메인 내부 고리 카탈로그(낮은 rank 기저·부분집합 정련·10만 비교 한도, 높은 rank 생성기, 프로필 0/1/4, 파생 깊이 3)와 공유 결합 시스템·spiro 접합·정다각형 호환 표시. 공개 계약 변화 없음."
   },
   {
    "phase": "layout",

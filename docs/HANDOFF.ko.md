@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P43 S1: 고리 카탈로그·시스템 (T4)
+
+T4 시작. 결정은 roadmap P43 note에 있다(REA `spec/phase7-ring-*`·`phase7-layout-ring-*-contract.md`를 행동 설명으로만 읽음). `crates/domain/src/layout/ring_catalog.rs`(자식 bits·classifier·prepare·sort·low_rank·topology·derived·high_rank·assemble)가 성분별 rank r=E−V+1로 r≤9는 기본 기저와 부분집합 정련(비교 10만 번 한도, 넘으면 현재 기저 유지·Tripped 보고), r>9는 경로 전선 생성기(경로 10만 한도, 넘으면 search_limit)로 카탈로그를 만들고, 프로필 0(기저)·1(초기)·4(파생 깊이 3, 후보 10만 한도)를 준다. `layout/ring_system.rs`는 공유 결합 시스템, 다른 시스템 사이 spiro 접합, 정다각형 호환(다중 결합 공유·삼중 결합 끝·고리 안 TRANS 이중 결합) 표시를 준다. 아직 호출자가 없어 두 모듈에 `allow(dead_code)`를 달았다(S2에서 지운다). 공개 계약·모델은 그대로. 남긴 것: 높은 rank 생성기의 일부 동률 처리와 introsort 순열은 REA 사례와 직접 대조하지 않았다(불변식만 검사), 같은 시스템 안 원자 접촉은 기록하지 않는다(REA는 기록). 시험: `crates/domain/tests/layout_ring_catalog.rs`, `layout_ring_systems.rs`. 다음: S2(peel 계획).
+
 ## P37 마감
 
 P37(기하 객체·3D 좌표·측정 주석)을 문서화한 한계와 함께 `done`으로 닫았다(2026-12-14). #335–#345로 납품했고 마지막 병합은 `9563fdbc`이며 main CI run 49208116937이 성공했다. 추적은 MODEL-01.geometry-references, MODEL-04.geometry-3d, RENDER-01.geometry-marks, LAYOUT-03.orbital-placement를 implemented로 더하고 네 요구사항의 rest에서 P37을 뺐다(요구사항 상태 집계는 그대로, 부분 129개). 3D 구조 생성 엔진은 없고, 한계와 근거는 `docs/verification/p37-completion.md`에 있다. T3(편집기 출력: P38, P39, P40, P36, P37)이 완료됐으며 다음은 T4(배치 전체: P43–P47, 사용자 요청이 있을 때)이고, MCP D4 대체 경로는 남은 트랙을 모두 마친 뒤에 한다.
