@@ -54,7 +54,7 @@ P33k의 `test:browser:clipboard-integration`은 production panel/hook/client→�
 
 Instance 복제·enhanced-stereo-group graph 복사·global shortcut·custom MIME·external Cut·Windows/OLE는 bounded P33 밖이다. 이 완료는 형식 전체/모든 내부 객체의 clipboard 지원을 뜻하지 않는다. 기존 conformance 보고서 집계는 재실행 없이 유지한다. CODEC-06.rest·OPS-01.rest·OPS-02.rest의 open follow-up에서는 완료된 P33을 제거한다. 고급 형식/통합 파일·text UX는 기존 codec 후속과 P48, 전문 객체의 포함/선택은 P72, 정리·키보드 UI는 P47/P85, 전문 scene/reaction 변경 집합은 해당 기존 후속에 남긴다. 선언된 native 복제/shortcut 제한에 새 구현 약속을 임의로 부여하지 않는다.
 
-현재 집계: 요구사항 33개(partial 23, not_implemented 10) · 부분 125개(implemented 80, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
+현재 집계: 요구사항 33개(partial 23, not_implemented 10) · 부분 129개(implemented 84, partial 10, unverified 2, not_implemented 33) · conformance 사례 130개(passed 130: accept 94·reject 36, not_run 0, failed 0) · 공개 선언 2914개(구현 0, 단일 계획 할당 0)
 
 위 줄은 추적 파일과 기록된 실행에서 계산한 값이며, `npm run test:traceability`가 이 문서와 HANDOFF.ko.md에 정확히 같은 줄이 한 번씩 있는지 확인한다.
 
@@ -166,6 +166,8 @@ cargo test -p chemifree-conformance   # runner 단위·통합 테스트
 ## 갱신 규칙
 
 bounded P35 완료 후 `MODEL-01.rest`·`RENDER-01.rest`·`STYLE-01.rest`는 P35를 열린 후속에서 제외한다. 남은 advanced scene/graphic style은 P36, geometric references는 P37, general shaping/bounds/clip/SVG는 P38, pages/settings는 P40, reaction-role/mapping references는 P49에 연결하며 기존 prediction/NMR/carrier 후속은 유지한다. P38을 임의 atom-text parser나 미정 label editor의 구현 약속으로 확대하지 않는다. 정확한 대상·범위는 [P35 감사의 후속 대조](verification/p35-completion-audit.md#documentation-integration-checks-still-required)에 기록했다. 이는 추적 경로 수정이며 미구현 요구사항을 완료 처리하거나 적합성 결과를 생성한 것이 아니다.
+
+bounded P37 완료 후 `MODEL-01.rest`·`MODEL-04.rest`·`RENDER-01.rest`·`LAYOUT-03.rest`는 P37을 열린 후속에서 제외하고, 납품한 범위는 `MODEL-01.geometry-references`·`MODEL-04.geometry-3d`·`RENDER-01.geometry-marks`·`LAYOUT-03.orbital-placement`로 기록했다(근거 docs/verification/p37-completion.md). 3D 구조 생성·conformer·constraint 풀이·CDXML geometry 가져오기는 구현하지 않았고, LAYOUT-03의 고리·템플릿·탐색·점수 규칙은 P43–P47에 남는다.
 
 - 사례를 더하거나 바꾸면 `npm run conformance:record`로 기록을 다시 쓰고, 바뀐 결과를 검토해 함께 커밋한다. 기록은 LF로 고정한다(.gitattributes).
 - 기능을 구현하면 해당 부분의 상태·구현 경로·근거를 바꾸고 후속 계획을 지운다. 구현되지 않은 나머지는 catch-all에 남긴다. 근거는 `case:`나 `check:`만 쓴다.

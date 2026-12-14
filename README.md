@@ -457,6 +457,8 @@ P35 remains `in_progress`; execution and both reviews are pending. Historical: t
 
 P36 is done within documented limits (2026-12-12; [completion record](docs/verification/p36-completion.md)): the P36a-k and T3 close slices below are historical records, and later `in_progress` wording in them describes the time each slice was written.
 
+P37 is done within documented limits (2026-12-14; [completion record](docs/verification/p37-completion.md)): stored 3D atom coordinates (kept by MOL/SDF, CDXML, CDX and the native format), reference-based geometry objects, distance, angle and dihedral measurement annotations with drawing, and a one-shot orbital placement, each with web tools. No 3D structure generation, conformer search or constraint solving is implemented, and CDXML geometry objects are not imported. The P37 sections of the CONTRACT define the scope.
+
 P36a adds a bounded candidate for editing an existing line, arrow or rectangle's
 two stored points through `update_graphic_points` and the **Graphic endpoints**
 panel. Finite coordinates within inclusive±100000 pt may be reversed or coincident;
