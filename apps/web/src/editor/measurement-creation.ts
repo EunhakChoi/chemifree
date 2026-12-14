@@ -1,6 +1,6 @@
-import { geometryIndex } from '@/editor/geometry-creation'
+import { resolveSelection, type PlannedBasis } from '@/editor/geometry-creation'
 import type { Command, DocumentView } from '@/lib/document-contract'
-import type { GeometryBasis, GeometryKind, MeasurementKind } from '@/lib/document-contract/model'
+import type { GeometryBasis, MeasurementKind } from '@/lib/document-contract/model'
 
 /** The name each measurement kind is shown with in the inspector, the scene list and the add card. */
 export const MEASUREMENT_KIND_LABELS: Readonly<Record<MeasurementKind, string>> = {
@@ -31,23 +31,7 @@ export const MEASUREMENT_REASONS = {
   dihedral: 'Needs exactly 4 points.',
 } as const
 
-/** The role a basis fills in a measurement (CONTRACT.md "Measurements (P37 S3a)"). */
-type BasisRole = 'point' | 'line' | 'plane'
-
-/** One selected item in click order: the role it fills and the basis it names. */
-interface PlannedBasis {
-  role: BasisRole
-  basis: GeometryBasis
-}
-
 export type MeasurementBasisPlan = { basis: GeometryBasis[] } | { reason: string }
-
-/** The role a geometry object fills in a measurement; a normal fills none, so it is null. */
-function measurementRole(shape: GeometryKind): BasisRole | null {
-  if (shape === 'line') return 'line'
-  if (shape === 'plane') return 'plane'
-  return shape === 'normal' ? null : 'point'
-}
 
 /** The bases of `count` entries that are all points, in the selection order; null otherwise. */
 function pointBasis(entries: readonly PlannedBasis[], count: number): GeometryBasis[] | null {
@@ -84,26 +68,15 @@ const BASIS_BY_KIND: Readonly<Record<MeasurementKind, (entries: readonly Planned
  */
 export function measurementBasisPlan(document: DocumentView, ordered: readonly string[], instance: string | null, kind: MeasurementKind): MeasurementBasisPlan {
   if (ordered.length === 0) return { reason: MEASUREMENT_REASONS.empty }
-  if (new Set(ordered).size !== ordered.length) return { reason: MEASUREMENT_REASONS.duplicate }
-  const { atoms, geometry, measurements } = geometryIndex(document)
-  if (ordered.some((id) => measurements.has(id))) return { reason: MEASUREMENT_REASONS.measurement }
-  if (ordered.some((id) => !atoms.has(id) && !geometry.has(id))) return { reason: MEASUREMENT_REASONS.other }
-  if (ordered.some((id) => geometry.get(id)?.geometry === 'normal')) return { reason: MEASUREMENT_REASONS.normal }
-  const placed = instance === null ? undefined : document.scene?.instances.find((item) => item.id === instance)
-  const entries: PlannedBasis[] = []
-  for (const id of ordered) {
-    const object = geometry.get(id)
-    if (object === undefined) {
-      if (placed === undefined) return { reason: MEASUREMENT_REASONS.noPlacement }
-      if (!placed.positions.some((position) => position.atom === id)) return { reason: `Atom ${id} is not in the active placement.` }
-      entries.push({ role: 'point', basis: { instance: placed.id, atom: id } })
-    } else {
-      const role = measurementRole(object.geometry)
-      if (role === null) return { reason: MEASUREMENT_REASONS.normal }
-      entries.push({ role, basis: { object: id } })
-    }
-  }
-  const basis = BASIS_BY_KIND[kind](entries)
+  const resolved = resolveSelection(document, ordered, instance, {
+    duplicate: MEASUREMENT_REASONS.duplicate,
+    measurement: MEASUREMENT_REASONS.measurement,
+    other: MEASUREMENT_REASONS.other,
+    noPlacement: MEASUREMENT_REASONS.noPlacement,
+    refused: [['normal', MEASUREMENT_REASONS.normal]],
+  })
+  if ('reason' in resolved) return resolved
+  const basis = BASIS_BY_KIND[kind](resolved.items)
   return basis === null ? { reason: MEASUREMENT_REASONS[kind] } : { basis }
 }
 

@@ -93,30 +93,66 @@ export function geometryIndex(document: DocumentView): { atoms: Set<string>; geo
   return { atoms, geometry, measurements }
 }
 
+/** The role a selected item fills: a line, a plane, or a point (an atom, or any other geometry object). */
+export type BasisRole = 'point' | 'line' | 'plane'
+
+/** One selected item in selection order: the role it fills and the basis it names. */
+export interface PlannedBasis {
+  role: BasisRole
+  basis: GeometryBasis
+}
+
+/** The reasons a caller gives for the refusals the shared resolver finds; a missing `duplicate` or `measurement` skips that check. */
+export interface SelectionReasons {
+  duplicate?: string
+  measurement?: string
+  other: string
+  noPlacement: string
+  /** Geometry shapes the caller refuses, checked in this order over the whole selection before any item is resolved. */
+  refused: ReadonlyArray<readonly [GeometryKind, string]>
+}
+
+/**
+ * The selection resolved to roles and bases in its order, or the reason it resolves to none. Atoms join the active placement
+ * and a geometry object keeps its id. The caller checks arity first and applies its own role rules to the items.
+ */
+export function resolveSelection(document: DocumentView, ordered: readonly string[], instance: string | null, reasons: SelectionReasons): { items: PlannedBasis[] } | { reason: string } {
+  if (reasons.duplicate !== undefined && new Set(ordered).size !== ordered.length) return { reason: reasons.duplicate }
+  const { atoms, geometry, measurements } = geometryIndex(document)
+  if (reasons.measurement !== undefined && ordered.some((id) => measurements.has(id))) return { reason: reasons.measurement }
+  if (ordered.some((id) => !atoms.has(id) && !geometry.has(id))) return { reason: reasons.other }
+  for (const [shape, reason] of reasons.refused) {
+    if (ordered.some((id) => geometry.get(id)?.geometry === shape)) return { reason }
+  }
+  const placed = instance === null ? undefined : document.scene?.instances.find((item) => item.id === instance)
+  const items: PlannedBasis[] = []
+  for (const id of ordered) {
+    const object = geometry.get(id)
+    if (object === undefined) {
+      if (placed === undefined) return { reason: reasons.noPlacement }
+      if (!placed.positions.some((position) => position.atom === id)) return { reason: `Atom ${id} is not in the active placement.` }
+      items.push({ role: 'point', basis: { instance: placed.id, atom: id } })
+    } else {
+      items.push({ role: object.geometry === 'line' || object.geometry === 'plane' ? object.geometry : 'point', basis: { object: id } })
+    }
+  }
+  return { items }
+}
+
 /**
  * The basis `kind` takes from the selection, in the selection's order, or the reason it takes none. Atoms join the active
  * placement; a geometry object keeps its id. A plane is a basis only of a normal, and a line or normal is never a basis.
  */
 export function geometryBasisPlan(document: DocumentView, ordered: readonly string[], instance: string | null, kind: GeometryKind): GeometryBasisPlan {
   if (ordered.length === 0) return { reason: GEOMETRY_REASONS.empty }
-  const { atoms, geometry } = geometryIndex(document)
-  if (ordered.some((id) => !atoms.has(id) && !geometry.has(id))) return { reason: GEOMETRY_REASONS.other }
-  if (ordered.some((id) => {
-    const shape = geometry.get(id)?.geometry
-    return shape === 'line' || shape === 'normal'
-  })) return { reason: GEOMETRY_REASONS.lineOrNormal }
-  const placed = instance === null ? undefined : document.scene?.instances.find((item) => item.id === instance)
-  const points: GeometryBasis[] = []
-  const planes: GeometryBasis[] = []
-  for (const id of ordered) {
-    const object = geometry.get(id)
-    if (object === undefined) {
-      if (placed === undefined) return { reason: GEOMETRY_REASONS.noPlacement }
-      if (!placed.positions.some((position) => position.atom === id)) return { reason: `Atom ${id} is not in the active placement.` }
-      points.push({ instance: placed.id, atom: id })
-    } else if (object.geometry === 'plane') planes.push({ object: id })
-    else points.push({ object: id })
-  }
+  const resolved = resolveSelection(document, ordered, instance, {
+    other: GEOMETRY_REASONS.other,
+    noPlacement: GEOMETRY_REASONS.noPlacement,
+    refused: [['line', GEOMETRY_REASONS.lineOrNormal], ['normal', GEOMETRY_REASONS.lineOrNormal]],
+  })
+  if ('reason' in resolved) return resolved
+  const points = resolved.items.filter((item) => item.role === 'point').map((item) => item.basis)
+  const planes = resolved.items.filter((item) => item.role === 'plane').map((item) => item.basis)
   if (kind === 'normal') return points.length === 1 && planes.length === 1 ? { basis: [points[0], planes[0]] } : { reason: GEOMETRY_REASONS.normal }
   if (planes.length > 0) return { reason: GEOMETRY_REASONS.planeOnlyForNormal }
   if (kind === 'point_at_distance' || kind === 'point_at_fraction') return points.length === 2 ? { basis: points } : { reason: GEOMETRY_REASONS.pair }

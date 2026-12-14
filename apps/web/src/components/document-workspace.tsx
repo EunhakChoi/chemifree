@@ -15,6 +15,7 @@ import { OrbitalPanel } from '@/components/orbital-form'
 import { GeometryAddCard } from '@/components/geometry-add-card'
 import { GeometryPanel } from '@/components/geometry-form'
 import { MeasurementAddCard } from '@/components/measurement-add-card'
+import { OrbitalPlaceCard } from '@/components/orbital-place-card'
 import { MeasurementPanel } from '@/components/measurement-form'
 import { Coordinates3dPanel, Coordinates3dStatus } from '@/components/coordinates-3d-panel'
 import { FragmentDisplayPanel } from '@/components/fragment-display-panel'
@@ -966,7 +967,7 @@ function Editor({ editor, current }: { editor: DocumentEditor; current: Document
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <Inspector document={document} selected={selectedIds} editor={editor} activePlacement={activePlacement} onDelete={deleteSelection} />
+          <Inspector document={document} selected={selectedIds} editor={editor} activePlacement={activePlacement} orbitalKind={orbitalKind} orbitalFill={orbitalFill} onDelete={deleteSelection} />
           <StereoPanel
             view={agreement}
             automatic={automatic}
@@ -1622,12 +1623,16 @@ function Inspector({
   selected,
   editor,
   activePlacement,
+  orbitalKind,
+  orbitalFill,
   onDelete,
 }: {
   document: DocumentView
   selected: string[]
   editor: DocumentEditor
   activePlacement: string | null
+  orbitalKind: OrbitalKind
+  orbitalFill: OrbitalFill
   onDelete: () => void
 }) {
   const atom = soleSelectedAtom(document, selected)
@@ -1654,6 +1659,7 @@ function Inspector({
         <>
           <GeometryAddCard document={document} editor={editor} selected={selected} activePlacement={activePlacement} />
           <MeasurementAddCard document={document} editor={editor} selected={selected} activePlacement={activePlacement} />
+          <OrbitalPlaceCard key={document.id} document={document} editor={editor} selected={selected} activePlacement={activePlacement} initialKind={orbitalKind} initialFill={orbitalFill} />
         </>
       )}
       {selected.length > 0 && (

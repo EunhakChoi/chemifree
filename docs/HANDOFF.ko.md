@@ -1,5 +1,9 @@
 # Chemifree 새 세션 인계
 
+## P37 S4b: 웹 Place orbital 카드
+
+`editor/orbital-place.ts`(선택 순서 역할 판정, 누를 때 스냅샷, `place_orbital` 하나)와 `components/orbital-place-card.tsx`를 기하·측정 카드 옆에 붙였다. `AddActionGroup`에 선택 prop `unavailableLabel`을 더해 목록 이름을 "Unavailable orbital placement"로 했다. 종류·채움 기본값은 오비탈 도구의 현재 선택을 마운트 때 복사한다. 웹 corpus의 place_orbital reject 덮어쓰기는 지웠다. 남긴 것: 카드는 원자를 활성 배치로 제한한다(서비스는 여러 배치 허용), 편집 뒤 선택 순서가 문서 순서로 바뀌는 기존 동작. 시험: `scripts/web-orbital-place-client-check.mjs`, `test:browser:orbital-place`. 다음: S5(P37 마감).
+
 ## P37 S4a: 오비탈 배치 명령
 
 `place_orbital`은 원자나 centroid·point_at 객체의 2D 위치에, 선택적으로 점이나 선 방향(+`offset_deg`)으로 각도를 정해 보통 오비탈을 한 번 추가한다(연결 저장 없음). 계산은 `crates/domain/src/document/geometry/placement.rs`가 S2a1 평가를 그대로 써서 트랜잭션 안에서 한다. 새 이유 코드 `orbital_placement_invalid`·`orbital_placement_unavailable`(SceneError 45개). 명령 68개·트랜잭션 행 79개. 남긴 것: point_at_distance의 2D 값은 S2a1대로 3D 비율을 쓸 수 있다(CONTRACT에 적음), 상태 코드는 메시지에만 있다, 웹 corpus는 S4b까지 place_orbital을 reject로 덮어 둔다(S4b에서 지운다). 다음: S4b(웹 Place orbital 카드: 종류·채움·오프셋 ±90, 선택 순서), S5(마감).
