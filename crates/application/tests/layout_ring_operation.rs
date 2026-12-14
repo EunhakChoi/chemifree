@@ -18,7 +18,7 @@ type App = Application<LocalCapabilities, FileDocumentRepository>;
 type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 
 /// The model that the preview and apply replies name.
-const MODEL_ID: &str = "chemifree-chain-layout-2";
+const MODEL_ID: &str = "chemifree-chain-layout-3";
 /// The limit of a request that sets none, in milliseconds.
 const DEFAULT_LIMIT_MS: u64 = 5_000;
 /// The tolerance, in pt, of a placement that must not move.
@@ -26,8 +26,9 @@ const SAME_TOLERANCE: f64 = 1e-9;
 /// The tolerance, in pt, of a placement against its exact value.
 const TOLERANCE: f64 = 1e-6;
 /// The message of the `layout_not_implemented` diagnostic, which names what stays unsupported.
-const NOT_IMPLEMENTED_MESSAGE: &str = "Fused, bridged and spiro ring layout, rings of more than 12 \
-    atoms, templates, scoring and search, and collision resolution are not implemented.";
+const NOT_IMPLEMENTED_MESSAGE: &str = "Bridged and spiro ring layout, central-atom ring reduction, \
+    rings of more than 12 atoms, templates, scoring and search, and collision resolution are not \
+    implemented.";
 
 fn new_app(directory: &tempfile::TempDir) -> App {
     Application::new(
@@ -284,7 +285,13 @@ fn a_hexagon_preview_names_its_ring_and_model() -> TestResult {
             "anchor": null,
             "root": "a1",
             "chains": [],
-            "rings": [{"atoms": atom_ids(1..=6), "branch_from": null}],
+            "rings": [{
+                "atoms": atom_ids(1..=6),
+                "branch_from": null,
+                "system": 0,
+                "kind": "core",
+                "peel_index": 0,
+            }],
         }]),
         "{reply}"
     );
@@ -364,7 +371,13 @@ fn a_methylcyclohexane_preview_lists_its_chain_and_ring() -> TestResult {
     );
     assert_eq!(
         component["rings"],
-        json!([{"atoms": atom_ids(1..=6), "branch_from": "a7"}]),
+        json!([{
+            "atoms": atom_ids(1..=6),
+            "branch_from": "a7",
+            "system": 0,
+            "kind": "core",
+            "peel_index": 0,
+        }]),
         "{reply}"
     );
 
@@ -405,8 +418,8 @@ struct Refusal {
     limit: Option<usize>,
 }
 
-/// One document for each ring refusal: a hexagon with one atom selected, a fused pair, a spiro pair
-/// and a ring of 13 atoms.
+/// One document for each ring refusal: a hexagon with one atom selected, a bridged system, a spiro
+/// pair and a ring of 13 atoms.
 fn refusals() -> Vec<Refusal> {
     vec![
         Refusal {
@@ -419,8 +432,9 @@ fn refusals() -> Vec<Refusal> {
             limit: None,
         },
         Refusal {
-            title: "fused rings",
-            // Two hexagons that share the bond a1 to a2, which is a naphthalene skeleton.
+            title: "bridged rings",
+            // Adamantane: four six-membered rings, each pair sharing two bonds, so the system is
+            // bridged.
             commands: carbons(
                 10,
                 &[
@@ -430,11 +444,12 @@ fn refusals() -> Vec<Refusal> {
                     (4, 5),
                     (5, 6),
                     (6, 1),
-                    (1, 7),
+                    (6, 7),
                     (7, 8),
                     (8, 9),
-                    (9, 10),
-                    (10, 2),
+                    (8, 10),
+                    (9, 2),
+                    (10, 4),
                 ],
             ),
             selection: atom_ids(1..=10),

@@ -1,10 +1,12 @@
 //! Peel planning of one ring system: the refusal checks and the peel loop of the P43 S2 planner.
 //!
 //! [`plan_system`] applies the refusals of a system in precedence order, then peels its working
-//! rings one at a time. It returns the [`PeelOutcome`] of the system and places nothing.
+//! rings one at a time. It returns the [`PeelOutcome`] of the system, or the stop of its
+//! interrupt, and places nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::budget::{Interrupt, Interrupted};
 use crate::document::{AtomId, BondId, BondOrder};
 use crate::graph::MoleculeGraph;
 use crate::layout::MAX_RING_SIZE;
@@ -95,40 +97,46 @@ impl GraphFacts {
 /// Cost: a peel runs one separator search per pool ring. Each search is `O(k log k + E)` for `k`
 /// pool rings and `E` adjacency entries, and the U and T scans cost `O(k)` per candidate bond. A
 /// system therefore costs `O(k^2 (k log k + E))`, which is `O(k^3 log k)` when `E` is `O(k)`. The
-/// catalog limits bound `k` and `E`. S2 reads no clock and takes no interrupt; S3 adds checkpoints.
-#[must_use]
+/// catalog limits bound `k` and `E`. It reads no clock. It asks `interrupt` once at the start of
+/// each peel step, before the candidates are scored (P43 S3).
+///
+/// # Errors
+///
+/// The stop of `interrupt`.
 pub(super) fn plan_system(
     facts: &GraphFacts,
     relations: &SystemRelations<'_>,
     system: &SharedBondSystem,
-) -> PeelOutcome {
+    interrupt: &dyn Interrupt,
+) -> Result<PeelOutcome, Interrupted> {
     if system.multi_bond_overlap {
-        return PeelOutcome::Bridged;
+        return Ok(PeelOutcome::Bridged);
     }
     if relations
         .rings
         .iter()
         .any(|(_, ring)| ring.atoms.len() > MAX_RING_SIZE)
     {
-        return PeelOutcome::LargeRing;
+        return Ok(PeelOutcome::LargeRing);
     }
     if system.triple_bond_endpoint || system.trans_double_bond {
-        return PeelOutcome::NotRegular;
+        return Ok(PeelOutcome::NotRegular);
     }
     if relations.rings.is_empty() {
-        return PeelOutcome::AnalysisFailed;
+        return Ok(PeelOutcome::AnalysisFailed);
     }
 
     let mut pool: Vec<usize> = (0..relations.rings.len()).collect();
     let mut steps: Vec<PeelStep> = Vec::new();
     while pool.len() > 1 {
+        interrupt.check()?;
         let mut best: Option<(usize, RegularPriority)> = None;
         for &index in &pool {
             if is_separator(&relations.adjacency, &pool, index) {
                 continue;
             }
             let Some(inputs) = regular_inputs(facts, relations, system, &pool, index) else {
-                return PeelOutcome::AnalysisFailed;
+                return Ok(PeelOutcome::AnalysisFailed);
             };
             let priority = regular_priority(&inputs);
             if best.is_none_or(|(_, current)| priority > current) {
@@ -136,21 +144,21 @@ pub(super) fn plan_system(
             }
         }
         let Some((chosen, _)) = best else {
-            return PeelOutcome::AnalysisFailed;
+            return Ok(PeelOutcome::AnalysisFailed);
         };
         pool.retain(|&index| index != chosen);
         let Some(step) = peel_step(relations, &pool, chosen) else {
-            return PeelOutcome::AnalysisFailed;
+            return Ok(PeelOutcome::AnalysisFailed);
         };
         steps.push(step);
     }
     let Some(&last) = pool.first() else {
-        return PeelOutcome::AnalysisFailed;
+        return Ok(PeelOutcome::AnalysisFailed);
     };
     let Some(&(core, _)) = relations.rings.get(last) else {
-        return PeelOutcome::AnalysisFailed;
+        return Ok(PeelOutcome::AnalysisFailed);
     };
-    PeelOutcome::RegularCore(RegularCore { core, steps })
+    Ok(PeelOutcome::RegularCore(RegularCore { core, steps }))
 }
 
 /// The peel step of the working ring `chosen`, which the caller has already removed from `pool`.

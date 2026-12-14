@@ -10,11 +10,15 @@ export function layoutRefusalSentence(reason: string, limit: number | null): str
     case 'ring_partly_in_layout_set':
       return 'A ring is only partly in the layout. Select the whole ring, or turn off "Move only the selected atoms".'
     case 'fused_ring_in_layout_set':
-      return 'Fused and bridged rings are not laid out yet.'
+      return 'Bridged rings, rings that share more than one bond, and rings around a heavy central atom are not laid out yet.'
     case 'spiro_ring_in_layout_set':
       return 'Spiro rings are not laid out yet.'
     case 'large_ring_in_layout_set':
       return `Rings of more than ${limit ?? 12} atoms are not laid out yet.`
+    case 'ring_core_not_regular':
+      return 'These fused rings cannot all be drawn as regular polygons (a ring atom ends a triple bond, or the rings form a cage), so they are not laid out.'
+    case 'ring_analysis_failed':
+      return 'The ring analysis of this selection did not finish, so its rings are not laid out.'
     case 'stereo_in_layout':
       return 'Atoms or bonds with stated stereo or a wedge, hashed or wavy mark are not moved by this layout.'
     case 'display_in_layout_set':

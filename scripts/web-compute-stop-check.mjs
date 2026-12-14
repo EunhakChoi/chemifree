@@ -110,7 +110,7 @@ function modelOf({ operation, parameters }) {
   if (operation === 'chem.identity') return parameters.mode === 'recorded' ? 'chemifree-recorded-graph-1' : 'chemifree-chemical-graph-2'
   if (operation === 'chem.substructure') return 'chemifree-substructure-1'
   if (operation === 'document.export') return parameters.style === 'canonical' ? 'chemifree-smiles-canonical-1' : 'chemifree-smiles-1'
-  if (operation === 'layout.structure') return 'chemifree-chain-layout-2'
+  if (operation === 'layout.structure') return 'chemifree-chain-layout-3'
   throw new Error(`The check names no model for ${operation}`)
 }
 
@@ -344,7 +344,7 @@ try {
   assert.equal(await page.getByLabel('Editor error', { exact: true }).innerText(), 'none')
   await layoutStop.getByRole('button', { name: 'Try again', exact: true }).click()
   await layoutStop.waitFor({ state: 'detached' })
-  await layout.getByTestId('layout-result').getByText('Model: chemifree-chain-layout-2', { exact: true }).waitFor()
+  await layout.getByTestId('layout-result').getByText('Model: chemifree-chain-layout-3', { exact: true }).waitFor()
   const layoutPreview = { document_id: 'drawing', mode: 'preview', selection: { objects: [], atoms: ['a2'], bonds: [] }, scope: 'components', instance: 's1' }
   assert.deepEqual(sent('layout.structure').map((request) => request.parameters), [layoutPreview, layoutPreview])
 

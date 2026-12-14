@@ -16,7 +16,7 @@ type TestResult<T = ()> = Result<T, Box<dyn Error>>;
 type Draw = fn(&App, &mut RequestIds) -> TestResult<String>;
 
 /// The model that every reply of `layout.structure` names.
-const MODEL_ID: &str = "chemifree-chain-layout-2";
+const MODEL_ID: &str = "chemifree-chain-layout-3";
 /// The largest limit a request may set, in milliseconds.
 const MAXIMUM_LIMIT_MS: u64 = 8_000;
 

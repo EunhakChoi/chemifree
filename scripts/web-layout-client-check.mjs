@@ -35,7 +35,7 @@ function rejectedWith(type, expected) {
   }
 }
 
-const NOT_IMPLEMENTED = 'Fused, bridged and spiro ring layout, rings of more than 12 atoms, templates, scoring and search, and collision resolution are not implemented.'
+const NOT_IMPLEMENTED = 'Bridged and spiro ring layout, central-atom ring reduction, rings of more than 12 atoms, templates, scoring and search, and collision resolution are not implemented.'
 const PREVIEW_ONLY = 'Nothing was changed; mode "apply" applies this layout as one undoable edit.'
 const UNCHANGED = 'Every layout atom is already at its proposed position; nothing was changed.'
 const SERVICE_MESSAGE = 'The service refused the selected layout.'
@@ -295,10 +295,10 @@ test('a bond with no moved end, or with a fixed end that cannot be placed, is le
   assert.deepEqual(layoutGhostSegments(bonds, positions, () => null), [])
 })
 
-test('each of the ten layout_unsupported reasons has its own non-empty sentence', () => {
+test('each of the twelve layout_unsupported reasons has its own non-empty sentence', () => {
   const reasons = ['object_selection', 'ring_partly_in_layout_set', 'fused_ring_in_layout_set', 'spiro_ring_in_layout_set',
     'large_ring_in_layout_set', 'stereo_in_layout', 'display_in_layout_set', 'multiple_attachments',
-    'coincident_fixed_atoms', 'coordinate_out_of_range']
+    'coincident_fixed_atoms', 'coordinate_out_of_range', 'ring_core_not_regular', 'ring_analysis_failed']
   const sentences = reasons.map((reason) => layoutRefusalSentence(reason, null))
   assert.ok(sentences.every((sentence) => typeof sentence === 'string' && sentence.length > 0))
   assert.equal(new Set(sentences).size, reasons.length)

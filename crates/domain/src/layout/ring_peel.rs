@@ -2,7 +2,7 @@
 //! systems and plans each system as one unit: it finds a regular core and the order in which the
 //! other rings are peeled, or the refusal that stops the system. It places nothing and produces no
 //! coordinates. The result is a [`RingPeelPlan`] with one [`SystemPlan`] per system, in planning
-//! order.
+//! order. A stop of the interrupt that [`plan_ring_systems_with`] takes is its error.
 //!
 //! The planner is pure: its result depends only on its inputs, and it has no side effects.
 //!
@@ -38,8 +38,8 @@
 //! 10. An exact priority tie keeps the earlier [`RingId`], which is catalog order. This is an
 //!     identifier-tie exception to renumbering invariance.
 //! 11. The bridge scalar and the size rule are pure functions with no S2 caller. P44 adds one.
-//! 12. The planner takes no interrupt. S3 adds checkpoints when it puts the planner on a request
-//!     path.
+//! 12. The planner asks its interrupt once before each system and once before each peel step
+//!     ([`plan_ring_systems_with`], P43 S3); [`plan_ring_systems`] passes `NEVER`.
 
 #[cfg(test)]
 mod test_support {
@@ -71,6 +71,7 @@ pub use centre::CentralReduction;
 
 use std::collections::BTreeSet;
 
+use crate::budget::{Interrupt, Interrupted, NEVER};
 use crate::document::AtomId;
 use crate::graph::MoleculeGraph;
 use crate::layout::ring_catalog::{RingCatalog, RingId, RingSystemId};
@@ -184,13 +185,30 @@ pub struct RingPeelPlan {
 ///
 /// The same inputs always give the same plan, because the planner reads only ordered containers
 /// and keeps no state between calls. A catalog that disagrees with the graph does not panic: an
-/// atom or bond that the graph does not hold is ignored.
+/// atom or bond that the graph does not hold is ignored. It asks no interrupt;
+/// [`plan_ring_systems_with`] does.
 #[must_use]
 pub fn plan_ring_systems(
     graph: &MoleculeGraph,
     catalog: &RingCatalog,
     systems: &RingSystems,
 ) -> RingPeelPlan {
+    plan_ring_systems_with(graph, catalog, systems, &NEVER)
+        .expect("the never-interrupt cannot interrupt")
+}
+
+/// Plans every shared-bond system of `systems` as [`plan_ring_systems`] does, asking `interrupt`
+/// once before each system is planned and once before each peel step.
+///
+/// # Errors
+///
+/// The stop of `interrupt`. A stop is never a plan.
+pub(crate) fn plan_ring_systems_with(
+    graph: &MoleculeGraph,
+    catalog: &RingCatalog,
+    systems: &RingSystems,
+    interrupt: &dyn Interrupt,
+) -> Result<RingPeelPlan, Interrupted> {
     let facts = GraphFacts::new(graph);
     let prepared: Vec<PreparedSystem<'_>> = systems
         .systems
@@ -215,7 +233,8 @@ pub fn plan_ring_systems(
     while let Some(entry) =
         take_next(&mut remaining, &prepared, &processed).and_then(|index| prepared.get(index))
     {
-        let outcome = peel::plan_system(&facts, &entry.relations, entry.system);
+        interrupt.check()?;
+        let outcome = peel::plan_system(&facts, &entry.relations, entry.system, interrupt)?;
         let central_reduction = centre::central_reduction(
             &facts,
             &entry.relations.rings,
@@ -229,7 +248,32 @@ pub fn plan_ring_systems(
         });
         processed.extend(entry.atoms.iter().copied());
     }
-    RingPeelPlan { systems: plans }
+    Ok(RingPeelPlan { systems: plans })
+}
+
+/// The central-reduction marks of every system of `systems`, in the order of `systems.systems`:
+/// the same marks that [`plan_ring_systems`] reports as [`SystemPlan::central_reduction`], found
+/// without peeling. It reads no interrupt; its cost is that of the system relations.
+#[must_use]
+pub(crate) fn central_reductions(
+    graph: &MoleculeGraph,
+    catalog: &RingCatalog,
+    systems: &RingSystems,
+) -> Vec<CentralReduction> {
+    let facts = GraphFacts::new(graph);
+    systems
+        .systems
+        .iter()
+        .map(|system| {
+            let relations = SystemRelations::new(catalog, system);
+            let atoms: BTreeSet<AtomId> = relations
+                .rings
+                .iter()
+                .flat_map(|&(_, ring)| ring.atoms.iter().copied())
+                .collect();
+            centre::central_reduction(&facts, &relations.rings, &atoms, &relations.singly_shared)
+        })
+        .collect()
 }
 
 /// One system with the relations and the atom set that planning reads.

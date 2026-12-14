@@ -654,7 +654,7 @@ pub(super) fn entry(operation: OperationId) -> (Entry, &'static [Entry]) {
         Op::LayoutStructure => (
             runs(
                 id,
-                "Read-only preview (mode \"preview\") or one undoable edit (mode \"apply\", with expected_revision and a compute slot) of 2D coordinates for acyclic chains and isolated rings of 3 to 12 atoms in one scene instance: 120° zigzag and regular polygons at the document bond length, deterministic branch, walk and tie rules, anchored to fixed atoms by at most one bond per component, under a time limit (time_limit_ms). Fused, bridged and spiro ring layout, rings of more than 12 atoms, templates, scoring and collision search are not implemented.",
+                "Read-only preview (mode \"preview\") or one undoable edit (mode \"apply\", with expected_revision and a compute slot) of 2D coordinates for acyclic chains, isolated rings of 3 to 12 atoms, and ortho-fused ring systems whose rings are regular polygons of 3 to 12 atoms sharing bonds, in one scene instance: 120° zigzag and regular polygons at the document bond length, deterministic branch, walk and tie rules, anchored to fixed atoms by at most one bond per component, under a time limit (time_limit_ms). Bridged and spiro ring layout, central-atom ring reduction, rings of more than 12 atoms, templates, scoring and collision search are not implemented.",
             ),
             &[],
         ),

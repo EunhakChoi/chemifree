@@ -1,9 +1,10 @@
 //! Simple ring refusals of the chain and ring layout preview, through the public API. A ring
-//! system with a layout atom is laid out only when it is one cycle of 3 to 12 atoms that lies
-//! wholly in the layout set and shares no atom with another ring system. Otherwise `prepare`
-//! refuses with the first failing check, in this order: a member outside the layout set
-//! (partly), more than one ring (fused or bridged), a shared atom (spiro), and more than 12 atoms
-//! (large). A ring system with no layout atom is never refused.
+//! system with a layout atom is laid out when it is one cycle of 3 to 12 atoms or an ortho-fused
+//! system of such rings, that lies wholly in the layout set and shares no atom with another ring
+//! system. Otherwise `prepare` refuses with the first failing check, in this order: a member
+//! outside the layout set (partly), more than one ring with two rings sharing more than one bond
+//! (bridged), a shared atom (spiro), and more than 12 atoms (large). A ring system with no layout
+//! atom is never refused.
 
 use std::collections::BTreeSet;
 use std::error::Error;
@@ -224,6 +225,22 @@ fn bicyclo_heptane() -> Result<Document, Box<dyn Error>> {
     carbon_graph(&row(7)?, &bonds)
 }
 
+/// Bicyclo[2.2.1]heptane on atoms 1 to 7 with a cyclopentane 2-8-9-10-11 that shares atom 2.
+fn norbornane_with_spiro_cyclopentane() -> Result<Document, Box<dyn Error>> {
+    let mut bonds: Vec<(usize, usize)> = vec![
+        (0, 1),
+        (1, 2),
+        (2, 3),
+        (3, 4),
+        (4, 5),
+        (5, 0),
+        (0, 6),
+        (6, 3),
+    ];
+    bonds.extend(cycle(&[1, 7, 8, 9, 10]));
+    carbon_graph(&row(11)?, &bonds)
+}
+
 /// Two octagons on atoms 1 to 14 that share the bond 1-2.
 fn two_octagons() -> Result<Document, Box<dyn Error>> {
     let mut bonds = ring_bonds(8);
@@ -231,6 +248,15 @@ fn two_octagons() -> Result<Document, Box<dyn Error>> {
     let second: Vec<usize> = vec![0, 8, 9, 10, 11, 12, 13, 1];
     bonds.extend(cycle(&second).into_iter().filter(|&bond| bond != (1, 0)));
     carbon_graph(&row(14)?, &bonds)
+}
+
+/// Bicyclo[11.1.1]pentadecane on atoms 1 to 15: bridgeheads 1 and 13, an 11-atom bridge 2-12, and
+/// one-atom bridges 14 and 15. Its 14-ring and 4-ring share two bonds.
+fn bicyclo_11_1_1_pentadecane() -> Result<Document, Box<dyn Error>> {
+    let members: Vec<usize> = (0..=13).collect();
+    let mut bonds = cycle(&members);
+    bonds.extend([(12, 14), (14, 0)]);
+    carbon_graph(&row(15)?, &bonds)
 }
 
 /// Two 13-membered rings on atoms 1 to 25 that share only atom 1.
@@ -293,10 +319,14 @@ fn a_fully_selected_spiro_pair_is_spiro_ring() -> TestResult {
 }
 
 #[test]
-fn fused_and_bridged_systems_are_fused_ring() -> TestResult {
+fn bridged_systems_are_fused_ring_and_ortho_fused_systems_are_prepared() -> TestResult {
     let cases: [(&str, Document, u32); 2] = [
-        ("naphthalene", naphthalene()?, 10),
         ("bicyclo[2.2.1]heptane", bicyclo_heptane()?, 7),
+        (
+            "bicyclo[11.1.1]pentadecane",
+            bicyclo_11_1_1_pentadecane()?,
+            15,
+        ),
     ];
     for (name, document, count) in cases {
         let selected = serial_atoms(1..=count)?;
@@ -304,6 +334,17 @@ fn fused_and_bridged_systems_are_fused_ring() -> TestResult {
             prepare_selection(&document, &selected, Scope::Selection).err(),
             Some(LayoutError::FusedRingInLayoutSet { atoms: selected }),
             "{name}: every atom of the system is listed",
+        );
+    }
+    for (name, document, count) in [
+        ("naphthalene", naphthalene()?, 10),
+        ("two octagons", two_octagons()?, 14),
+    ] {
+        let prepared = prepare_selection(&document, &serial_atoms(1..=count)?, Scope::Selection);
+        assert!(
+            prepared.is_ok(),
+            "{name}: an ortho-fused regular core is prepared (P43 S3), got {:?}",
+            prepared.as_ref().err(),
         );
     }
     Ok(())
@@ -350,11 +391,19 @@ fn the_first_failing_check_is_the_reply() -> TestResult {
             },
         ),
         (
-            "naphthalene with a spiro cyclopentane, all selected: fused (5b) before spiro (5c)",
+            "norbornane with a spiro cyclopentane, all selected: fused (5b) before spiro (5c)",
+            norbornane_with_spiro_cyclopentane()?,
+            serial_atoms(1..=11)?,
+            LayoutError::FusedRingInLayoutSet {
+                atoms: serial_atoms(1..=7)?,
+            },
+        ),
+        (
+            "naphthalene with a spiro cyclopentane, all selected: spiro (5c); the regular core is not refused as fused",
             naphthalene_with_spiro_cyclopentane()?,
             serial_atoms(1..=14)?,
-            LayoutError::FusedRingInLayoutSet {
-                atoms: serial_atoms(1..=10)?,
+            LayoutError::SpiroRingInLayoutSet {
+                atoms: serial_atoms(1..=14)?,
             },
         ),
         (
@@ -366,11 +415,11 @@ fn the_first_failing_check_is_the_reply() -> TestResult {
             },
         ),
         (
-            "two octagons sharing a bond, all selected: fused (5b) before large (5d)",
-            two_octagons()?,
-            serial_atoms(1..=14)?,
+            "bicyclo[11.1.1]pentadecane, all selected: fused (5b) before large (5d)",
+            bicyclo_11_1_1_pentadecane()?,
+            serial_atoms(1..=15)?,
             LayoutError::FusedRingInLayoutSet {
-                atoms: serial_atoms(1..=14)?,
+                atoms: serial_atoms(1..=15)?,
             },
         ),
         (

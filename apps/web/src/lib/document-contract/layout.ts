@@ -5,7 +5,7 @@ import type { DocumentResponse } from '@/lib/document-contract/responses'
 import { documentResponse } from '@/lib/document-contract/transport'
 
 /** The model of `layout.structure` (CONTRACT.md "Chain and simple ring layout"). */
-export const LAYOUT_MODEL = 'chemifree-chain-layout-2'
+export const LAYOUT_MODEL = 'chemifree-chain-layout-3'
 
 export type LayoutScope = 'components' | 'selection'
 
